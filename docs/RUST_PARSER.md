@@ -315,10 +315,10 @@ classifier or report does it today.
 | D22 | A reduction whose action is just the name of its only binder, with the symbol and the rule of the same Rust type, generates no code. | Implemented |
 | D20 | The `.lig` frontend reads `!!rust{…}` without a change to `lig.lig`: the bootstrap lexer keeps the Rust text inside the type or action token, and `assembleSurface` splits it off. The committed bootstrap parser is unchanged. | Implemented |
 | D15 | A numeral that does not fit `u64`/`i64`, or a string `toNat!` is not defined on, makes the Rust lexer fail (`Unrepresentable`) instead of saturating or returning 0. Rust counterparts of lexer functions return `Option`. | Implemented |
+| D23 | The pull-based API is always emitted, with no option: `TokenSource` (with `SliceSource`) and `NodeSink` in every file, `parse_from`, `parse_values_from` with Rust actions, and with a `%lexer` the `Lexer` (`next_token`, `finish`), `parse_str` and `parse_values_str`. `tokenize`, `parse` and `parse_values` keep their signatures and results and are wrappers over it, so there is one copy of the scanning loop and of each LR loop. The `*_from` functions stop at the first error of the source. `parse_str` and `parse_values_str` lex the rest of the input after a parse error and report a lex error if there is one, which is the order of `tokenize` followed by `parse`; the cost is that the Rust actions of `parse_values_str` run on the prefix before the parse error. | Implemented |
 
 ## Not done
 
 - A check that a Rust action and its Lean action build the same thing.
-- A pull-based lexer (no token vector) and collapsing unit-production chains, which
-  dominate the 1600 nodes per Cedar file.
+- Collapsing unit-production chains, which dominate the 1600 nodes per Cedar file.
 - Verification.

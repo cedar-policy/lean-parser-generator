@@ -240,17 +240,17 @@ def renderTok (s : Surface) (augEof : Nat) : Except String (String × String) :=
     "    }",
     "}" ])
 
-/-- The Rust statement that handles a rule's match: it pushes the token directly, so
-    that the token is built in the output vector and not on the stack first. -/
+/-- The Rust statement that handles a rule's match: it returns the token from
+    `next_token`. -/
 def stepStmt : LexAct → String
   | .skip => "{}"
-  | .const n => s!"out.push(Spanned \{ tok: Tok::{n}, start: pos as u32, end: end as u32 })"
+  | .const n => s!"return Ok(Some(Spanned \{ tok: Tok::{n}, start: pos as u32, end: end as u32 }))"
   | .lexeme n =>
-    s!"out.push(Spanned \{ tok: Tok::{n}(text), start: pos as u32, end: end as u32 })"
+    s!"return Ok(Some(Spanned \{ tok: Tok::{n}(text), start: pos as u32, end: end as u32 }))"
   | .transform n f =>
-    s!"match {f}(text) \{ Some(v) => out.push(Spanned \{ tok: Tok::{n}(v), start: pos as u32, end: end as u32 }), None => return Err(lex_error(src, pos, LexErrorReason::Unrepresentable)) }"
+    s!"match {f}(text) \{ Some(v) => return Ok(Some(Spanned \{ tok: Tok::{n}(v), start: pos as u32, end: end as u32 })), None => return Err(lex_error(src, pos, LexErrorReason::Unrepresentable)) }"
   | .tokenFn f =>
-    s!"match {f}(text) \{ Some(tok) => out.push(Spanned \{ tok, start: pos as u32, end: end as u32 }), None => return Err(lex_error(src, pos, LexErrorReason::Unrepresentable)) }"
+    s!"match {f}(text) \{ Some(tok) => return Ok(Some(Spanned \{ tok, start: pos as u32, end: end as u32 })), None => return Err(lex_error(src, pos, LexErrorReason::Unrepresentable)) }"
 
 /-- A mode's DFA in the layout the Rust scanner reads (decision D16).
 
@@ -313,7 +313,7 @@ def EncodedMode.agrees (e : EncodedMode) (bd : ByteDFA) (cls : Array Nat) (nc : 
       let t := e.trans[off + cls[b]!]!
       if tg == 0 then t == 0 else t == (e.newIdx[tg - 1]! + 1) * nc
 
-/-- Render the lexer: tables, then `tokenize`. Fails on an action outside the five
+/-- Render the lexer: tables, then `Lexer` and `tokenize`. Fails on an action outside the five
     forms. -/
 def renderLexer (s : Surface) (augEof : Nat) (spec : LexerSpec) : Except String String := do
   -- The %eof token must be the `eof` action's constant (or absent).
@@ -366,56 +366,120 @@ def renderLexer (s : Surface) (augEof : Nat) (spec : LexerSpec) : Except String 
         |>.mapError fun e => s!"mode `{mode.name}`, rule {ri}: {e}"
       match act with
       | .skip => skips := skips.push (toString ri)
-      | _ => arms := arms.push s!"                {ri} => {stepStmt act},"
+      | _ => arms := arms.push s!"                    {ri} => {stepStmt act},"
       match r.trans with
       | .stay => pure ()
       | .push m =>
         match modeIdx m with
-        | some j => tarms := tarms.push s!"                {ri} => stack.push({j}),"; usesModes := true
+        | some j => tarms := tarms.push s!"                    {ri} => self.stack.push({j}),"; usesModes := true
         | none => throw s!"lexer rule enters unknown mode `{m}`"
       | .pop =>
-        tarms := tarms.push s!"                {ri} => \{ stack.pop(); }"; usesModes := true
+        tarms := tarms.push s!"                    {ri} => \{ self.stack.pop(); }"; usesModes := true
     let skipArm := if skips.isEmpty then [] else
-      [s!"                {" | ".intercalate skips.toList} => \{}"]
+      [s!"                    {" | ".intercalate skips.toList} => \{}"]
     modeArms := modeArms.push (String.intercalate "\n" (
-      [s!"            {mi} => match r \{"] ++ arms.toList ++ skipArm ++
-      ["                _ => {}", "            },"]))
+      [s!"                {mi} => match r \{"] ++ arms.toList ++ skipArm ++
+      ["                    _ => {}", "                },"]))
     transArms := transArms.push (String.intercalate "\n" (
-      [s!"            {mi} => match r \{"] ++ tarms.toList ++ ["                _ => {}", "            },"]))
-  let modeVar := if usesModes then "stack.last().copied().unwrap_or(0)" else "0"
+      [s!"                {mi} => match r \{"] ++ tarms.toList ++ ["                    _ => {}", "                },"]))
+  let modeVar := if usesModes then "self.stack.last().copied().unwrap_or(0)" else "0"
+  let tokTy := "Tok" ++ lt
   let body := String.intercalate "\n" ([
+    "/// A pull-based lexer over `src`: `next_token` returns the tokens of `tokenize` one at",
+    "/// a time.",
+    "pub struct Lexer<'a> {",
+    "    src: &'a str,",
+    "    pos: usize," ] ++
+    (if usesModes then ["    stack: Vec<usize>,"] else []) ++ [
+    "    done: bool,",
+    s!"    look: Option<Spanned<{tokTy}>>,",
+    "    peeked: bool,",
+    "}",
+    "",
+    "impl<'a> Lexer<'a> {",
+    "    pub fn new(src: &'a str) -> Self {",
+    "        Lexer {",
+    "            src,",
+    "            pos: 0," ] ++
+    (if usesModes then ["            stack: vec![0],"] else []) ++ [
+    "            done: false,",
+    "            look: None,",
+    "            peeked: false,",
+    "        }",
+    "    }",
+    "",
+    "    /// The next longest-match token. The last token is the end-of-input token; after it,",
+    "    /// `None`.",
+    "    #[inline(always)]",
+    s!"    pub fn next_token(&mut self) -> Result<Option<Spanned<{tokTy}>>, LexError> \{",
+    "        let src = self.src;",
+    "        let bytes = src.as_bytes();",
+    "        let n = bytes.len();",
+    "        while self.pos < n {",
+    "            let pos = self.pos;",
+    s!"            let mode = {modeVar};",
+    "            let (rule, end) = scan(&MODES[mode], bytes, pos);",
+    "            if rule == 0 || end == pos {",
+    "                return Err(lex_error(src, pos, LexErrorReason::NoMatch));",
+    "            }",
+    "            let r = rule - 1;",
+    "            let text = &src[pos..end];" ] ++
+    (if usesModes then [
+      "            match mode {",
+      "\n".intercalate transArms.toList,
+      "                _ => {}",
+      "            }" ] else []) ++ [
+    "            self.pos = end;",
+    "            match mode {",
+    "\n".intercalate modeArms.toList,
+    "                _ => {}",
+    "            }",
+    "        }",
+    "        if self.done {",
+    "            return Ok(None);",
+    "        }" ] ++
+    (if usesModes then [
+      "        if self.stack.len() != 1 {",
+      "            return Err(lex_error(src, n, LexErrorReason::EndInMode));",
+      "        }" ] else []) ++ [
+    "        self.done = true;",
+    "        Ok(Some(Spanned { tok: Tok::" ++ s.eof ++ ", start: n as u32, end: n as u32 }))",
+    "    }",
+    "",
+    "    /// Lex the rest of the input, dropping the tokens (and a token already peeked).",
+    "    pub fn finish(&mut self) -> Result<(), LexError> {",
+    "        self.look = None;",
+    "        self.peeked = false;",
+    "        while self.next_token()?.is_some() {}",
+    "        Ok(())",
+    "    }",
+    "}",
+    "",
+    s!"impl<'a> TokenSource<{tokTy}> for Lexer<'a> \{",
+    "    type Error = LexError;",
+    "    #[inline(always)]",
+    s!"    fn peek(&mut self) -> Result<Option<&Spanned<{tokTy}>>, LexError> \{",
+    "        if !self.peeked {",
+    "            self.look = self.next_token()?;",
+    "            self.peeked = true;",
+    "        }",
+    "        Ok(self.look.as_ref())",
+    "    }",
+    "    #[inline(always)]",
+    "    fn bump(&mut self) {",
+    "        self.look = None;",
+    "        self.peeked = false;",
+    "    }",
+    "}",
+    "",
     "/// Longest-match tokenization of `src`, appending to `out` (which is not cleared).",
     "/// The last token pushed is the end-of-input token.",
     (if lt.isEmpty then "pub fn tokenize(src: &str, out: &mut Vec<Spanned<Tok>>) -> Result<(), LexError> {"
      else "pub fn tokenize<'a>(src: &'a str, out: &mut Vec<Spanned<Tok<'a>>>) -> Result<(), LexError> {"),
-    "    let bytes = src.as_bytes();",
-    "    let n = bytes.len();",
-    "    let mut pos = 0usize;" ] ++
-    (if usesModes then ["    let mut stack: Vec<usize> = vec![0];"] else []) ++ [
-    "    while pos < n {",
-    s!"        let mode = {modeVar};",
-    "        let (rule, end) = scan(&MODES[mode], bytes, pos);",
-    "        if rule == 0 || end == pos {",
-    "            return Err(lex_error(src, pos, LexErrorReason::NoMatch));",
-    "        }",
-    "        let r = rule - 1;",
-    "        let text = &src[pos..end];" ] ++
-    (if usesModes then [
-      "        match mode {",
-      "\n".intercalate transArms.toList,
-      "            _ => {}",
-      "        }" ] else []) ++ [
-    "        match mode {",
-    "\n".intercalate modeArms.toList,
-    "            _ => {}",
-    "        }",
-    "        pos = end;",
-    "    }" ] ++
-    (if usesModes then [
-      "    if stack.len() != 1 {",
-      "        return Err(lex_error(src, n, LexErrorReason::EndInMode));",
-      "    }" ] else []) ++ [
-    "    out.push(Spanned { tok: Tok::" ++ s.eof ++ ", start: n as u32, end: n as u32 });",
+    "    let mut lexer = Lexer::new(src);",
+    "    while let Some(t) = lexer.next_token()? {",
+    "        out.push(t);",
+    "    }",
     "    Ok(())",
     "}" ])
   return String.intercalate "\n\n" [

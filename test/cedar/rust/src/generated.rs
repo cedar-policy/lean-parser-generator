@@ -18,6 +18,39 @@ pub struct Spanned<T> {
     pub end: u32,
 }
 
+/// A pull-based token stream for `parse_from`.
+pub trait TokenSource<T> {
+    type Error;
+    /// The current token, not consumed; `None` past the last token.
+    fn peek(&mut self) -> Result<Option<&Spanned<T>>, Self::Error>;
+    /// Consume the current token.
+    fn bump(&mut self);
+}
+
+/// A `TokenSource` over a token slice.
+pub struct SliceSource<'s, T> {
+    tokens: &'s [Spanned<T>],
+    pos: usize,
+}
+
+impl<'s, T> SliceSource<'s, T> {
+    pub fn new(tokens: &'s [Spanned<T>]) -> Self {
+        SliceSource { tokens, pos: 0 }
+    }
+}
+
+impl<'s, T> TokenSource<T> for SliceSource<'s, T> {
+    type Error = std::convert::Infallible;
+    #[inline(always)]
+    fn peek(&mut self) -> Result<Option<&Spanned<T>>, Self::Error> {
+        Ok(self.tokens.get(self.pos))
+    }
+    #[inline(always)]
+    fn bump(&mut self) {
+        self.pos += 1;
+    }
+}
+
 /// Terminal indices by token name.
 pub mod term {
     pub const TRUE: u16 = 0;
@@ -587,63 +620,125 @@ fn scan(mode: &Mode, src: &[u8], pos: usize) -> (usize, usize) {
     (mode.accept[best] as usize, end)
 }
 
+/// A pull-based lexer over `src`: `next_token` returns the tokens of `tokenize` one at
+/// a time.
+pub struct Lexer<'a> {
+    src: &'a str,
+    pos: usize,
+    done: bool,
+    look: Option<Spanned<Tok<'a>>>,
+    peeked: bool,
+}
+
+impl<'a> Lexer<'a> {
+    pub fn new(src: &'a str) -> Self {
+        Lexer {
+            src,
+            pos: 0,
+            done: false,
+            look: None,
+            peeked: false,
+        }
+    }
+
+    /// The next longest-match token. The last token is the end-of-input token; after it,
+    /// `None`.
+    #[inline(always)]
+    pub fn next_token(&mut self) -> Result<Option<Spanned<Tok<'a>>>, LexError> {
+        let src = self.src;
+        let bytes = src.as_bytes();
+        let n = bytes.len();
+        while self.pos < n {
+            let pos = self.pos;
+            let mode = 0;
+            let (rule, end) = scan(&MODES[mode], bytes, pos);
+            if rule == 0 || end == pos {
+                return Err(lex_error(src, pos, LexErrorReason::NoMatch));
+            }
+            let r = rule - 1;
+            let text = &src[pos..end];
+            self.pos = end;
+            match mode {
+                0 => match r {
+                    2 => return Ok(Some(Spanned { tok: Tok::PRINCIPAL_SLOT, start: pos as u32, end: end as u32 })),
+                    3 => return Ok(Some(Spanned { tok: Tok::RESOURCE_SLOT, start: pos as u32, end: end as u32 })),
+                    4 => return Ok(Some(Spanned { tok: Tok::OTHER_SLOT(text), start: pos as u32, end: end as u32 })),
+                    5 => match crate::hooks::keyword_or_identifier(text) { Some(tok) => return Ok(Some(Spanned { tok, start: pos as u32, end: end as u32 })), None => return Err(lex_error(src, pos, LexErrorReason::Unrepresentable)) },
+                    6 => match lexrt::to_nat(text) { Some(v) => return Ok(Some(Spanned { tok: Tok::NUMBER(v), start: pos as u32, end: end as u32 })), None => return Err(lex_error(src, pos, LexErrorReason::Unrepresentable)) },
+                    7 => match crate::hooks::strip_string_quotes(text) { Some(v) => return Ok(Some(Spanned { tok: Tok::STRINGLIT(v), start: pos as u32, end: end as u32 })), None => return Err(lex_error(src, pos, LexErrorReason::Unrepresentable)) },
+                    8 => return Ok(Some(Spanned { tok: Tok::EQ, start: pos as u32, end: end as u32 })),
+                    9 => return Ok(Some(Spanned { tok: Tok::NEQ, start: pos as u32, end: end as u32 })),
+                    10 => return Ok(Some(Spanned { tok: Tok::LEQ, start: pos as u32, end: end as u32 })),
+                    11 => return Ok(Some(Spanned { tok: Tok::GEQ, start: pos as u32, end: end as u32 })),
+                    12 => return Ok(Some(Spanned { tok: Tok::OR, start: pos as u32, end: end as u32 })),
+                    13 => return Ok(Some(Spanned { tok: Tok::AND, start: pos as u32, end: end as u32 })),
+                    14 => return Ok(Some(Spanned { tok: Tok::COLONCOLON, start: pos as u32, end: end as u32 })),
+                    15 => return Ok(Some(Spanned { tok: Tok::AT, start: pos as u32, end: end as u32 })),
+                    16 => return Ok(Some(Spanned { tok: Tok::DOT, start: pos as u32, end: end as u32 })),
+                    17 => return Ok(Some(Spanned { tok: Tok::COMMA, start: pos as u32, end: end as u32 })),
+                    18 => return Ok(Some(Spanned { tok: Tok::SEMICOLON, start: pos as u32, end: end as u32 })),
+                    19 => return Ok(Some(Spanned { tok: Tok::COLON, start: pos as u32, end: end as u32 })),
+                    20 => return Ok(Some(Spanned { tok: Tok::LPAREN, start: pos as u32, end: end as u32 })),
+                    21 => return Ok(Some(Spanned { tok: Tok::RPAREN, start: pos as u32, end: end as u32 })),
+                    22 => return Ok(Some(Spanned { tok: Tok::LBRACE, start: pos as u32, end: end as u32 })),
+                    23 => return Ok(Some(Spanned { tok: Tok::RBRACE, start: pos as u32, end: end as u32 })),
+                    24 => return Ok(Some(Spanned { tok: Tok::LBRACKET, start: pos as u32, end: end as u32 })),
+                    25 => return Ok(Some(Spanned { tok: Tok::RBRACKET, start: pos as u32, end: end as u32 })),
+                    26 => return Ok(Some(Spanned { tok: Tok::LT, start: pos as u32, end: end as u32 })),
+                    27 => return Ok(Some(Spanned { tok: Tok::GT, start: pos as u32, end: end as u32 })),
+                    28 => return Ok(Some(Spanned { tok: Tok::PLUS, start: pos as u32, end: end as u32 })),
+                    29 => return Ok(Some(Spanned { tok: Tok::MINUS, start: pos as u32, end: end as u32 })),
+                    30 => return Ok(Some(Spanned { tok: Tok::STAR, start: pos as u32, end: end as u32 })),
+                    31 => return Ok(Some(Spanned { tok: Tok::SLASH, start: pos as u32, end: end as u32 })),
+                    32 => return Ok(Some(Spanned { tok: Tok::PERCENT, start: pos as u32, end: end as u32 })),
+                    33 => return Ok(Some(Spanned { tok: Tok::BANG, start: pos as u32, end: end as u32 })),
+                    34 => return Ok(Some(Spanned { tok: Tok::SINGLE_EQ, start: pos as u32, end: end as u32 })),
+                    0 | 1 => {}
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+        if self.done {
+            return Ok(None);
+        }
+        self.done = true;
+        Ok(Some(Spanned { tok: Tok::EOF, start: n as u32, end: n as u32 }))
+    }
+
+    /// Lex the rest of the input, dropping the tokens (and a token already peeked).
+    pub fn finish(&mut self) -> Result<(), LexError> {
+        self.look = None;
+        self.peeked = false;
+        while self.next_token()?.is_some() {}
+        Ok(())
+    }
+}
+
+impl<'a> TokenSource<Tok<'a>> for Lexer<'a> {
+    type Error = LexError;
+    #[inline(always)]
+    fn peek(&mut self) -> Result<Option<&Spanned<Tok<'a>>>, LexError> {
+        if !self.peeked {
+            self.look = self.next_token()?;
+            self.peeked = true;
+        }
+        Ok(self.look.as_ref())
+    }
+    #[inline(always)]
+    fn bump(&mut self) {
+        self.look = None;
+        self.peeked = false;
+    }
+}
+
 /// Longest-match tokenization of `src`, appending to `out` (which is not cleared).
 /// The last token pushed is the end-of-input token.
 pub fn tokenize<'a>(src: &'a str, out: &mut Vec<Spanned<Tok<'a>>>) -> Result<(), LexError> {
-    let bytes = src.as_bytes();
-    let n = bytes.len();
-    let mut pos = 0usize;
-    while pos < n {
-        let mode = 0;
-        let (rule, end) = scan(&MODES[mode], bytes, pos);
-        if rule == 0 || end == pos {
-            return Err(lex_error(src, pos, LexErrorReason::NoMatch));
-        }
-        let r = rule - 1;
-        let text = &src[pos..end];
-        match mode {
-            0 => match r {
-                2 => out.push(Spanned { tok: Tok::PRINCIPAL_SLOT, start: pos as u32, end: end as u32 }),
-                3 => out.push(Spanned { tok: Tok::RESOURCE_SLOT, start: pos as u32, end: end as u32 }),
-                4 => out.push(Spanned { tok: Tok::OTHER_SLOT(text), start: pos as u32, end: end as u32 }),
-                5 => match crate::hooks::keyword_or_identifier(text) { Some(tok) => out.push(Spanned { tok, start: pos as u32, end: end as u32 }), None => return Err(lex_error(src, pos, LexErrorReason::Unrepresentable)) },
-                6 => match lexrt::to_nat(text) { Some(v) => out.push(Spanned { tok: Tok::NUMBER(v), start: pos as u32, end: end as u32 }), None => return Err(lex_error(src, pos, LexErrorReason::Unrepresentable)) },
-                7 => match crate::hooks::strip_string_quotes(text) { Some(v) => out.push(Spanned { tok: Tok::STRINGLIT(v), start: pos as u32, end: end as u32 }), None => return Err(lex_error(src, pos, LexErrorReason::Unrepresentable)) },
-                8 => out.push(Spanned { tok: Tok::EQ, start: pos as u32, end: end as u32 }),
-                9 => out.push(Spanned { tok: Tok::NEQ, start: pos as u32, end: end as u32 }),
-                10 => out.push(Spanned { tok: Tok::LEQ, start: pos as u32, end: end as u32 }),
-                11 => out.push(Spanned { tok: Tok::GEQ, start: pos as u32, end: end as u32 }),
-                12 => out.push(Spanned { tok: Tok::OR, start: pos as u32, end: end as u32 }),
-                13 => out.push(Spanned { tok: Tok::AND, start: pos as u32, end: end as u32 }),
-                14 => out.push(Spanned { tok: Tok::COLONCOLON, start: pos as u32, end: end as u32 }),
-                15 => out.push(Spanned { tok: Tok::AT, start: pos as u32, end: end as u32 }),
-                16 => out.push(Spanned { tok: Tok::DOT, start: pos as u32, end: end as u32 }),
-                17 => out.push(Spanned { tok: Tok::COMMA, start: pos as u32, end: end as u32 }),
-                18 => out.push(Spanned { tok: Tok::SEMICOLON, start: pos as u32, end: end as u32 }),
-                19 => out.push(Spanned { tok: Tok::COLON, start: pos as u32, end: end as u32 }),
-                20 => out.push(Spanned { tok: Tok::LPAREN, start: pos as u32, end: end as u32 }),
-                21 => out.push(Spanned { tok: Tok::RPAREN, start: pos as u32, end: end as u32 }),
-                22 => out.push(Spanned { tok: Tok::LBRACE, start: pos as u32, end: end as u32 }),
-                23 => out.push(Spanned { tok: Tok::RBRACE, start: pos as u32, end: end as u32 }),
-                24 => out.push(Spanned { tok: Tok::LBRACKET, start: pos as u32, end: end as u32 }),
-                25 => out.push(Spanned { tok: Tok::RBRACKET, start: pos as u32, end: end as u32 }),
-                26 => out.push(Spanned { tok: Tok::LT, start: pos as u32, end: end as u32 }),
-                27 => out.push(Spanned { tok: Tok::GT, start: pos as u32, end: end as u32 }),
-                28 => out.push(Spanned { tok: Tok::PLUS, start: pos as u32, end: end as u32 }),
-                29 => out.push(Spanned { tok: Tok::MINUS, start: pos as u32, end: end as u32 }),
-                30 => out.push(Spanned { tok: Tok::STAR, start: pos as u32, end: end as u32 }),
-                31 => out.push(Spanned { tok: Tok::SLASH, start: pos as u32, end: end as u32 }),
-                32 => out.push(Spanned { tok: Tok::PERCENT, start: pos as u32, end: end as u32 }),
-                33 => out.push(Spanned { tok: Tok::BANG, start: pos as u32, end: end as u32 }),
-                34 => out.push(Spanned { tok: Tok::SINGLE_EQ, start: pos as u32, end: end as u32 }),
-                0 | 1 => {}
-                _ => {}
-            },
-            _ => {}
-        }
-        pos = end;
+    let mut lexer = Lexer::new(src);
+    while let Some(t) = lexer.next_token()? {
+        out.push(t);
     }
-    out.push(Spanned { tok: Tok::EOF, start: n as u32, end: n as u32 });
     Ok(())
 }
 
@@ -2068,6 +2163,18 @@ pub struct Node {
 
 pub const PROD_FLAG: u16 = 0x8000;
 
+/// Receives the trace nodes of `parse_from`, in postorder.
+pub trait NodeSink {
+    fn push(&mut self, node: Node);
+}
+
+impl NodeSink for Vec<Node> {
+    #[inline(always)]
+    fn push(&mut self, node: Node) {
+        Vec::push(self, node)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub state: u16,
@@ -2082,16 +2189,22 @@ pub struct ParseError {
     pub term: u16,
 }
 
-/// Parse `tokens` (ending with the end-of-input terminal). `stack` and `nodes` are
-/// scratch/output buffers and are cleared first. On success `nodes` is the postorder
-/// trace and its last node is the augmented start production.
-pub fn parse<T: Terminal>(
-    tokens: &[Spanned<T>],
+/// The error of a pull-based parse: the token source's or the parser's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StreamError<E> {
+    Lex(E),
+    Parse(ParseError),
+}
+
+/// Parse the tokens of `source` (ending with the end-of-input terminal), stopping at
+/// the first error of the source. `stack` is cleared first; `nodes` is not. On success
+/// the last node pushed is the augmented start production.
+pub fn parse_from<T: Terminal, S: TokenSource<T>, N: NodeSink>(
+    source: &mut S,
     stack: &mut Vec<Entry>,
-    nodes: &mut Vec<Node>,
-) -> Result<(), ParseError> {
+    nodes: &mut N,
+) -> Result<(), StreamError<S::Error>> {
     stack.clear();
-    nodes.clear();
     stack.push(Entry { state: 0, start: 0 });
     let mut ti = 0usize;
     let mut prev_end = 0u32;
@@ -2101,19 +2214,19 @@ pub fn parse<T: Terminal>(
         let prod = if dr != NONE {
             dr
         } else {
-            let (term, tstart, tend) = if ti < tokens.len() {
-                (tokens[ti].tok.term(), tokens[ti].start, tokens[ti].end)
-            } else {
-                (EOF, prev_end, prev_end)
+            let (term, tstart, tend) = match source.peek().map_err(StreamError::Lex)? {
+                Some(t) => (t.tok.term(), t.start, t.end),
+                None => (EOF, prev_end, prev_end),
             };
             let a = ACTION[state * NUM_TERMINALS + term as usize] as usize;
             if a == 0 {
-                return Err(ParseError { token: ti, state, term });
+                return Err(StreamError::Parse(ParseError { token: ti, state, term }));
             }
             if a & 1 == 1 {
                 stack.push(Entry { state: (a >> 1) as u16, start: tstart });
                 nodes.push(Node { kind: term, start: tstart, end: tend });
                 prev_end = tend;
+                source.bump();
                 ti += 1;
                 continue;
             }
@@ -2121,7 +2234,7 @@ pub fn parse<T: Terminal>(
         };
         let n = RHS_LEN[prod] as usize;
         if n >= stack.len() {
-            return Err(ParseError { token: ti, state, term: u16::MAX });
+            return Err(StreamError::Parse(ParseError { token: ti, state, term: u16::MAX }));
         }
         let base = stack.len() - n;
         let start = if n > 0 { stack[base].start } else { prev_end };
@@ -2133,10 +2246,44 @@ pub fn parse<T: Terminal>(
             return if prod == AUG_PROD {
                 Ok(())
             } else {
-                Err(ParseError { token: ti, state, term: u16::MAX })
+                Err(StreamError::Parse(ParseError { token: ti, state, term: u16::MAX }))
             };
         }
         stack.push(Entry { state: g as u16, start });
+    }
+}
+
+/// Parse `tokens` (ending with the end-of-input terminal). `stack` and `nodes` are
+/// scratch/output buffers and are cleared first. On success `nodes` is the postorder
+/// trace and its last node is the augmented start production.
+pub fn parse<T: Terminal>(
+    tokens: &[Spanned<T>],
+    stack: &mut Vec<Entry>,
+    nodes: &mut Vec<Node>,
+) -> Result<(), ParseError> {
+    nodes.clear();
+    match parse_from(&mut SliceSource::new(tokens), stack, nodes) {
+        Ok(()) => Ok(()),
+        Err(StreamError::Parse(e)) => Err(e),
+        Err(StreamError::Lex(x)) => match x {},
+    }
+}
+
+/// Lex and parse `src` in one pass, without a token vector. A lex error anywhere in
+/// `src` is reported over a parse error, as with `tokenize` followed by `parse`.
+/// `stack` is cleared first; `nodes` is not.
+pub fn parse_str<N: NodeSink>(
+    src: &str,
+    stack: &mut Vec<Entry>,
+    nodes: &mut N,
+) -> Result<(), StreamError<LexError>> {
+    let mut lexer = Lexer::new(src);
+    match parse_from(&mut lexer, stack, nodes) {
+        Err(StreamError::Parse(p)) => match lexer.finish() {
+            Err(e) => Err(StreamError::Lex(e)),
+            Ok(()) => Err(StreamError::Parse(p)),
+        },
+        r => r,
     }
 }
 
@@ -2274,13 +2421,14 @@ fn push_payload<'a>(s: &mut Stacks<'a>, t: &Tok<'a>) {
     }
 }
 
-/// Parse `tokens` and return the value of the start symbol, computed by the Rust actions
-/// of the grammar. `stacks` is cleared first.
+/// Parse the tokens of `source` and return the value of the start symbol, computed by
+/// the Rust actions of the grammar. Stops at the first error of the source. `stacks` is
+/// cleared first.
 #[allow(unused_variables, unused_mut, unused_parens, non_snake_case, clippy::all)]
-pub fn parse_values<'a>(
-    tokens: &[Spanned<Tok<'a>>],
+pub fn parse_values_from<'a, S: TokenSource<Tok<'a>>>(
+    source: &mut S,
     stacks: &mut Stacks<'a>,
-) -> Result<crate::cst::Policies, ParseError> {
+) -> Result<crate::cst::Policies, StreamError<S::Error>> {
     stacks.clear();
     stacks.entries.push(ValueEntry { state: 0, start: 0, end: 0 });
     let mut ti = 0usize;
@@ -2291,21 +2439,22 @@ pub fn parse_values<'a>(
         let prod = if dr != NONE {
             dr
         } else {
-            let (term, tstart, tend) = if ti < tokens.len() {
-                (tokens[ti].tok.term(), tokens[ti].start, tokens[ti].end)
-            } else {
-                (EOF, prev_end, prev_end)
+            let tok = source.peek().map_err(StreamError::Lex)?;
+            let (term, tstart, tend) = match tok {
+                Some(t) => (t.tok.term(), t.start, t.end),
+                None => (EOF, prev_end, prev_end),
             };
             let a = ACTION[state * NUM_TERMINALS + term as usize] as usize;
             if a == 0 {
-                return Err(ParseError { token: ti, state, term });
+                return Err(StreamError::Parse(ParseError { token: ti, state, term }));
             }
             if a & 1 == 1 {
-                if ti < tokens.len() {
-                    push_payload(stacks, &tokens[ti].tok);
+                if let Some(t) = tok {
+                    push_payload(stacks, &t.tok);
                 }
                 stacks.entries.push(ValueEntry { state: (a >> 1) as u16, start: tstart, end: tend });
                 prev_end = tend;
+                source.bump();
                 ti += 1;
                 continue;
             }
@@ -2313,7 +2462,7 @@ pub fn parse_values<'a>(
         };
         let __n = RHS_LEN[prod] as usize;
         if __n >= stacks.entries.len() {
-            return Err(ParseError { token: ti, state, term: u16::MAX });
+            return Err(StreamError::Parse(ParseError { token: ti, state, term: u16::MAX }));
         }
         let __base = stacks.entries.len() - __n;
         let __start = if __n > 0 { stacks.entries[__base].start } else { prev_end };
@@ -3444,8 +3593,39 @@ std::collections::VecDeque::new()
         let __top = __stack[__base - 1].state as usize;
         let __g = GOTO[__top * NUM_NONTERMINALS + LHS[prod] as usize] as usize;
         if __g == NONE {
-            return Err(ParseError { token: ti, state, term: u16::MAX });
+            return Err(StreamError::Parse(ParseError { token: ti, state, term: u16::MAX }));
         }
         __stack.push(ValueEntry { state: __g as u16, start: __start, end: prev_end });
+    }
+}
+
+/// Parse `tokens` and return the value of the start symbol, computed by the Rust actions
+/// of the grammar. `stacks` is cleared first.
+pub fn parse_values<'a>(
+    tokens: &[Spanned<Tok<'a>>],
+    stacks: &mut Stacks<'a>,
+) -> Result<crate::cst::Policies, ParseError> {
+    match parse_values_from(&mut SliceSource::new(tokens), stacks) {
+        Ok(v) => Ok(v),
+        Err(StreamError::Parse(e)) => Err(e),
+        Err(StreamError::Lex(x)) => match x {},
+    }
+}
+
+/// Lex and parse `src` in one pass, without a token vector, and return the value of the
+/// start symbol. A lex error anywhere in `src` is reported over a parse error, as with
+/// `tokenize` followed by `parse_values`; the actions have then run on the prefix before
+/// the parse error. `stacks` is cleared first.
+pub fn parse_values_str<'a>(
+    src: &'a str,
+    stacks: &mut Stacks<'a>,
+) -> Result<crate::cst::Policies, StreamError<LexError>> {
+    let mut lexer = Lexer::new(src);
+    match parse_values_from(&mut lexer, stacks) {
+        Err(StreamError::Parse(p)) => match lexer.finish() {
+            Err(e) => Err(StreamError::Lex(e)),
+            Ok(()) => Err(StreamError::Parse(p)),
+        },
+        r => r,
     }
 }

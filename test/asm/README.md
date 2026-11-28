@@ -50,6 +50,7 @@ test/asm/rust/target/release/asm-parser --dump test/asm/samples/*.asm
 
 BENCH_ITERS=3 .lake/build/bin/asm-bench test/asm/large/100mb.asm
 BENCH_ITERS=3 test/asm/rust/target/release/asm-parser test/asm/large/100mb.asm
+BENCH_STREAM=1 BENCH_ITERS=3 test/asm/rust/target/release/asm-parser test/asm/large/100mb.asm
 ```
 
 Both drivers print one line per file: tokens, records, ns/token, MB/s, records/s and
@@ -60,6 +61,14 @@ timer. The Rust driver also has `BENCH_TRACE=1` (the trace parser, which builds 
 values), checks that the trace parser and `parse_values` agree before timing, prints the
 maximum LR stack depth, and resets `VmHWM` after that check, so its peak covers the
 timed phase. Run one phase per process, since peak RSS is per process.
+
+`BENCH_STREAM=1` makes the Rust driver use the pull-based API, with no token vector:
+`--dump` and lex+parse call `parse_values_str`, `BENCH_LEX_ONLY` loops over
+`Lexer::next_token`, and `BENCH_TRACE` calls `parse_str` with a sink that counts the
+nodes and the stack depth instead of storing them. The check before timing compares
+`parse_str` with `parse_values_str`. `BENCH_PARSE_ONLY` has no streaming counterpart
+and is rejected. The output line ends with `api=stream`, or `api=slice` without
+`BENCH_STREAM`.
 
 ## Measurements
 
@@ -114,6 +123,52 @@ Lean parse only 138 B (the caller keeps the tokens), Rust lex 36 B (`Vec<Spanned
 plus source), Rust lex+parse 84 B. The Lean token list is the largest cost: at 100 MB the
 lex-only peak is 2867 MiB of the 2902 MiB lex+parse peak, and lexing takes 163 of the
 261 ns/token.
+
+### Pull-based API
+
+Same host and inputs, `BENCH_ITERS=3`, all processes on core 30. "slice, HEAD" is the
+driver and generated parser of commit 46d96d4, before the pull-based API; "slice, now" is
+`tokenize`, `parse` and `parse_values` as they are now (wrappers over the pull-based
+functions); "stream" is `BENCH_STREAM=1`. Each row is the median of 5 processes, run
+interleaved (one process of each row in turn, 5 rounds). The spread is (max − min) /
+median of ns/token over the 5 processes. MB/s, records/s and peak RSS are medians too.
+
+| input | phase | API | ns/token | spread | MB/s | records/s | peak RSS (MiB) |
+|---|---|---|---|---|---|---|---|
+| 10 MB | lex+parse | slice, HEAD | 84.2 | 1.5% | 43.3 | 2.06 M | 208 |
+| 10 MB | lex+parse | slice, now | 83.8 | 1.5% | 43.5 | 2.07 M | 208 |
+| 10 MB | lex+parse | stream | 75.8 | 1.2% | 48.0 | 2.29 M | 124 |
+| 10 MB | trace | slice, HEAD | 27.2 | 0.3% | 133.8 | 6.39 M | 226 |
+| 10 MB | trace | slice, now | 27.0 | 0.4% | 135.0 | 6.44 M | 226 |
+| 10 MB | trace | stream | 28.0 | 2.1% | 130.2 | 6.21 M | 12 |
+| 10 MB | lex | slice, HEAD | 16.5 | 1.4% | 220.5 | 10.52 M | 96 |
+| 10 MB | lex | slice, now | 17.0 | 0.9% | 214.2 | 10.22 M | 96 |
+| 10 MB | lex | stream | 14.4 | 0.4% | 252.6 | 12.05 M | 12 |
+| 100 MB | lex+parse | slice, HEAD | 83.4 | 1.0% | 43.8 | 2.09 M | 2182 |
+| 100 MB | lex+parse | slice, now | 83.4 | 0.8% | 43.8 | 2.09 M | 2182 |
+| 100 MB | lex+parse | stream | 76.7 | 0.7% | 47.6 | 2.27 M | 1347 |
+| 100 MB | trace | slice, HEAD | 28.9 | 0.3% | 126.5 | 6.03 M | 2519 |
+| 100 MB | trace | slice, now | 28.7 | 2.7% | 127.2 | 6.06 M | 2519 |
+| 100 MB | trace | stream | 28.0 | 0.9% | 130.5 | 6.22 M | 98 |
+| 100 MB | lex | slice, HEAD | 16.5 | 1.4% | 221.7 | 10.56 M | 933 |
+| 100 MB | lex | slice, now | 17.1 | 0.8% | 214.2 | 10.20 M | 933 |
+| 100 MB | lex | stream | 14.5 | 0.3% | 252.0 | 12.00 M | 98 |
+
+The wrappers cost nothing measurable for lex+parse and the trace parser: "slice, now" is
+within the spread of "slice, HEAD". Lexing alone into a vector is 3–4% slower (17.0
+against 16.5 ns/token at 10 MB, 17.1 against 16.5 at 100 MB; the ranges of the 5
+processes do not overlap). `next_token` is
+`#[inline(always)]`; without it, the old-API lexer was 16–20% slower than HEAD and
+lex+parse 2–3% slower, in a run of the same design.
+
+Streaming lex+parse is 8–10% faster than `tokenize` followed by `parse_values` and needs
+52 B per token instead of 84 B (slope of peak RSS from 10 to 100 MB), since no token
+vector is written and read back. The streaming trace parser is within 4% of the slice
+one, which parses tokens made before the timer (+3.7% at 10 MB, −2.4% at 100 MB), so
+lexing on the fly costs about what reading the token vector costs; its peak RSS is the
+source. Streaming lex-only
+is faster than the slice version because it writes no vector. The maximum LR stack depth
+is 26 in every row.
 
 ## Semantic actions for long lists
 

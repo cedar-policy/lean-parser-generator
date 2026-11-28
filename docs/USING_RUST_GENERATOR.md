@@ -70,6 +70,10 @@ Common items:
 - `EOF: u16`, the terminal index of the end-of-input token.
 - `trait Terminal { fn term(&self) -> u16; }`, the terminal index of a token.
 - `struct Spanned<T> { tok: T, start: u32, end: u32 }`, a token with its byte span.
+- `trait TokenSource<T> { type Error; fn peek(&mut self) -> Result<Option<&Spanned<T>>,
+  Self::Error>; fn bump(&mut self); }`, a pull-based token stream (see "Streaming").
+- `struct SliceSource<'s, T>`, the `TokenSource` over a `&'s [Spanned<T>]`
+  (`SliceSource::new(tokens)`), with `Error = std::convert::Infallible`.
 - `mod term`, one `u16` constant per `%token`, named like the token.
 - `NUM_TERMINALS`, `NUM_NONTERMINALS`, `NUM_PRODUCTIONS`, `NUM_STATES`.
 - `term_name(t: u16)`, `nonterm_name(n: usize)`, `prod_lhs(p: usize)`, `prod_len(p:
@@ -81,6 +85,9 @@ From the lexer, if the grammar has a `%lexer` block:
   value. A `String` payload is a `&'a str` into the source. The lifetime parameter is
   there only if some token has such a payload.
 - `fn tokenize<'a>(src: &'a str, out: &mut Vec<Spanned<Tok<'a>>>) -> Result<(), LexError>`.
+- `struct Lexer<'a>`: `Lexer::new(src)`, `next_token(&mut self) -> Result<Option<Spanned<Tok<'a>>>,
+  LexError>` and `finish(&mut self) -> Result<(), LexError>`. It implements
+  `TokenSource<Tok<'a>>` with `Error = LexError`.
 - `struct LexError { pos, byte_pos, ch, reason }` and `enum LexErrorReason`.
 - `mod lexrt`, the Rust versions of the library functions that lexer actions may call.
 
@@ -91,9 +98,18 @@ From the parser:
 - `struct Node { kind: u16, start: u32, end: u32 }`, `const PROD_FLAG: u16 = 0x8000`.
 - `struct Entry`, the parse stack cell. It is public so the caller can own the buffer.
 - `struct ParseError { token: usize, state: usize, term: u16 }`.
+- `fn parse_from<T: Terminal, S: TokenSource<T>, N: NodeSink>(source: &mut S, stack: &mut
+  Vec<Entry>, nodes: &mut N) -> Result<(), StreamError<S::Error>>`.
+- `trait NodeSink { fn push(&mut self, node: Node); }`, implemented by `Vec<Node>`.
+- `enum StreamError<E> { Lex(E), Parse(ParseError) }`.
+- With a `%lexer` block: `fn parse_str<N: NodeSink>(src: &str, stack: &mut Vec<Entry>, nodes:
+  &mut N) -> Result<(), StreamError<LexError>>`.
 
-For a grammar without a `%lexer` block there is no `Tok`, `tokenize` or `lexrt`, and
-the file has `struct Kind(pub u16)`, a token that is only a terminal index, which
+`tokenize`, `parse` and `parse_values` are wrappers over `Lexer`, `parse_from` and
+`parse_values_from`, and return what they returned before those were added.
+
+For a grammar without a `%lexer` block there is no `Tok`, `tokenize`, `Lexer`,
+`parse_str` or `lexrt`, and the file has `struct Kind(pub u16)`, a token that is only a terminal index, which
 implements `Terminal`.
 
 ## Calling it
@@ -134,6 +150,87 @@ If `tokens` has no end-of-input token, `parse` supplies one.
 The tokens borrow the source, so the token vector belongs to the caller and lives as
 long as the source. One vector can be reused over several sources if they all outlive
 it, as in a loop over a list of files; otherwise make a vector per source.
+
+### Streaming
+
+`parse_str` lexes and parses in one pass, without a token vector: the parser pulls each
+token from a `Lexer` when it needs a lookahead. The nodes go to a `NodeSink`; a
+`Vec<Node>` gives the same trace as `parse`, except that `parse_str` does not clear it:
+
+    let mut stack = Vec::new();
+    let mut nodes: Vec<Node> = Vec::new();
+    match generated::parse_str(src, &mut stack, &mut nodes) {
+        Ok(()) => {}
+        Err(StreamError::Lex(e)) => { /* e: LexError */ }
+        Err(StreamError::Parse(e)) => { /* e: ParseError */ }
+    }
+
+A sink of your own sees each node as it is made and need not store it. This one counts
+the nodes and the LR stack depth, as `test/asm/rust/src/main.rs` does:
+
+    struct DepthSink { count: usize, depth: usize, max: usize }
+
+    impl NodeSink for DepthSink {
+        fn push(&mut self, n: Node) {
+            self.count += 1;
+            if n.kind & PROD_FLAG != 0 {
+                self.depth = self.depth + 1 - prod_len((n.kind & !PROD_FLAG) as usize);
+            } else {
+                self.depth += 1;
+            }
+            self.max = self.max.max(self.depth);
+        }
+    }
+
+With Rust actions, `parse_values_str(src, &mut stacks)` is the streaming `parse_values`
+(see "Rust actions").
+
+`Lexer::next_token` returns the tokens of `tokenize` one at a time; the last one is the
+`%eof` token and after it `next_token` returns `Ok(None)`. `finish` lexes the rest of the
+input and drops the tokens, including one the parser has peeked but not consumed.
+
+`parse_from` and `parse_values_from` take any `TokenSource`. The parser calls `peek` when
+it needs the lookahead, possibly several times for the same token, and `bump` when it
+shifts it. `peek` returns `None` past the last token, and the parser then supplies the
+end-of-input token, as `parse` does for a slice without one. A source over an iterator:
+
+    struct IterSource<I: Iterator<Item = Spanned<Kind>>> {
+        it: I,
+        cur: Option<Spanned<Kind>>,
+        filled: bool,
+    }
+
+    impl<I: Iterator<Item = Spanned<Kind>>> TokenSource<Kind> for IterSource<I> {
+        type Error = std::convert::Infallible;
+        fn peek(&mut self) -> Result<Option<&Spanned<Kind>>, Self::Error> {
+            if !self.filled {
+                self.cur = self.it.next();
+                self.filled = true;
+            }
+            Ok(self.cur.as_ref())
+        }
+        fn bump(&mut self) {
+            self.filled = false;
+        }
+    }
+
+`ParseError.token` is the number of tokens consumed before the offending one, which is
+its index in the slice for `parse`.
+
+Errors. `parse_from` and `parse_values_from` stop at the first error the source reports
+and return it as `StreamError::Lex`; the parser has then consumed only the tokens before
+it. `tokenize` followed by `parse` reports a lex error anywhere in the input over a
+parse error, and `parse_str` and `parse_values_str` keep that order: after a parse
+error they call `finish`, and if the rest of the input has a lex error they return that
+one. So on every input they return the error `tokenize` and `parse` (or `parse_values`)
+return. One thing differs: the Rust actions of `parse_values_str` run on the tokens
+before the first error, lex or parse, where `tokenize` followed by `parse_values` runs no
+action when the input has a lex error. Actions with side effects see that prefix.
+
+On the 100 MB `asm` input, `parse_values_str` takes 76.7 ns/token against 83.4 for
+`tokenize` followed by `parse_values`, with a peak RSS of 1347 MiB against 2182 MiB,
+and `parse_str` with a counting sink peaks at 98 MiB (the source) against 2519 MiB for
+`parse` with its token and node vectors; `test/asm/README.md` has the numbers.
 
 ### The lexer
 
@@ -268,7 +365,10 @@ Calling it:
     let program = parse_values(&toks, &mut stacks)?;
 
 `parse_values(tokens, stacks)` returns `Result<T, ParseError>`, where `T` is the Rust type of
-the start rule. `Stacks` holds the buffers (the entry stack and one `Vec` per distinct
+the start rule. `parse_values_from(source, stacks)` takes a `TokenSource` and returns
+`Result<T, StreamError<S::Error>>`; with a `%lexer` block, `parse_values_str(src, stacks)`
+lexes as it parses and returns `Result<T, StreamError<LexError>>`, with the error order of
+"Streaming" above. `Stacks` holds the buffers (the entry stack and one `Vec` per distinct
 Rust type); `parse_values` clears them first. The `ParseError` is the same type as `parse`'s. The two functions are generated from
 separate templates of the same loop and read the same tables, so they accept the same token
 lists and fail at the same token, state and lookahead; `test/rustactions/rust/src/main.rs`
@@ -412,6 +512,9 @@ yourself, as `Spanned<Kind>`, using the constants in `mod term`:
     ];
 
 or implement `Terminal` for your own token type and parse a `&[Spanned<YourTok>]`.
+`parse(&toks, …)` is `parse_from(&mut SliceSource::new(&toks), …)` with `nodes` cleared
+first; to produce tokens as the parser asks for them, implement `TokenSource` (see
+"Streaming") and call `parse_from`.
 
 ## Performance
 
