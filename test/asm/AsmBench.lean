@@ -1,0 +1,117 @@
+/-
+ Copyright Cedar Contributors
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-/
+
+module
+public import asm.AsmLexer
+public import asm.AsmParser
+public import asm.AsmDump
+
+/-! The `asm` fixture's smoke test (`--dump`) and benchmark driver. -/
+
+public section
+
+namespace AsmBench
+
+open Asm
+
+/-- Peak resident set size in kB (`VmHWM` in `/proc/self/status`), 0 if absent. -/
+def peakRssKB : IO Nat := do
+  let status ← IO.FS.readFile "/proc/self/status"
+  for line in status.splitOn "\n" do
+    if line.startsWith "VmHWM:" then
+      return (String.ofList (line.toList.filter Char.isDigit)).toNat!
+  return 0
+
+@[noinline] def lexOnce {T} (tokenize : String → Except Lexer.LexError (List (Runtime.Positioned T)))
+    (s : String) : Nat :=
+  match tokenize s with
+  | .ok ts => ts.length
+  | .error _ => 0
+
+@[noinline] def parseOnce {T} (parse : List (Runtime.Positioned T) → Option Program)
+    (ts : List (Runtime.Positioned T)) : Nat :=
+  match parse ts with
+  | some _ => 1
+  | none => 0
+
+@[noinline] def lexParseOnce {T}
+    (tokenize : String → Except Lexer.LexError (List (Runtime.Positioned T)))
+    (parse : List (Runtime.Positioned T) → Option Program) (s : String) : Nat :=
+  match tokenize s with
+  | .ok ts => match parse ts with
+    | some _ => 1
+    | none => 0
+  | .error _ => 0
+
+/-- `--dump f…` prints `Asm.render` per file. Otherwise, per file, it times `BENCH_ITERS`
+    (default 3) runs of lex+parse, or of lex only (`BENCH_LEX_ONLY`), or of parse only over
+    tokens made once (`BENCH_PARSE_ONLY`), and prints one line. A record is a code entry. -/
+def run {T} (tokenize : String → Except Lexer.LexError (List (Runtime.Positioned T)))
+    (parse : List (Runtime.Positioned T) → Option Program) (isRecord : T → Bool)
+    (args : List String) : IO UInt32 := do
+  if args.head? == some "--dump" then
+    for p in args.drop 1 do
+      let s ← IO.FS.readFile p
+      match tokenize s with
+      | .error e => IO.println s!"{p}: lex error at {e.pos}"; return 1
+      | .ok ts => match parse ts with
+        | none => IO.println s!"{p}: parse error"; return 1
+        | some prog => IO.print s!"== {p.splitOn "/" |>.getLast!}\n{render prog}"
+    return 0
+  let iters := (← IO.getEnv "BENCH_ITERS").bind (·.toNat?) |>.getD 3
+  let lexOnly := (← IO.getEnv "BENCH_LEX_ONLY").isSome
+  let parseOnly := (← IO.getEnv "BENCH_PARSE_ONLY").isSome
+  let phase := if lexOnly then "lex" else if parseOnly then "parse" else "lex+parse"
+  for p in args do
+    let s ← IO.FS.readFile p
+    let (ntoks, nrec) := match tokenize s with
+      | .ok ts => (ts.length, ts.foldl (fun n t => if isRecord t.val then n + 1 else n) 0)
+      | .error _ => (0, 0)
+    if ntoks == 0 then
+      IO.println s!"{p}: lex error"; return 1
+    let mut acc := 0
+    let t0 ← IO.monoNanosNow
+    if lexOnly then
+      for _ in [0:iters] do acc := acc + lexOnce tokenize s
+    else if parseOnly then
+      let ts := (tokenize s).toOption.getD []
+      if (parse ts).map Program.records != some nrec then
+        IO.println s!"{p}: parse error or record mismatch"; return 1
+      let t1 ← IO.monoNanosNow
+      for _ in [0:iters] do acc := acc + parseOnce parse ts
+      let t2 ← IO.monoNanosNow
+      report p phase s ntoks nrec iters acc (t2 - t1)
+      continue
+    else
+      for _ in [0:iters] do acc := acc + lexParseOnce tokenize parse s
+    let t1 ← IO.monoNanosNow
+    report p phase s ntoks nrec iters acc (t1 - t0)
+  return 0
+where
+  report (p phase : String) (s : String) (ntoks nrec iters acc : Nat) (ns : Nat) : IO Unit := do
+    let per := ns.toFloat / iters.toFloat
+    let bytes := s.utf8ByteSize
+    let rss ← peakRssKB
+    IO.println s!"{p} phase={phase} bytes={bytes} tokens={ntoks} records={nrec} iters={iters} acc={acc} ns/token={per / ntoks.toFloat} MB/s={bytes.toFloat / per * 1000.0} records/s={nrec.toFloat / per * 1.0e9} peak_rss_kB={rss}"
+
+end AsmBench
+
+def isRecord : Tok → Bool
+  | .OPCODE _ | .LBL _ | .D_MARK | .D_ALIGN => true
+  | _ => false
+
+def main (args : List String) : IO UInt32 :=
+  AsmBench.run AsmLexer.tokenize (AsmParser.parse · 40) isRecord args

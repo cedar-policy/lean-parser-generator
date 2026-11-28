@@ -11,15 +11,18 @@ CLI invocation. Generated modules are committed; do not edit them directly.
 | `cedarschema/CedarSchema.lig` | `cedarschema/CedarSchemaVerified.lean` | `cedarschema/CedarSchemaParser.lean` | `cedarschema/CedarSchemaLexer.lean` |
 | `cedarentities/CedarEntities.lig` | `cedarentities/CedarEntitiesVerified.lean` | `cedarentities/CedarEntitiesParser.lean` | `cedarentities/CedarEntitiesLexer.lean` |
 | `c99/c99.lig` | `c99/C99Verified.lean` | `c99/C99Parser.lean` | — (hand-written) |
+| `asm/asm.lig` | `asm/AsmVerified.lean` | `asm/AsmParser.lean` | `asm/AsmLexer.lean` |
 
 ```sh
 lake build parsers         # regenerate parser + lexer modules for stale non-heavy fixtures
 lake build heavyParsers    # regenerate the heavy fixtures (c99)
 lake build Generated       # compile executable artifacts
-lake build VerifiedSmoke   # compile verified smoke tests (calc; default)
+lake build VerifiedSmoke   # compile verified smoke tests (calc, asm; default)
 lake build VerifiedMid     # compile + CACHE non-heavy verified + roundtrip proofs
 lake build VerifiedHeavy   # compile + CACHE the heavy *Verified module (c99)
 lake build ParserTests     # calc/imp end-to-end + span/error-message/x_span tests
+lake build Asm             # asm fixture: AST, generated lexer and parser, dump (default)
+lake build asm-bench       # asm smoke test (--dump) and benchmark; see asm/README.md
 ```
 
 ## Frontend and command line tests
@@ -58,12 +61,13 @@ Lake 5.0.0 has no `-j`; bound parallelism with `LAKE_NUM_JOBS` (e.g.
 
 The `parsers` target regenerates a fixture's modules when its grammar, the
 generator, or any output is newer/missing. Grammars with a `%lexer` block
-(`calc`, `cedar`, `cedarschema`, `cedarentities`) generate a lexer
+(`calc`, `cedar`, `cedarschema`, `cedarentities`, `asm`) generate a lexer
 module too, in the same invocation.
 
 To proof-check the dependent specification (`*Verified`) modules, prefer the
 caching `lean_lib`s over `lake env lean test/<g>/<G>Verified.lean`. The six
-non-heavy specs are rooted in `VerifiedMid`, and the heavy one (c99) in
+non-heavy specs are rooted in `VerifiedMid` (`asm/AsmVerified.lean`, 7 s, is in
+`VerifiedSmoke` instead), and the heavy one (c99) in
 `VerifiedHeavy` (reached through the `heavyParsers` regeneration target); both
 cache each `native_decide` certificate to `.olean`, so a rebuild after an unrelated
 change is a Lake trace no-op (~0.9 s for Cedar) instead of the full re-check the
@@ -76,7 +80,7 @@ not the proof modules.
 ## Lexers
 
 A grammar is in one of two regimes. Grammars with a `%lexer { … }` block
-(`calc`, `cedar`, `cedarschema`, `cedarentities`) are in the
+(`calc`, `cedar`, `cedarschema`, `cedarentities`, `asm`) are in the
 **generated** regime: the
 CLI emits the token type and the tokenizer into the lexer module (e.g.
 `calc/CalcLexer.lean`), with the DFA tables validated offline by `native_decide`.
@@ -127,6 +131,11 @@ under `positive/`.
 lake build cedarentities-corpus-test
 lake exe cedarentities-corpus-test
 ```
+
+The asm fixture (`asm/asm.lig`) is an invented assembly-like language whose files are
+dominated by one long, unterminated list of instructions. It has both backends (the Rust
+crate is `asm/rust`) and a benchmark over generated inputs of 1 to 100 MB.
+`asm/README.md` has the measurements and the advice on semantic actions for long lists.
 
 ### Lex+parse performance
 

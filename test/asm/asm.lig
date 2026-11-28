@@ -1,0 +1,232 @@
+-- Test fixture for long inputs: an invented assembly-like language. A file is a list of
+-- sections; most hold a braced, comma-separated list of declarations, and `.code` holds an
+-- unterminated list of entries (labels, marks, instructions), which dominates real files.
+-- Instructions have no terminator: a label is one token (`name:`), so it never reads as an operand.
+%header {
+import asm.AsmAst
+open Asm
+}
+%option module_prefix asm
+%option gen_rust rust/src/generated.rs
+%option compress_tables
+%tokentype Tok
+%token D_ARCH D_UNIT D_BUFFERS D_PARAMS D_TEMPS D_LAYOUT D_GROUPS D_SETTINGS D_LINKS
+%token D_CONSTS D_ENTRY D_CODE D_MARK D_ALIGN
+%token LBRACE RBRACE LBRACKET RBRACKET COMMA COLON EQ PLUS MINUS STAR AT
+%token <String> IDENT
+%token <String> OPCODE
+%token <String> LBL
+%token <String> ETYPE
+%token <String> GREG
+%token <String> VREG
+%token <String> VPAIR
+%token <String> PREG
+%token <String> ADDR
+%token <String> HEXNUM
+%token <String> BINNUM
+%token <String> REAL
+%token <String> STR
+%token <Nat> NUM
+%token EOF
+%eof EOF
+%lexer {
+  let digit = ['0'-'9']
+  let hexdig = ['0'-'9' 'a'-'f' 'A'-'F']
+  let upper = ['A'-'Z']
+  let idstart = ['a'-'z' 'A'-'Z' '_']
+  let idcont = ['a'-'z' 'A'-'Z' '0'-'9' '_']
+  | (' ' | '\t' | '\n' | '\r')+                   => skip
+  | ";" [^ '\n']*                                 => skip
+  | ".arch"                                       => { Tok.D_ARCH }
+  | ".unit"                                       => { Tok.D_UNIT }
+  | ".buffers"                                    => { Tok.D_BUFFERS }
+  | ".params"                                     => { Tok.D_PARAMS }
+  | ".temps"                                      => { Tok.D_TEMPS }
+  | ".layout"                                     => { Tok.D_LAYOUT }
+  | ".groups"                                     => { Tok.D_GROUPS }
+  | ".settings"                                   => { Tok.D_SETTINGS }
+  | ".links"                                      => { Tok.D_LINKS }
+  | ".consts"                                     => { Tok.D_CONSTS }
+  | ".entry"                                      => { Tok.D_ENTRY }
+  | ".code"                                       => { Tok.D_CODE }
+  | ".mark"                                       => { Tok.D_MARK }
+  | ".align"                                      => { Tok.D_ALIGN }
+  | "{"                                           => { Tok.LBRACE }
+  | "}"                                           => { Tok.RBRACE }
+  | "["                                           => { Tok.LBRACKET }
+  | "]"                                           => { Tok.RBRACKET }
+  | ","                                           => { Tok.COMMA }
+  | ":"                                           => { Tok.COLON }
+  | "="                                           => { Tok.EQ }
+  | "+"                                           => { Tok.PLUS }
+  | "-"                                           => { Tok.MINUS }
+  | "*"                                           => { Tok.STAR }
+  | "@"                                           => { Tok.AT }
+  | "%g" digit+ as s                              => { Tok.GREG s }
+  | "%v" digit+ as s                              => { Tok.VREG s }
+  | "%v" digit+ '.' digit+ as s                   => { Tok.VPAIR s }
+  | "%p" digit+ as s                              => { Tok.PREG s }
+  | '@' ("0x" hexdig+ | digit+) as s                => { Tok.ADDR s }
+  | "0x" hexdig+ as s                               => { Tok.HEXNUM s }
+  | "0b" ['0' '1']+ as s                          => { Tok.BINNUM s }
+  | digit+ '.' digit+ as s                        => { Tok.REAL s }
+  | digit+ '.' digit+ ['e' 'E'] digit+ as s       => { Tok.REAL s }
+  | digit+ '.' digit+ ['e' 'E'] '-' digit+ as s   => { Tok.REAL s }
+  | digit+ as s                                   => { Tok.NUM (String.toNat! s) }
+  | ('f' | 'i' | 'u') ("8" | "16" | "32" | "64") as s => { Tok.ETYPE s }
+  | "bf16" as s                                   => { Tok.ETYPE s }
+  | upper (upper | digit | '_')* as s             => { Tok.OPCODE s }
+  | idstart idcont* ':' as s                      => { Tok.LBL s }
+  | idstart idcont* as s                          => { Tok.IDENT s }
+  | '"' [^ '"' '\n']* '"' as s                    => { Tok.STR s }
+  eof => { Tok.EOF }
+}
+%start program
+%%
+program :: Program !!rust{crate::ast::Program<'a>}
+  | ss=list(section)        { ss }
+                            !!rust{ ss }
+
+section :: Section !!rust{crate::ast::Section<'a>}
+  | D_ARCH n=IDENT          { Section.arch n }
+                            !!rust{ crate::ast::Section::Arch(n) }
+  | D_UNIT n=NUM            { Section.unit n }
+                            !!rust{ crate::ast::Section::Unit(n) }
+  | D_ENTRY n=IDENT         { Section.entry n }
+                            !!rust{ crate::ast::Section::Entry(n) }
+  | D_BUFFERS LBRACE xs=separated_list(COMMA, bufdecl) RBRACE { Section.buffers xs }
+                            !!rust{ crate::ast::Section::Buffers(xs) }
+  | D_PARAMS LBRACE xs=separated_list(COMMA, bufdecl) RBRACE  { Section.params xs }
+                            !!rust{ crate::ast::Section::Params(xs) }
+  | D_TEMPS LBRACE xs=separated_list(COMMA, bufdecl) RBRACE   { Section.temps xs }
+                            !!rust{ crate::ast::Section::Temps(xs) }
+  | D_CONSTS LBRACE xs=separated_list(COMMA, constdecl) RBRACE { Section.consts xs }
+                            !!rust{ crate::ast::Section::Consts(xs) }
+  | D_LAYOUT LBRACE xs=separated_list(COMMA, grid) RBRACE     { Section.layout xs }
+                            !!rust{ crate::ast::Section::Layout(xs) }
+  | D_GROUPS LBRACE xs=separated_list(COMMA, row) RBRACE      { Section.groups xs }
+                            !!rust{ crate::ast::Section::Groups(xs) }
+  | D_SETTINGS LBRACE xs=separated_list(COMMA, setting) RBRACE { Section.settings xs }
+                            !!rust{ crate::ast::Section::Settings(xs) }
+  | D_LINKS LBRACE xs=separated_list(COMMA, link) RBRACE      { Section.links xs }
+                            !!rust{ crate::ast::Section::Links(xs) }
+  | D_CODE es=code          { Section.code es }
+                            !!rust{ crate::ast::Section::CodeVec(es) }
+
+bufdecl :: BufDecl !!rust{crate::ast::BufDecl<'a>}
+  | n=IDENT COLON t=ETYPE LBRACKET ds=separated_list(COMMA, NUM) RBRACKET p=option(ADDR)
+      { { name := n, ty := t, dims := ds, place := p } }
+      !!rust{ crate::ast::BufDecl { name: n, ty: t, dims: ds, place: p } }
+
+constdecl :: ConstDecl !!rust{crate::ast::ConstDecl<'a>}
+  | n=IDENT COLON t=ETYPE LBRACKET ds=separated_list(COMMA, NUM) RBRACKET EQ v=value
+      { { name := n, ty := t, dims := ds, init := v } }
+      !!rust{ crate::ast::ConstDecl { name: n, ty: t, dims: ds, init: v } }
+
+grid :: Grid !!rust{crate::ast::Grid<'a>}
+  | n=IDENT EQ LBRACKET rs=separated_list(COMMA, row) RBRACKET
+      { { name := n, rows := rs } }
+      !!rust{ crate::ast::Grid { name: n, rows: rs } }
+
+row :: List Nat !!rust{std::collections::VecDeque<u64>}
+  | LBRACKET xs=separated_list(COMMA, NUM) RBRACKET { xs }
+                            !!rust{ xs }
+
+setting :: Setting !!rust{crate::ast::Setting<'a>}
+  | k=IDENT EQ v=value      { { key := k, value := v } }
+                            !!rust{ crate::ast::Setting { key: k, value: v } }
+
+value :: Value !!rust{crate::ast::Value<'a>}
+  | n=NUM                   { Value.num n }
+                            !!rust{ crate::ast::Value::Num(n) }
+  | MINUS n=NUM             { Value.neg n }
+                            !!rust{ crate::ast::Value::Neg(n) }
+  | h=HEXNUM                { Value.hex h }
+                            !!rust{ crate::ast::Value::Hex(h) }
+  | f=REAL                  { Value.real f }
+                            !!rust{ crate::ast::Value::Real(f) }
+  | s=STR                   { Value.str s }
+                            !!rust{ crate::ast::Value::Str(s) }
+  | x=IDENT                 { Value.id x }
+                            !!rust{ crate::ast::Value::Id(x) }
+  | LBRACE vs=separated_list(COMMA, value) RBRACE { Value.list vs }
+                            !!rust{ crate::ast::Value::List(vs) }
+
+link :: Link !!rust{crate::ast::Link<'a>}
+  | n=IDENT COLON ms=separated_nonempty_list(PLUS, IDENT)
+      { { name := n, members := ms } }
+      !!rust{ crate::ast::Link { name: n, members: ms } }
+
+-- Left-recursive, so the LR stack stays shallow on long code sections.
+code :: Array Entry !!rust{Vec<crate::ast::Entry<'a>>}
+  | xs=code e=entry         { xs.push e }
+                            !!rust{ let mut xs = xs; xs.push(e); xs }
+  |                         { #[] }
+                            !!rust{ Vec::new() }
+
+entry :: Entry !!rust{crate::ast::Entry<'a>}
+  | l=LBL                   { Entry.label l }
+                            !!rust{ crate::ast::Entry::Label(l) }
+  | D_MARK n=NUM            { Entry.mark n }
+                            !!rust{ crate::ast::Entry::Mark(n) }
+  | D_ALIGN n=NUM           { Entry.align n }
+                            !!rust{ crate::ast::Entry::Align(n) }
+  | i=instr                 { Entry.instr i }
+                            !!rust{ crate::ast::Entry::Instr(i) }
+
+instr :: Instr !!rust{crate::ast::Instr<'a>}
+  | op=OPCODE ty=option(ETYPE) os=separated_list(COMMA, operand)
+      { { op := op, ty := ty, args := os } }
+      !!rust{ crate::ast::Instr { op, ty, args: os } }
+
+operand :: Operand !!rust{crate::ast::Operand<'a>}
+  | r=GREG                  { Operand.greg r }
+                            !!rust{ crate::ast::Operand::GReg(r) }
+  | r=VREG                  { Operand.vreg r }
+                            !!rust{ crate::ast::Operand::VReg(r) }
+  | r=VPAIR                 { Operand.vpair r }
+                            !!rust{ crate::ast::Operand::VPair(r) }
+  | r=PREG                  { Operand.preg r }
+                            !!rust{ crate::ast::Operand::PReg(r) }
+  | a=ADDR                  { Operand.addr a }
+                            !!rust{ crate::ast::Operand::Addr(a) }
+  | AT n=IDENT              { Operand.symAddr n 0 }
+                            !!rust{ crate::ast::Operand::SymAddr(n, 0) }
+  | AT n=IDENT PLUS k=NUM   { Operand.symAddr n k }
+                            !!rust{ crate::ast::Operand::SymAddr(n, k) }
+  | l=lit                   { Operand.imm l }
+                            !!rust{ crate::ast::Operand::Imm(l) }
+  | x=IDENT                 { Operand.sym x }
+                            !!rust{ crate::ast::Operand::Sym(x) }
+  | x=IDENT LBRACKET ixs=separated_nonempty_list(COMMA, ix) RBRACKET { Operand.tensor x ixs }
+                            !!rust{ crate::ast::Operand::Tensor(x, ixs) }
+  | LBRACE rs=separated_nonempty_list(COMMA, VREG) RBRACE { Operand.regSet rs }
+                            !!rust{ crate::ast::Operand::RegSet(rs) }
+
+lit :: Lit !!rust{crate::ast::Lit<'a>}
+  | n=NUM                   { Lit.dec n }
+                            !!rust{ crate::ast::Lit::Dec(n) }
+  | h=HEXNUM                { Lit.hex h }
+                            !!rust{ crate::ast::Lit::Hex(h) }
+  | b=BINNUM                { Lit.bin b }
+                            !!rust{ crate::ast::Lit::Bin(b) }
+  | f=REAL                  { Lit.real f }
+                            !!rust{ crate::ast::Lit::Real(f) }
+  | MINUS l=lit             { Lit.neg l }
+                            !!rust{ crate::ast::Lit::Neg(Box::new(l)) }
+
+ix :: Ix !!rust{crate::ast::Ix<'a>}
+  | a=ixatom                { a }
+                            !!rust{ a }
+  | x=ix PLUS a=ixatom      { Ix.add x a }
+                            !!rust{ crate::ast::Ix::Add(Box::new(x), Box::new(a)) }
+  | x=ix STAR a=ixatom      { Ix.mul x a }
+                            !!rust{ crate::ast::Ix::Mul(Box::new(x), Box::new(a)) }
+
+ixatom :: Ix !!rust{crate::ast::Ix<'a>}
+  | r=GREG                  { Ix.reg r }
+                            !!rust{ crate::ast::Ix::Reg(r) }
+  | x=IDENT                 { Ix.var x }
+                            !!rust{ crate::ast::Ix::Var(x) }
+  | n=NUM                   { Ix.lit n }
+                            !!rust{ crate::ast::Ix::Lit(n) }

@@ -56,3 +56,10 @@ jobs:
         run: cargo build --release --manifest-path test/cedar/rust/Cargo.toml
       - name: Rust actions fixture
         run: cargo run --release --manifest-path test/rustactions/rust/Cargo.toml -- test/rustactions/samples/*.rast
+      # The asm fixture: the Lean and Rust parsers must give the same AST dump of the samples.
+      - name: asm fixture (Lean and Rust agree)
+        run: |
+          lake build asm-bench
+          lake exe asm-bench --dump test/asm/samples/*.asm > asm-lean.txt
+          cargo run --release --manifest-path test/asm/rust/Cargo.toml -- --dump test/asm/samples/*.asm > asm-rust.txt
+          diff asm-lean.txt asm-rust.txt
