@@ -132,9 +132,7 @@ def renderParser (prepared : PreparedGrammar) : String := Id.run do
       "    Parse(ParseError),",
       "}",
       "",
-      "/// Parse the tokens of `source` (ending with the end-of-input terminal), stopping at",
-      "/// the first error of the source. `stack` is cleared first; `nodes` is not. On success",
-      "/// the last node pushed is the augmented start production.",
+      "/// Parses `source` up to its end-of-input token, stopping at its first error; clears `stack`, not `nodes`.",
       "pub fn parse_from<T: Terminal, S: TokenSource<T>, N: NodeSink>(",
       "    source: &mut S,",
       "    stack: &mut Vec<Entry>,",
@@ -219,9 +217,7 @@ def generateRustFrom (s : Surface) (prepared : PreparedGrammar) (source : String
   let parser := renderParser prepared
   -- With a lexer: lex and parse in one pass, reporting a lex error over a parse error.
   let parser := if s.lexer.isNone then parser else parser ++ "\n\n" ++ String.intercalate "\n" [
-    "/// Lex and parse `src` in one pass, without a token vector. A lex error anywhere in",
-    "/// `src` is reported over a parse error, as with `tokenize` followed by `parse`.",
-    "/// `stack` is cleared first; `nodes` is not.",
+    "/// Lexes and parses `src` without a token vector; a lex error anywhere wins over a parse error.",
     "pub fn parse_str<N: NodeSink>(",
     "    src: &str,",
     "    stack: &mut Vec<Entry>,",

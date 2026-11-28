@@ -922,8 +922,7 @@ fn scan(mode: &Mode, src: &[u8], pos: usize) -> (usize, usize) {
     (mode.accept[best] as usize, end)
 }
 
-/// A pull-based lexer over `src`: `next_token` returns the tokens of `tokenize` one at
-/// a time.
+/// A pull-based lexer over `src`; its results are unspecified after it returns an error.
 pub struct Lexer<'a> {
     src: &'a str,
     pos: usize,
@@ -943,8 +942,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// The next longest-match token. The last token is the end-of-input token; after it,
-    /// `None`.
+    /// The next longest-match token, the end-of-input token last, then `None`.
     #[inline(always)]
     pub fn next_token(&mut self) -> Result<Option<Spanned<Tok<'a>>>, LexError> {
         let src = self.src;
@@ -1805,9 +1803,7 @@ pub enum StreamError<E> {
     Parse(ParseError),
 }
 
-/// Parse the tokens of `source` (ending with the end-of-input terminal), stopping at
-/// the first error of the source. `stack` is cleared first; `nodes` is not. On success
-/// the last node pushed is the augmented start production.
+/// Parses `source` up to its end-of-input token, stopping at its first error; clears `stack`, not `nodes`.
 pub fn parse_from<T: Terminal, S: TokenSource<T>, N: NodeSink>(
     source: &mut S,
     stack: &mut Vec<Entry>,
@@ -1878,9 +1874,7 @@ pub fn parse<T: Terminal>(
     }
 }
 
-/// Lex and parse `src` in one pass, without a token vector. A lex error anywhere in
-/// `src` is reported over a parse error, as with `tokenize` followed by `parse`.
-/// `stack` is cleared first; `nodes` is not.
+/// Lexes and parses `src` without a token vector; a lex error anywhere wins over a parse error.
 pub fn parse_str<N: NodeSink>(
     src: &str,
     stack: &mut Vec<Entry>,
@@ -2010,9 +2004,7 @@ fn push_payload<'a>(s: &mut Stacks<'a>, t: &Tok<'a>) {
     }
 }
 
-/// Parse the tokens of `source` and return the value of the start symbol, computed by
-/// the Rust actions of the grammar. Stops at the first error of the source. `stacks` is
-/// cleared first.
+/// Runs the grammar's Rust actions on `source`, stopping at its first error; clears `stacks`.
 #[allow(unused_variables, unused_mut, unused_parens, non_snake_case, clippy::all)]
 pub fn parse_values_from<'a, S: TokenSource<Tok<'a>>>(
     source: &mut S,
@@ -2865,10 +2857,7 @@ pub fn parse_values<'a>(
     }
 }
 
-/// Lex and parse `src` in one pass, without a token vector, and return the value of the
-/// start symbol. A lex error anywhere in `src` is reported over a parse error, as with
-/// `tokenize` followed by `parse_values`; the actions have then run on the prefix before
-/// the parse error. `stacks` is cleared first.
+/// Lexes and parses `src` without a token vector; a lex error anywhere wins, and actions may have run before the first error.
 pub fn parse_values_str<'a>(
     src: &'a str,
     stacks: &mut Stacks<'a>,

@@ -166,9 +166,11 @@ token from a `Lexer` when it needs a lookahead. The nodes go to a `NodeSink`; a
     }
 
 A sink of your own sees each node as it is made and need not store it. This one counts
-the nodes and the LR stack depth, as `test/asm/rust/src/main.rs` does:
+the nodes and the LR stack depth, as `test/asm/rust/src/main.rs` does. The depth starts at 1, the initial state:
 
     struct DepthSink { count: usize, depth: usize, max: usize }
+
+    let mut sink = DepthSink { count: 0, depth: 1, max: 1 };
 
     impl NodeSink for DepthSink {
         fn push(&mut self, n: Node) {
@@ -188,6 +190,8 @@ With Rust actions, `parse_values_str(src, &mut stacks)` is the streaming `parse_
 `Lexer::next_token` returns the tokens of `tokenize` one at a time; the last one is the
 `%eof` token and after it `next_token` returns `Ok(None)`. `finish` lexes the rest of the
 input and drops the tokens, including one the parser has peeked but not consumed.
+Once `next_token` or `finish` has returned an error, the lexer's later results are
+unspecified; start a new `Lexer` instead of calling it again.
 
 `parse_from` and `parse_values_from` take any `TokenSource`. The parser calls `peek` when
 it needs the lookahead, possibly several times for the same token, and `bump` when it
@@ -234,7 +238,7 @@ and `parse_str` with a counting sink peaks at 98 MiB (the source) against 2519 M
 
 ### The lexer
 
-`tokenize` is the longest-match loop: it runs the byte DFA from the current position
+`Lexer::next_token` is the longest-match loop, and `tokenize` calls it until the end of the input: it runs the byte DFA from the current position
 until it dies, remembers the last accepting state, and takes that rule. A tie between
 rules goes to the earlier rule, as in Lean. It stops with an error if no rule matches or
 the longest match is empty.

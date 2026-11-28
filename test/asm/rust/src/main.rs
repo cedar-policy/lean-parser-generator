@@ -5,9 +5,7 @@
 //! then times `BENCH_ITERS` (default 3) runs of lex+parse, or of lex only (`BENCH_LEX_ONLY`),
 //! parse only (`BENCH_PARSE_ONLY`, `parse_values`) or the trace parser only (`BENCH_TRACE`),
 //! and prints one line. A record is a code entry.
-//! With `BENCH_STREAM=1` every phase uses the pull-based API and no token vector:
-//! `--dump` and lex+parse use `parse_values_str`, lex a `Lexer::next_token` loop, and the
-//! trace `parse_str` with a sink that counts nodes; `BENCH_PARSE_ONLY` is rejected.
+//! `BENCH_STREAM=1` uses the pull-based API (no token vector); it rejects `BENCH_PARSE_ONLY`.
 mod ast;
 mod dump;
 mod generated;

@@ -240,8 +240,7 @@ def renderTok (s : Surface) (augEof : Nat) : Except String (String × String) :=
     "    }",
     "}" ])
 
-/-- The Rust statement that handles a rule's match: it returns the token from
-    `next_token`. -/
+/-- The Rust statement for a rule's match in `next_token`. -/
 def stepStmt : LexAct → String
   | .skip => "{}"
   | .const n => s!"return Ok(Some(Spanned \{ tok: Tok::{n}, start: pos as u32, end: end as u32 }))"
@@ -385,8 +384,7 @@ def renderLexer (s : Surface) (augEof : Nat) (spec : LexerSpec) : Except String 
   let modeVar := if usesModes then "self.stack.last().copied().unwrap_or(0)" else "0"
   let tokTy := "Tok" ++ lt
   let body := String.intercalate "\n" ([
-    "/// A pull-based lexer over `src`: `next_token` returns the tokens of `tokenize` one at",
-    "/// a time.",
+    "/// A pull-based lexer over `src`; its results are unspecified after it returns an error.",
     "pub struct Lexer<'a> {",
     "    src: &'a str,",
     "    pos: usize," ] ++
@@ -408,8 +406,7 @@ def renderLexer (s : Surface) (augEof : Nat) (spec : LexerSpec) : Except String 
     "        }",
     "    }",
     "",
-    "    /// The next longest-match token. The last token is the end-of-input token; after it,",
-    "    /// `None`.",
+    "    /// The next longest-match token, the end-of-input token last, then `None`.",
     "    #[inline(always)]",
     s!"    pub fn next_token(&mut self) -> Result<Option<Spanned<{tokTy}>>, LexError> \{",
     "        let src = self.src;",
