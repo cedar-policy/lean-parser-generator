@@ -56,15 +56,29 @@ def peakRssKB : IO Nat := do
     | none => 0
   | .error _ => 0
 
+@[noinline] def streamOnce (parseStream : String → Option Program) (s : String) : Nat :=
+  match parseStream s with
+  | some _ => 1
+  | none => 0
+
 /-- `--dump f…` prints `Asm.render` per file. Otherwise, per file, it times `BENCH_ITERS`
     (default 3) runs of lex+parse, or of lex only (`BENCH_LEX_ONLY`), or of parse only over
-    tokens made once (`BENCH_PARSE_ONLY`), and prints one line. A record is a code entry. -/
+    tokens made once (`BENCH_PARSE_ONLY`), and prints one line. A record is a code entry.
+    `BENCH_STREAM` makes `--dump` and lex+parse call `parseStream` on the file contents. -/
 def run {T} (tokenize : String → Except Lexer.LexError (List (Runtime.Positioned T)))
-    (parse : List (Runtime.Positioned T) → Option Program) (isRecord : T → Bool)
+    (parse : List (Runtime.Positioned T) → Option Program)
+    (parseStream : String → Option Program) (isRecord : T → Bool)
     (args : List String) : IO UInt32 := do
+  let stream := (← IO.getEnv "BENCH_STREAM").isSome
+  let api := if stream then "stream" else "list"
   if args.head? == some "--dump" then
     for p in args.drop 1 do
       let s ← IO.FS.readFile p
+      if stream then
+        match parseStream s with
+        | none => IO.println s!"{p}: parse error"; return 1
+        | some prog => IO.print s!"== {p.splitOn "/" |>.getLast!}\n{render prog}"
+        continue
       match tokenize s with
       | .error e => IO.println s!"{p}: lex error at {e.pos}"; return 1
       | .ok ts => match parse ts with
@@ -74,6 +88,9 @@ def run {T} (tokenize : String → Except Lexer.LexError (List (Runtime.Position
   let iters := (← IO.getEnv "BENCH_ITERS").bind (·.toNat?) |>.getD 3
   let lexOnly := (← IO.getEnv "BENCH_LEX_ONLY").isSome
   let parseOnly := (← IO.getEnv "BENCH_PARSE_ONLY").isSome
+  if stream && (lexOnly || parseOnly) then
+    IO.println "BENCH_STREAM cannot be combined with BENCH_LEX_ONLY or BENCH_PARSE_ONLY"
+    return 1
   let phase := if lexOnly then "lex" else if parseOnly then "parse" else "lex+parse"
   for p in args do
     let s ← IO.FS.readFile p
@@ -93,19 +110,22 @@ def run {T} (tokenize : String → Except Lexer.LexError (List (Runtime.Position
       let t1 ← IO.monoNanosNow
       for _ in [0:iters] do acc := acc + parseOnce parse ts
       let t2 ← IO.monoNanosNow
-      report p phase s ntoks nrec iters acc (t2 - t1)
+      report p phase api s ntoks nrec iters acc (t2 - t1)
       continue
+    else if stream then
+      for _ in [0:iters] do acc := acc + streamOnce parseStream s
     else
       for _ in [0:iters] do acc := acc + lexParseOnce tokenize parse s
     let t1 ← IO.monoNanosNow
-    report p phase s ntoks nrec iters acc (t1 - t0)
+    report p phase api s ntoks nrec iters acc (t1 - t0)
   return 0
 where
-  report (p phase : String) (s : String) (ntoks nrec iters acc : Nat) (ns : Nat) : IO Unit := do
+  report (p phase api : String) (s : String) (ntoks nrec iters acc : Nat) (ns : Nat) :
+      IO Unit := do
     let per := ns.toFloat / iters.toFloat
     let bytes := s.utf8ByteSize
     let rss ← peakRssKB
-    IO.println s!"{p} phase={phase} bytes={bytes} tokens={ntoks} records={nrec} iters={iters} acc={acc} ns/token={per / ntoks.toFloat} MB/s={bytes.toFloat / per * 1000.0} records/s={nrec.toFloat / per * 1.0e9} peak_rss_kB={rss}"
+    IO.println s!"{p} phase={phase} bytes={bytes} tokens={ntoks} records={nrec} iters={iters} acc={acc} ns/token={per / ntoks.toFloat} MB/s={bytes.toFloat / per * 1000.0} records/s={nrec.toFloat / per * 1.0e9} peak_rss_kB={rss} api={api}"
 
 end AsmBench
 
@@ -114,4 +134,4 @@ def isRecord : Tok → Bool
   | _ => false
 
 def main (args : List String) : IO UInt32 :=
-  AsmBench.run AsmLexer.tokenize (AsmParser.parse · 40) isRecord args
+  AsmBench.run AsmLexer.tokenize (AsmParser.parse · 40) (AsmParser.parseStream · 40) isRecord args

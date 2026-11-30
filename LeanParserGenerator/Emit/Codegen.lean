@@ -187,8 +187,11 @@ def emitDecoder (s : Surface) (e : TyEnv) (augEofIdx : Nat) :
     For each original production we emit an arm that pattern-matches the popped
     argument list (left-to-right RHS order), unwrapping bound elements to their
     typed values, then wraps the user's verbatim action body in the LHS type's
-    constructor. -/
-def emitSem (s : Surface) (e : TyEnv) (augProd : Nat) : EmitM (TSyntax `command) := do
+    constructor. With `split`, `sem p args` is `(semS p args, semV p (args.map Prod.snd))`:
+    the same patterns, with the span fold in `semS` and the action in `semV`, which sees
+    only the values. -/
+def emitSem (s : Surface) (e : TyEnv) (augProd : Nat) (split : Bool := false) :
+    EmitM (Array (TSyntax `command)) := do
   let semId := mkIdent `sem
   let natId := mkIdent `Nat
   let vpId := mkIdent `VP
@@ -206,32 +209,74 @@ def emitSem (s : Surface) (e : TyEnv) (augProd : Nat) : EmitM (TSyntax `command)
     if elems.size == 0 then "Runtime.Span.dummy"
     else if elems.size == 1 then spanName elems[0]! 0
     else s!"Runtime.Span.merge {spanName elems[0]! 0} {spanName elems[elems.size-1]! (elems.size-1)}"
-  let mut arms : Array (TSyntax `Lean.Parser.Term.matchAltExpr) := #[]
-  let mut p := 0
-  for r in s.rules do
-    let lhsCtor := e.ctorFor r.ty
-    for alt in r.alts do
-      -- Left-to-right RHS cell patterns: `(<span>, .<ctor> <binder>)` when bound,
-      -- `(<span>, _)` when unbound (span still named for the fold).
-      let cells := alt.elems.zipIdx.map (fun (elem, i) =>
-        match elem.binder with
-        | some nm => s!"({spanName elem i}, .{e.ctorFor (symTy s elem.sym)} {nm})"
-        | none => s!"({spanName elem i}, _)")
-      let pat := "[" ++ joinWith ", " cells.toList ++ "]"
-      let body := s!"({foldSpan alt.elems}, .{lhsCtor} ({alt.action}))"
-      let pLit := Syntax.mkNumLit (toString p)
-      let patLeaf ← freshLeaf pat
-      let bodyLeaf ← freshLeaf body
-      arms := arms.push (← `(Lean.Parser.Term.matchAltExpr| | $pLit, $patLeaf => $bodyLeaf))
-      p := p + 1
-  -- Augmented `S' → S $`: return the start value cell (with its span), drop `$`.
-  let augLit := Syntax.mkNumLit (toString augProd)
-  let augLeaf ← freshLeaf "[x, _]"
-  let augBody ← freshLeaf "x"
-  arms := arms.push (← `(Lean.Parser.Term.matchAltExpr| | $augLit, $augLeaf => $augBody))
-  let fallLeaf ← freshLeaf "(Runtime.Span.dummy, .unit ())"
-  arms := arms.push (← `(Lean.Parser.Term.matchAltExpr| | _, _ => $fallLeaf))
-  `(command| def $semId : $natId → $listVP → $vpId $arms:matchAlt*)
+  -- One dispatcher over `(pattern, body)` texts per production, then the augmented
+  -- `S' → S $` arm and the fallback.
+  let mkSem := fun (id : Ident) (argTy resTy : TSyntax `term)
+      (arm : Frontend.Alt → String → String × String)
+      (aug : String × String) (fallback : String) => do
+    let mut arms : Array (TSyntax `Lean.Parser.Term.matchAltExpr) := #[]
+    let mut p := 0
+    for r in s.rules do
+      let lhsCtor := e.ctorFor r.ty
+      for alt in r.alts do
+        let (pat, body) := arm alt lhsCtor
+        let pLit := Syntax.mkNumLit (toString p)
+        let patLeaf ← freshLeaf pat
+        let bodyLeaf ← freshLeaf body
+        arms := arms.push (← `(Lean.Parser.Term.matchAltExpr| | $pLit, $patLeaf => $bodyLeaf))
+        p := p + 1
+    let augLit := Syntax.mkNumLit (toString augProd)
+    let augLeaf ← freshLeaf aug.1
+    let augBody ← freshLeaf aug.2
+    arms := arms.push (← `(Lean.Parser.Term.matchAltExpr| | $augLit, $augLeaf => $augBody))
+    let fallLeaf ← freshLeaf fallback
+    arms := arms.push (← `(Lean.Parser.Term.matchAltExpr| | _, _ => $fallLeaf))
+    `(command| def $id : $natId → $argTy → $resTy $arms:matchAlt*)
+  -- Left-to-right RHS cell patterns: `(<span>, .<ctor> <binder>)` when bound,
+  -- `(<span>, _)` when unbound (span still named for the fold).
+  let cellPat := fun (alt : Frontend.Alt) =>
+    let cells := alt.elems.zipIdx.map (fun (elem, i) =>
+      match elem.binder with
+      | some nm => s!"({spanName elem i}, .{e.ctorFor (symTy s elem.sym)} {nm})"
+      | none => s!"({spanName elem i}, _)")
+    "[" ++ joinWith ", " cells.toList ++ "]"
+  if !split then
+    -- Augmented `S' → S $`: return the start value cell (with its span), drop `$`.
+    let cmd ← mkSem semId listVP vpId
+      (fun alt lhsCtor => (cellPat alt, s!"({foldSpan alt.elems}, .{lhsCtor} ({alt.action}))"))
+      ("[x, _]", "x") "(Runtime.Span.dummy, .unit ())"
+    return #[cmd]
+  -- Split form: `semS` folds the span, `semV` computes the value from the values only.
+  let vId := mkIdent `V
+  let spanTy ← `($(mkIdent `Runtime.Span))
+  let listV ← `($(mkIdent `List) $vId)
+  let semS ← mkSem (mkIdent `semS) listVP spanTy
+    (fun alt _ => (cellPat alt, foldSpan alt.elems))
+    ("[x, _]", "x.1") "Runtime.Span.dummy"
+  let valPat := fun (alt : Frontend.Alt) =>
+    let cells := alt.elems.map (fun elem =>
+      match elem.binder with
+      | some nm => s!".{e.ctorFor (symTy s elem.sym)} {nm}"
+      | none => "_")
+    "[" ++ joinWith ", " cells.toList ++ "]"
+  let semV ← mkSem (mkIdent `semV) listV vId
+    (fun alt lhsCtor => (valPat alt, s!".{lhsCtor} ({alt.action})"))
+    ("[x, _]", "x") ".unit ()"
+  let pId := mkIdent `p
+  let argsId := mkIdent `args
+  let semBody ← freshLeaf "(semS p args, semV p (args.map Prod.snd))"
+  let semDef ← `(command| def $semId ($pId : $natId) ($argsId : $listVP) : $vpId := $semBody)
+  return #[semS, semV, semDef]
+
+/-- Whether some action names a span variable (`<binder>_span` or `__s<i>`), so its value
+    may depend on token spans. -/
+def actionsReadSpans (s : Surface) : Bool :=
+  s.rules.any fun r => r.alts.any fun alt =>
+    alt.elems.zipIdx.any fun (elem, i) =>
+      let name := match elem.binder with
+        | some nm => s!"{nm}_span"
+        | none => s!"__s{i}"
+      (alt.action.splitOn name).length > 1
 
 /-- The `Stk` cell constructor for a `V` constructor: `cUnit` for `unit`, `c<i>` for
     `v<i>`. -/
@@ -672,6 +717,74 @@ def prepareGrammar (s : Surface) : Except String PreparedGrammar := do
   let (augmented, augProd, collection, tables) := Construct.pager source
   return { source, augmented, augProd, collection, tables }
 
+/-- The `%option streaming` entry points `runStream`/`parseStream` over the lexer namespace `l`,
+    and their theorems relating them to `runSrc`, `run`, `parse` and `Exec.run`. -/
+def emitStreamEntry (tokenType startTy startCtor l : String) (spanFree : Bool) : String :=
+  let src := s!"(Lexer.pullSource (Lexer.pullAux {l}.cbyte input.toUTF8))\n" ++
+    s!"        ⟨false, input.toUTF8.size + 1, 0, [{l}.cbyte.flat.base.start]⟩"
+  let args := s!"(ops := stackOps) flat fuse termOf {l}.cbyte {l}.fastActs"
+  lines [
+    "def runStream (input : String) (logNSteps : Nat := 20) : Runtime.Exec.Result VP :=",
+    s!"  Lexer.runStreamFast {args} input (2 ^ logNSteps)",
+    "",
+    s!"def parseStream (input : String) (logNSteps : Nat := 20) : Option {startTy} :=",
+    "  match runStream input logNSteps with",
+    s!"  | .ok (_, .{startCtor} r) => some r",
+    "  | _ => none",
+    "",
+    "theorem runStream_eq_runSrc (input : String) (k : Nat) :",
+    "    runStream input k =",
+    "      Runtime.Exec.runSrc (ops := stackOps) flat fuse termOf",
+    s!"        {src} (2 ^ k) := by",
+    "  unfold runStream",
+    s!"  exact Lexer.runStreamFast_eq_runSrc {args} {l}.fastActs_agree_byte input (2 ^ k)",
+    "",
+    s!"theorem runStream_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned {tokenType}))",
+    s!"    (h : Lexer.lexPos {l}.cbyte input = .ok ts) : runStream input k = run ts k := by",
+    "  unfold runStream run Runtime.Exec.runFast",
+    s!"  exact Lexer.runStreamFast_eq {args} {l}.fastActs_agree_byte input ts h (2 ^ k)",
+    "",
+    s!"theorem parseStream_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned {tokenType}))",
+    s!"    (h : Lexer.lexPos {l}.cbyte input = .ok ts) : parseStream input k = parse ts k := by",
+    "  unfold parseStream parse",
+    "  rw [runStream_eq_lexPos input k ts h]",
+    "",
+    s!"theorem runStream_eq_run (input : String) (k : Nat) (ts : List (Runtime.Positioned {tokenType}))",
+    s!"    (h : Lexer.lexPos {l}.cbyte input = .ok ts) :",
+    "    runStream input k = Runtime.Exec.run table (ts.map decode) k := by",
+    "  unfold runStream",
+    s!"  exact Lexer.runStreamFast_eq_run {args} stackLawful fuseOK {l}.fastActs_agree_byte input ts h k",
+    "",
+    "/-- Either the input lexes to `ts` and `parseStream` is `parse ts`, or the lexer delivers a",
+    "    prefix `ts` and fails, and `parseStream` is `none` or `parse` of an extension of `ts`. -/",
+    "theorem parseStream_total (input : String) (k : Nat) :",
+    s!"    (∃ ts, Runtime.Exec.Denotes {src} ts ∧",
+    "      parseStream input k = parse ts k) ∨",
+    s!"    (∃ ts e, Runtime.Exec.Fails {src} ts e ∧",
+    "      ∀ tail, parseStream input k = none ∨ parseStream input k = parse (ts ++ tail) k) := by",
+    s!"  have h := Lexer.runStreamFast_total {args} {l}.fastActs_agree_byte input (2 ^ k)",
+    "  unfold parseStream parse runStream run Runtime.Exec.runFast",
+    "  rcases h with ⟨ts, hD, hr⟩ | ⟨ts, e, hF, hr⟩",
+    "  · exact Or.inl ⟨ts, hD, by rw [hr]⟩",
+    "  · refine Or.inr ⟨ts, e, hF, fun tail => ?_⟩",
+    "    rcases hr tail with h | h",
+    "    · left; rw [h]",
+    "    · right; rw [h]" ] ++
+  (if spanFree then "\n" ++ lines [
+    "",
+    "theorem semSpanFree : Runtime.Exec.SemSpanFree sem :=",
+    "  Runtime.Exec.SemSpanFree.of_split semS semV",
+    "",
+    "theorem parse_spanIndependent : Runtime.Exec.SpanIndependent (fun ts k => parse ts k) :=",
+    "  Runtime.Exec.SpanIndependent.of_run flat.toExecTable semSpanFree termOf valOf",
+    s!"    (fun r => match r with | .ok (.{startCtor} x) => some x | _ => none) (by",
+    "      intro ts k",
+    "      unfold parse run",
+    "      rw [Runtime.Exec.runFast_eq_run stackOps flat fuse termOf valOf stackLawful fuseOK]",
+    "      cases Runtime.Exec.run flat.toExecTable (ts.map (Runtime.Exec.decodeWith termOf valOf)) k with",
+    "      | ok v => obtain ⟨_, v⟩ := v; cases v <;> rfl",
+    "      | _ => rfl)" ] else "")
+
 /-- Render the parser backend from shared prepared construction data.
 
     When `lexerModule` is `some M`, the token type is defined by the generated
@@ -704,7 +817,10 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
   Quote.emitModule do
     let valueTypeCmd ← emitValueType e
     let decodeCmds ← emitDecoder s e g.numTerminals
-    let semCmd ← emitSem s e augProd
+    -- `sem` in split form, with the span-independence theorems, for a streaming grammar
+    -- whose actions read no span.
+    let spanFree := s.options.streaming && lexerModule.isSome && !actionsReadSpans s
+    let semCmds ← emitSem s e augProd spanFree
     let (fuseCmds, fuseDispatch, fuseProofs) ← emitFuse s e g' startState augProd
     let (stackDefs, stackLawful) := emitStack s e
     let (tablePrefix, dataStr, tableTail) ← emitTable g' tables startState s.eof s.options.compressTables
@@ -714,11 +830,15 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
       let str ← Quote.renderCmd c
       -- `termOf` (the first decoder) is inlined into the engine loop.
       decodeStrs := decodeStrs.push (if i == 0 then "@[inline] " ++ str else str)
-    let semStr ← Quote.renderCmd semCmd
+    let semStr ← Quote.renderCmds semCmds
     let fuseStr ← Quote.renderCmds fuseCmds
     let importLine := match lexerModule with
       | some m => s!"public import {m}"
       | none => ""
+    -- `%option streaming` with a `%lexer` block: the lexer module's namespace.
+    let streamLexer : Option String := match lexerModule with
+      | some m => if s.options.streaming then some ((m.splitOn ".").getLastD m) else none
+      | none => none
     let header := paras [
       s!"module",
       s!"-- Generated by LeanParserGenerator from a .lig grammar. DO NOT EDIT.",
@@ -727,7 +847,8 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
       "public import LeanParserGenerator.Runtime.ExecFast",
       "public import LeanParserGenerator.Runtime.Span",
       "public import LeanParserGenerator.Runtime.Diagnostic",
-      importLine,
+      importLine ++ (if streamLexer.isSome then
+        "\npublic import LeanParserGenerator.Lexer.StreamRun" else ""),
       Builder.publicizeImports s.header,
       "-- Raised limits for the generated parse-table literals.\n"
         ++ "set_option maxRecDepth 1000000\n"
@@ -760,6 +881,9 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
       "  match run input logNSteps with",
       s!"  | .ok (_, .{startCtor} r) => some r",
       s!"  | _ => none" ]
+    let streamEntry := match streamLexer with
+      | some l => emitStreamEntry s.tokenType startTy startCtor l spanFree
+      | none => ""
     -- Menhir-style diagnostics over the positioned engine: terminalName / diagnose
     -- / diagnoseSpanned / errorMessage. EOF terminal index is `g.numTerminals`; the
     -- augmented action-table width is `g.numTerminals + 1`.
@@ -771,7 +895,8 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
       [stackDefs, dataStr, fuseStr, fuseDispatch, tableTail, stackLawful, fuseProofs]
     return paras <|
       [header, valueTypeStr, vpAbbrev] ++ decodeStrs.toList ++ [semStr] ++ body ++
-      [entry, diagnosticsStr, "end " ++ moduleName, ""]
+      [entry] ++ (if streamEntry.isEmpty then [] else [streamEntry]) ++
+      [diagnosticsStr, "end " ++ moduleName, ""]
 
 /-- Generate the parser backend, including grammar preparation. -/
 def generate (s : Surface) (moduleName : String := "Generated") : IO (Except String String) := do

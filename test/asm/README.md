@@ -49,6 +49,7 @@ lake exe asm-bench --dump test/asm/samples/*.asm
 test/asm/rust/target/release/asm-parser --dump test/asm/samples/*.asm
 
 BENCH_ITERS=3 .lake/build/bin/asm-bench test/asm/large/100mb.asm
+BENCH_STREAM=1 BENCH_ITERS=3 .lake/build/bin/asm-bench test/asm/large/100mb.asm
 BENCH_ITERS=3 test/asm/rust/target/release/asm-parser test/asm/large/100mb.asm
 BENCH_STREAM=1 BENCH_ITERS=3 test/asm/rust/target/release/asm-parser test/asm/large/100mb.asm
 ```
@@ -69,6 +70,15 @@ nodes and the stack depth instead of storing them. The check before timing compa
 `parse_str` with `parse_values_str`. `BENCH_PARSE_ONLY` has no streaming counterpart
 and is rejected. The output line ends with `api=stream`, or `api=slice` without
 `BENCH_STREAM`.
+
+`BENCH_STREAM=1` makes the Lean driver call `AsmParser.parseStream` (from
+`%option streaming` in `asm.lig`) on the file contents for `--dump` and lex+parse, so no
+token list is built. The token and record counts on the output line still come from
+one `tokenize` call outside the timer, so the reported peak RSS (`VmHWM`) also covers
+that token list. `BENCH_LEX_ONLY` and `BENCH_PARSE_ONLY` are
+rejected with `BENCH_STREAM`. The output line ends with `api=stream`, or `api=list`
+without `BENCH_STREAM`. `BENCH_STREAM=1 lake exe asm-bench --dump test/asm/samples/*.asm`
+prints the same dump as the list-based driver.
 
 ## Measurements
 
@@ -169,6 +179,55 @@ lexing on the fly costs about what reading the token vector costs; its peak RSS 
 source. Streaming lex-only
 is faster than the slice version because it writes no vector. The maximum LR stack depth
 is 26 in every row.
+
+### Lean: lexer action table and `parseStream`
+
+Same host and inputs, `BENCH_ITERS` = 10 at 1 MB and 3 at 10 and 100 MB, all processes
+on core 30, 5 rounds run interleaved as above; each row is the median of 5 processes and
+the spread is (max − min) / median of ns/token. "list, HEAD" is `asm-bench` of commit
+49afb69, before the generated lexer read its actions from `fastActs`; "list, now" is
+`tokenize` and `parse` as they are now; "stream" is `BENCH_STREAM=1` (`parseStream`).
+The Lean rows of the table above were measured before `fastActs` and agree with "list,
+HEAD" within 5%.
+
+| input | phase | API | ns/token | spread | MB/s | records/s | peak RSS (MiB) |
+|---|---|---|---|---|---|---|---|
+| 1 MB | lex | list, HEAD | 137.8 | 1.1% | 26.3 | 1.26 M | 63 |
+| 1 MB | lex | list, now | 121.3 | 0.7% | 29.9 | 1.43 M | 63 |
+| 1 MB | parse | list, HEAD | 70.9 | 4.0% | 51.2 | 2.44 M | 67 |
+| 1 MB | parse | list, now | 71.3 | 3.6% | 50.9 | 2.43 M | 67 |
+| 1 MB | lex+parse | list, HEAD | 205.4 | 1.5% | 17.7 | 0.84 M | 65 |
+| 1 MB | lex+parse | list, now | 192.0 | 0.9% | 18.9 | 0.90 M | 65 |
+| 1 MB | lex+parse | stream | 195.0 | 0.7% | 18.6 | 0.89 M | 31 |
+| 10 MB | lex | list, HEAD | 158.8 | 0.6% | 22.9 | 1.09 M | 323 |
+| 10 MB | lex | list, now | 138.0 | 0.9% | 26.4 | 1.26 M | 323 |
+| 10 MB | parse | list, HEAD | 86.0 | 1.7% | 42.3 | 2.02 M | 389 |
+| 10 MB | parse | list, now | 84.6 | 3.0% | 43.0 | 2.05 M | 389 |
+| 10 MB | lex+parse | list, HEAD | 238.9 | 1.0% | 15.2 | 0.73 M | 323 |
+| 10 MB | lex+parse | list, now | 207.5 | 0.6% | 17.5 | 0.84 M | 323 |
+| 10 MB | lex+parse | stream | 217.6 | 0.6% | 16.7 | 0.80 M | 195 |
+| 100 MB | lex | list, HEAD | 163.2 | 0.7% | 22.4 | 1.07 M | 2867 |
+| 100 MB | lex | list, now | 142.7 | 0.6% | 25.6 | 1.22 M | 2867 |
+| 100 MB | parse | list, HEAD | 85.0 | 2.0% | 43.0 | 2.05 M | 3621 |
+| 100 MB | parse | list, now | 85.4 | 2.0% | 42.8 | 2.04 M | 3621 |
+| 100 MB | lex+parse | list, HEAD | 259.3 | 0.3% | 14.1 | 0.67 M | 2902 |
+| 100 MB | lex+parse | list, now | 241.1 | 0.6% | 15.2 | 0.72 M | 2919 |
+| 100 MB | lex+parse | stream | 222.3 | 0.5% | 16.4 | 0.78 M | 1541 |
+
+The peak RSS of the stream rows is not the one `asm-bench` prints, which includes the
+token list of its counting `tokenize` call (2867 MiB at 100 MB). It is from a separate
+process that reads the file and calls `parseStream` `BENCH_ITERS` times and nothing
+else; its ns/token is within 1.1% of `asm-bench`'s at every size.
+
+The action table makes lexing 12–13% faster at every size (137.8 → 121.3, 158.8 → 138.0
+and 163.2 → 142.7 ns/token). Parsing is unchanged within the spread. Lex+parse is 6.5%,
+13% and 7% faster.
+
+`parseStream` is not faster than `tokenize` followed by `parse` at 1 and 10 MB (+1.6% and
++4.9%, outside the spread at 10 MB) and is 7.8% faster at 100 MB (222.3 against 241.1). I
+did not find the reason for the change of sign. It uses less memory at every size: from
+the slope of peak RSS between 10 and 100 MB, 57 B per token against 111 B for the list
+pipeline.
 
 ## Semantic actions for long lists
 

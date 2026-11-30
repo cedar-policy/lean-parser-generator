@@ -9,6 +9,7 @@ public import LeanParserGenerator.Lexer.ByteTokenize
 public import LeanParserGenerator.Lexer.ByteValidator
 public import LeanParserGenerator.Lexer.DFA
 public import LeanParserGenerator.Lexer.ByteScan
+public import LeanParserGenerator.Lexer.FastAct
 meta import LeanParserGenerator.Lexer.Validator
 meta import LeanParserGenerator.Lexer.ByteTokenize
 meta import LeanParserGenerator.Lexer.ByteValidator
@@ -171,14 +172,52 @@ theorem RustactionsLexer.flatValidated0 :
     Lexer.flatValidate (RustactionsLexer.cflat.flats.getD 0 default)
       (RustactionsLexer.cflat.base.dfas.getD 0 default) = true := by native_decide
 
+def RustactionsLexer.fastActs : Lexer.FastActs Tok :=
+#[
+  #[
+    ⟨false, Lexer.Trans.stay, fun _ => default⟩,
+    ⟨false, Lexer.Trans.stay, fun _ => default⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.LET)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.PRINT)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.IF)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.THEN)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.ELSE)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.PLUS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.MINUS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.TIMES)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.LPAR)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.RPAR)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.COMMA)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.SEMI)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.EQ)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.AT)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.NUM (String.toInt! s))⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.IDENT s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.STR s)⟩]]
+
+theorem RustactionsLexer.fastActs_agree :
+    Lexer.FastActs.Agrees RustactionsLexer.fastActs RustactionsLexer.cflat.base.acts :=
+  Lexer.FastActs.agrees_of_rules RustactionsLexer.tokenizer.modes RustactionsLexer.fastActs
+    (Lexer.Forall₂.cons
+    (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) Lexer.Forall₂.nil)))))))))))))))))))
+    Lexer.Forall₂.nil)
+
 def RustactionsLexer.tokenize (input : String) : Except Lexer.LexError (List (Runtime.Positioned Tok)) :=
-  Lexer.tokenizeFlatStrPos RustactionsLexer.cflat input
+  Lexer.tokenizeFlatStrPosF RustactionsLexer.cflat RustactionsLexer.fastActs input
+
+theorem RustactionsLexer.tokenize_eq_flat (input : String) :
+    RustactionsLexer.tokenize input = Lexer.tokenizeFlatStrPos RustactionsLexer.cflat input :=
+  Lexer.tokenizeFlatStrPosF_eq _ _ RustactionsLexer.fastActs_agree input
 
 def RustactionsLexer.tokenizeBare (input : String) : Except Lexer.LexError (List Tok) :=
   Lexer.tokenizeFlatStr RustactionsLexer.cflat input
 
 def RustactionsLexer.cbyte : Lexer.CompiledByte Tok :=
   Lexer.CompiledByte.ofFlat RustactionsLexer.cflat
+
+theorem RustactionsLexer.fastActs_agree_byte :
+    Lexer.FastActs.Agrees RustactionsLexer.fastActs RustactionsLexer.cbyte.flat.base.acts :=
+  RustactionsLexer.fastActs_agree
 
 theorem RustactionsLexer.byteValidated0 :
     Lexer.byteValidate (RustactionsLexer.cbyte.bytes.getD 0 default)

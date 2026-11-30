@@ -9,6 +9,7 @@ public import LeanParserGenerator.Lexer.ByteTokenize
 public import LeanParserGenerator.Lexer.ByteValidator
 public import LeanParserGenerator.Lexer.DFA
 public import LeanParserGenerator.Lexer.ByteScan
+public import LeanParserGenerator.Lexer.FastAct
 meta import LeanParserGenerator.Lexer.Validator
 meta import LeanParserGenerator.Lexer.ByteTokenize
 meta import LeanParserGenerator.Lexer.ByteValidator
@@ -198,14 +199,53 @@ theorem CedarSchemaLexer.flatValidated0 :
     Lexer.flatValidate (CedarSchemaLexer.cflat.flats.getD 0 default)
       (CedarSchemaLexer.cflat.base.dfas.getD 0 default) = true := by native_decide
 
+def CedarSchemaLexer.fastActs : Lexer.FastActs Tok :=
+#[
+  #[
+    ⟨false, Lexer.Trans.stay, fun _ => default⟩,
+    ⟨false, Lexer.Trans.stay, fun _ => default⟩,
+    ⟨true, Lexer.Trans.stay, fun (value : String) => (keywordOrIdentifier value)⟩,
+    ⟨true, Lexer.Trans.stay, fun (value : String) => (Tok.NUMBER value.toNat!)⟩,
+    ⟨true, Lexer.Trans.stay, fun (value : String) => (Tok.STRINGLIT (stripStringQuotes value))⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.COLONCOLON)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.COMMA)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.SEMICOLON)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.COLON)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.LBRACE)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.RBRACE)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.LBRACKET)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.RBRACKET)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.LANGLE)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.RANGLE)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.EQUALS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.QUESTION)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.AT)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.LPAREN)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.RPAREN)⟩]]
+
+theorem CedarSchemaLexer.fastActs_agree :
+    Lexer.FastActs.Agrees CedarSchemaLexer.fastActs CedarSchemaLexer.cflat.base.acts :=
+  Lexer.FastActs.agrees_of_rules CedarSchemaLexer.tokenizer.modes CedarSchemaLexer.fastActs
+    (Lexer.Forall₂.cons
+    (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) Lexer.Forall₂.nil))))))))))))))))))))
+    Lexer.Forall₂.nil)
+
 def CedarSchemaLexer.tokenize (input : String) : Except Lexer.LexError (List (Runtime.Positioned Tok)) :=
-  Lexer.tokenizeFlatStrPos CedarSchemaLexer.cflat input
+  Lexer.tokenizeFlatStrPosF CedarSchemaLexer.cflat CedarSchemaLexer.fastActs input
+
+theorem CedarSchemaLexer.tokenize_eq_flat (input : String) :
+    CedarSchemaLexer.tokenize input = Lexer.tokenizeFlatStrPos CedarSchemaLexer.cflat input :=
+  Lexer.tokenizeFlatStrPosF_eq _ _ CedarSchemaLexer.fastActs_agree input
 
 def CedarSchemaLexer.tokenizeBare (input : String) : Except Lexer.LexError (List Tok) :=
   Lexer.tokenizeFlatStr CedarSchemaLexer.cflat input
 
 def CedarSchemaLexer.cbyte : Lexer.CompiledByte Tok :=
   Lexer.CompiledByte.ofFlat CedarSchemaLexer.cflat
+
+theorem CedarSchemaLexer.fastActs_agree_byte :
+    Lexer.FastActs.Agrees CedarSchemaLexer.fastActs CedarSchemaLexer.cbyte.flat.base.acts :=
+  CedarSchemaLexer.fastActs_agree
 
 theorem CedarSchemaLexer.byteValidated0 :
     Lexer.byteValidate (CedarSchemaLexer.cbyte.bytes.getD 0 default)

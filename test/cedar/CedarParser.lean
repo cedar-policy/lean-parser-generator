@@ -13,6 +13,7 @@ public import LeanParserGenerator.Runtime.Span
 public import LeanParserGenerator.Runtime.Diagnostic
 
 public import cedar.CedarLexer
+public import LeanParserGenerator.Lexer.StreamRun
 
 
 public import cedar.CedarAst
@@ -189,152 +190,302 @@ def valOf : Tok → V
 def decode : Runtime.Positioned Tok → Nat × VP :=
   Runtime.Exec.decodeWith termOf valOf
 
-def sem : Nat → List VP → VP
-  | 0, [(ps_span, .v38 ps)] => (ps_span, .v0 (Policies.mk ps))
-  | 1, [(__s0, _), (key_span, .v37 key)] => (Runtime.Span.merge __s0 key_span, .v1 (Annotation.mk key none))
-  | 2, [(__s0, _), (key_span, .v37 key), (__s2, _), (value_span, .v36 value), (__s4, _)] => (Runtime.Span.merge __s0 __s4, .v1 (Annotation.mk key (some value)))
-  | 3, [(annotations_span, .v39 annotations), (effect_span, .v37 effect), (__s2, _), (variables_span, .v3 variables), (__s4, _), (conds_span, .v40 conds), (__s6, _)] => (Runtime.Span.merge annotations_span __s6, .v2 (Policy.policy (PolicyImpl.mk annotations effect variables conds)))
-  | 4, [] => (Runtime.Span.dummy, .v3 ([]))
-  | 5, [(v_span, .v4 v), (rest_span, .v3 rest)] => (Runtime.Span.merge v_span rest_span, .v3 (v :: rest))
-  | 6, [] => (Runtime.Span.dummy, .v3 ([]))
-  | 7, [(__s0, _)] => (__s0, .v3 ([]))
-  | 8, [(__s0, _), (v_span, .v4 v), (rest_span, .v3 rest)] => (Runtime.Span.merge __s0 rest_span, .v3 (v :: rest))
-  | 9, [(varName_span, .v37 varName), (unused_span, .v5 unused), (entity_span, .v6 entity), (ineq_span, .v7 ineq)] => (Runtime.Span.merge varName_span ineq_span, .v4 (VariableDef.mk varName unused entity ineq))
-  | 10, [] => (Runtime.Span.dummy, .v5 (none))
-  | 11, [(__s0, _), (name_span, .v31 name)] => (Runtime.Span.merge __s0 name_span, .v5 (some name))
-  | 12, [] => (Runtime.Span.dummy, .v6 (none))
-  | 13, [(__s0, _), (entity_span, .v19 entity)] => (Runtime.Span.merge __s0 entity_span, .v6 (some entity))
-  | 14, [] => (Runtime.Span.dummy, .v7 (none))
-  | 15, [(op_span, .v16 op), (expression_span, .v9 expression)] => (Runtime.Span.merge op_span expression_span, .v7 (some (op, expression)))
-  | 16, [(kind_span, .v37 kind), (__s1, _), (expression_span, .v9 expression), (__s3, _)] => (Runtime.Span.merge kind_span __s3, .v8 (Cond.mk kind expression))
-  | 17, [(value_span, .v10 value)] => (value_span, .v9 (Expr.expr (ExprImpl.mk (ExprData.or value))))
-  | 18, [(__s0, _), (condition_span, .v9 condition), (__s2, _), (thenExpr_span, .v9 thenExpr), (__s4, _), (elseExpr_span, .v9 elseExpr)] => (Runtime.Span.merge __s0 elseExpr_span, .v9 (Expr.expr (ExprImpl.mk (ExprData.ifThenElse condition thenExpr elseExpr))))
-  | 19, [(initial_span, .v12 initial), (extended_span, .v11 extended)] => (Runtime.Span.merge initial_span extended_span, .v10 (Or.mk initial extended))
-  | 20, [] => (Runtime.Span.dummy, .v11 ([]))
-  | 21, [(__s0, _), (next_span, .v12 next), (rest_span, .v11 rest)] => (Runtime.Span.merge __s0 rest_span, .v11 (next :: rest))
-  | 22, [(initial_span, .v14 initial), (extended_span, .v13 extended)] => (Runtime.Span.merge initial_span extended_span, .v12 (And.mk initial extended))
-  | 23, [] => (Runtime.Span.dummy, .v13 ([]))
-  | 24, [(__s0, _), (next_span, .v14 next), (rest_span, .v13 rest)] => (Runtime.Span.merge __s0 rest_span, .v13 (next :: rest))
-  | 25, [(target_span, .v19 target), (__s1, _), (field_span, .v19 field)] => (Runtime.Span.merge target_span field_span, .v14 (Relation.has target field))
-  | 26, [(target_span, .v19 target), (__s1, _), (__s2, _), (access_span, .v41 access)] => (Runtime.Span.merge target_span access_span, .v14 (Relation.has target (Cedar.Add.fromIdent .ifIdent access)))
-  | 27, [(target_span, .v19 target), (__s1, _), (pattern_span, .v19 pattern)] => (Runtime.Span.merge target_span pattern_span, .v14 (Relation.like target pattern))
-  | 28, [(target_span, .v19 target), (__s1, _), (entityType_span, .v19 entityType), (inEntity_span, .v6 inEntity)] => (Runtime.Span.merge target_span inEntity_span, .v14 (Relation.isIn target entityType inEntity))
-  | 29, [(initial_span, .v19 initial), (extended_span, .v15 extended)] => (Runtime.Span.merge initial_span extended_span, .v14 (Relation.common initial extended))
-  | 30, [] => (Runtime.Span.dummy, .v15 ([]))
-  | 31, [(op_span, .v16 op), (next_span, .v19 next), (rest_span, .v15 rest)] => (Runtime.Span.merge op_span rest_span, .v15 ((op, next) :: rest))
-  | 32, [] => (Runtime.Span.dummy, .v6 (none))
-  | 33, [(__s0, _), (entity_span, .v19 entity)] => (Runtime.Span.merge __s0 entity_span, .v6 (some entity))
-  | 34, [(__s0, _)] => (__s0, .v16 (.less))
-  | 35, [(__s0, _)] => (__s0, .v16 (.lessEq))
-  | 36, [(__s0, _)] => (__s0, .v16 (.greaterEq))
-  | 37, [(__s0, _)] => (__s0, .v16 (.greater))
-  | 38, [(__s0, _)] => (__s0, .v16 (.notEq))
-  | 39, [(__s0, _)] => (__s0, .v16 (.eq))
-  | 40, [(__s0, _)] => (__s0, .v16 (.inOp))
-  | 41, [(__s0, _)] => (__s0, .v16 (.invalidSingleEq))
-  | 42, [(__s0, _)] => (__s0, .v17 (.plus))
-  | 43, [(__s0, _)] => (__s0, .v17 (.minus))
-  | 44, [(__s0, _)] => (__s0, .v18 (.times))
-  | 45, [(__s0, _)] => (__s0, .v18 (.divide))
-  | 46, [(__s0, _)] => (__s0, .v18 (.mod))
-  | 47, [(initial_span, .v21 initial), (extended_span, .v20 extended)] => (Runtime.Span.merge initial_span extended_span, .v19 (Cedar.Add.mk initial extended))
-  | 48, [] => (Runtime.Span.dummy, .v20 ([]))
-  | 49, [(op_span, .v17 op), (next_span, .v21 next), (rest_span, .v20 rest)] => (Runtime.Span.merge op_span rest_span, .v20 ((op, next) :: rest))
-  | 50, [(initial_span, .v23 initial), (extended_span, .v22 extended)] => (Runtime.Span.merge initial_span extended_span, .v21 (Mult.mk initial extended))
-  | 51, [] => (Runtime.Span.dummy, .v22 ([]))
-  | 52, [(op_span, .v18 op), (next_span, .v23 next), (rest_span, .v22 rest)] => (Runtime.Span.merge op_span rest_span, .v22 ((op, next) :: rest))
-  | 53, [(item_span, .v24 item)] => (item_span, .v23 (Unary.mk none item))
-  | 54, [(__s0, _), (item_span, .v24 item)] => (Runtime.Span.merge __s0 item_span, .v23 (Unary.mk (some (.bang 1)) item))
-  | 55, [(__s0, _), (__s1, _), (item_span, .v24 item)] => (Runtime.Span.merge __s0 item_span, .v23 (Unary.mk (some (.bang 2)) item))
-  | 56, [(__s0, _), (__s1, _), (__s2, _), (item_span, .v24 item)] => (Runtime.Span.merge __s0 item_span, .v23 (Unary.mk (some (.bang 3)) item))
-  | 57, [(__s0, _), (__s1, _), (__s2, _), (__s3, _), (item_span, .v24 item)] => (Runtime.Span.merge __s0 item_span, .v23 (Unary.mk (some (.bang 4)) item))
-  | 58, [(__s0, _), (__s1, _), (__s2, _), (__s3, _), (_bang_span, .unit _bang), (item_span, .v24 item)] => (Runtime.Span.merge __s0 item_span, .v23 (Unary.mk (some .overBang) item))
-  | 59, [(__s0, _), (item_span, .v24 item)] => (Runtime.Span.merge __s0 item_span, .v23 (Unary.mk (some (.dash 1)) item))
-  | 60, [(__s0, _), (__s1, _), (item_span, .v24 item)] => (Runtime.Span.merge __s0 item_span, .v23 (Unary.mk (some (.dash 2)) item))
-  | 61, [(__s0, _), (__s1, _), (__s2, _), (item_span, .v24 item)] => (Runtime.Span.merge __s0 item_span, .v23 (Unary.mk (some (.dash 3)) item))
-  | 62, [(__s0, _), (__s1, _), (__s2, _), (__s3, _), (item_span, .v24 item)] => (Runtime.Span.merge __s0 item_span, .v23 (Unary.mk (some (.dash 4)) item))
-  | 63, [(__s0, _), (__s1, _), (__s2, _), (__s3, _), (_dash_span, .unit _dash), (item_span, .v24 item)] => (Runtime.Span.merge __s0 item_span, .v23 (Unary.mk (some .overDash) item))
-  | 64, [(__s0, _)] => (__s0, .unit (()))
-  | 65, [(__s0, _), (_rest_span, .unit _rest)] => (Runtime.Span.merge __s0 _rest_span, .unit (()))
-  | 66, [(__s0, _)] => (__s0, .unit (()))
-  | 67, [(__s0, _), (_rest_span, .unit _rest)] => (Runtime.Span.merge __s0 _rest_span, .unit (()))
-  | 68, [(item_span, .v26 item), (access_span, .v41 access)] => (Runtime.Span.merge item_span access_span, .v24 (Member.mk item access))
-  | 69, [(__s0, _), (field_span, .v37 field)] => (Runtime.Span.merge __s0 field_span, .v25 (MemAccess.field field))
-  | 70, [(__s0, _), (args_span, .v27 args), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v25 (MemAccess.call args))
-  | 71, [(__s0, _), (index_span, .v9 index), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v25 (MemAccess.index index))
-  | 72, [(literal_span, .v35 literal)] => (literal_span, .v26 (Primary.literal literal))
-  | 73, [(value_span, .v26 value)] => (value_span, .v26 (value))
-  | 74, [(__s0, _)] => (__s0, .v26 (Primary.slot .principal))
-  | 75, [(__s0, _)] => (__s0, .v26 (Primary.slot .resource))
-  | 76, [(slot_span, .v42 slot)] => (slot_span, .v26 (Primary.slot (.other slot)))
-  | 77, [(__s0, _), (expression_span, .v9 expression), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v26 (Primary.expr expression))
-  | 78, [(__s0, _), (elements_span, .v27 elements), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v26 (Primary.exprList elements))
-  | 79, [(__s0, _), (fields_span, .v28 fields), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v26 (Primary.record fields))
-  | 80, [] => (Runtime.Span.dummy, .v27 ([]))
-  | 81, [(expression_span, .v9 expression), (rest_span, .v27 rest)] => (Runtime.Span.merge expression_span rest_span, .v27 (expression :: rest))
-  | 82, [] => (Runtime.Span.dummy, .v27 ([]))
-  | 83, [(__s0, _)] => (__s0, .v27 ([]))
-  | 84, [(__s0, _), (expression_span, .v9 expression), (rest_span, .v27 rest)] => (Runtime.Span.merge __s0 rest_span, .v27 (expression :: rest))
-  | 85, [] => (Runtime.Span.dummy, .v28 ([]))
-  | 86, [(init_span, .v29 init), (rest_span, .v28 rest)] => (Runtime.Span.merge init_span rest_span, .v28 (init :: rest))
-  | 87, [] => (Runtime.Span.dummy, .v28 ([]))
-  | 88, [(__s0, _)] => (__s0, .v28 ([]))
-  | 89, [(__s0, _), (init_span, .v29 init), (rest_span, .v28 rest)] => (Runtime.Span.merge __s0 rest_span, .v28 (init :: rest))
-  | 90, [(__s0, _), (__s1, _), (value_span, .v9 value)] => (Runtime.Span.merge __s0 value_span, .v29 (RecInit.mk (Expr.fromIdent .ifIdent) value))
-  | 91, [(key_span, .v9 key), (__s1, _), (value_span, .v9 value)] => (Runtime.Span.merge key_span value_span, .v29 (RecInit.mk key value))
-  | 92, [(first_span, .v37 first)] => (first_span, .v26 (Primary.name (Name.mk [] first)))
-  | 93, [(first_span, .v37 first), (__s1, _), (tail_span, .v30 tail)] => (Runtime.Span.merge first_span tail_span, .v26 (tail [first]))
-  | 94, [(first_span, .v37 first), (__s1, _), (last_span, .v37 last)] => (Runtime.Span.merge first_span last_span, .v26 (Primary.name (Name.mk [first] last)))
-  | 95, [(first_span, .v37 first), (__s1, _), (next_span, .v37 next), (__s3, _), (tail_span, .v30 tail)] => (Runtime.Span.merge first_span tail_span, .v26 (tail [first, next]))
-  | 96, [(last_span, .v37 last)] => (last_span, .v30 (fun path => Primary.name (Name.mk path last)))
-  | 97, [(eid_span, .v36 eid)] => (eid_span, .v30 (fun components => Primary.ref (Ref.uid (Name.fromComponents components) eid)))
-  | 98, [(__s0, _), (fields_span, .v33 fields), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v30 (fun components => Primary.ref (Ref.ref (Name.fromComponents components) fields)))
-  | 99, [(next_span, .v37 next), (__s1, _), (tail_span, .v30 tail)] => (Runtime.Span.merge next_span tail_span, .v30 (fun path => tail (path ++ [next])))
-  | 100, [(name_span, .v37 name)] => (name_span, .v31 (Name.mk [] name))
-  | 101, [(first_span, .v37 first), (__s1, _), (tail_span, .v32 tail)] => (Runtime.Span.merge first_span tail_span, .v31 (Name.mk (first :: tail.1) tail.2))
-  | 102, [(last_span, .v37 last)] => (last_span, .v32 (([], last)))
-  | 103, [(next_span, .v37 next), (__s1, _), (tail_span, .v32 tail)] => (Runtime.Span.merge next_span tail_span, .v32 ((next :: tail.1, tail.2)))
-  | 104, [] => (Runtime.Span.dummy, .v33 ([]))
-  | 105, [(init_span, .v34 init), (rest_span, .v33 rest)] => (Runtime.Span.merge init_span rest_span, .v33 (init :: rest))
-  | 106, [] => (Runtime.Span.dummy, .v33 ([]))
-  | 107, [(__s0, _)] => (__s0, .v33 ([]))
-  | 108, [(__s0, _), (init_span, .v34 init), (rest_span, .v33 rest)] => (Runtime.Span.merge __s0 rest_span, .v33 (init :: rest))
-  | 109, [(field_span, .v37 field), (__s1, _), (value_span, .v35 value)] => (Runtime.Span.merge field_span value_span, .v34 (RefInit.mk field value))
-  | 110, [(__s0, _)] => (__s0, .v35 (.trueLit))
-  | 111, [(__s0, _)] => (__s0, .v35 (.falseLit))
-  | 112, [(number_span, .v44 number)] => (number_span, .v35 (.num number))
-  | 113, [(value_span, .v36 value)] => (value_span, .v35 (.str value))
-  | 114, [(value_span, .v42 value)] => (value_span, .v36 (.string value))
-  | 115, [(__s0, _)] => (__s0, .v37 (.principal))
-  | 116, [(__s0, _)] => (__s0, .v37 (.action))
-  | 117, [(__s0, _)] => (__s0, .v37 (.resource))
-  | 118, [(__s0, _)] => (__s0, .v37 (.context))
-  | 119, [(__s0, _)] => (__s0, .v37 (.permit))
-  | 120, [(__s0, _)] => (__s0, .v37 (.forbid))
-  | 121, [(__s0, _)] => (__s0, .v37 (.when))
-  | 122, [(__s0, _)] => (__s0, .v37 (.unless))
-  | 123, [(__s0, _)] => (__s0, .v37 (.inIdent))
-  | 124, [(__s0, _)] => (__s0, .v37 (.has))
-  | 125, [(__s0, _)] => (__s0, .v37 (.like))
-  | 126, [(__s0, _)] => (__s0, .v37 (.is))
-  | 127, [(__s0, _)] => (__s0, .v37 (.thenIdent))
-  | 128, [(__s0, _)] => (__s0, .v37 (.elseIdent))
-  | 129, [(value_span, .v43 value)] => (value_span, .v37 (.ident value))
-  | 130, [(__s0, _)] => (__s0, .v37 (.ifIdent))
-  | 131, [(__s0, _)] => (__s0, .v37 (.trueIdent))
-  | 132, [(__s0, _)] => (__s0, .v37 (.falseIdent))
-  | 133, [(value_span, .v37 value)] => (value_span, .v37 (value))
-  | 134, [(value_span, .v37 value)] => (value_span, .v37 (value))
-  | 135, [] => (Runtime.Span.dummy, .v38 ([]))
-  | 136, [(x_span, .v2 x), (xs_span, .v38 xs)] => (Runtime.Span.merge x_span xs_span, .v38 (x :: xs))
-  | 137, [] => (Runtime.Span.dummy, .v39 ([]))
-  | 138, [(x_span, .v1 x), (xs_span, .v39 xs)] => (Runtime.Span.merge x_span xs_span, .v39 (x :: xs))
-  | 139, [] => (Runtime.Span.dummy, .v40 ([]))
-  | 140, [(x_span, .v8 x), (xs_span, .v40 xs)] => (Runtime.Span.merge x_span xs_span, .v40 (x :: xs))
-  | 141, [] => (Runtime.Span.dummy, .v41 ([]))
-  | 142, [(x_span, .v25 x), (xs_span, .v41 xs)] => (Runtime.Span.merge x_span xs_span, .v41 (x :: xs))
+def semS : Nat → List VP → Runtime.Span
+  | 0, [(ps_span, .v38 ps)] => ps_span
+  | 1, [(__s0, _), (key_span, .v37 key)] => Runtime.Span.merge __s0 key_span
+  | 2, [(__s0, _), (key_span, .v37 key), (__s2, _), (value_span, .v36 value), (__s4, _)] => Runtime.Span.merge __s0 __s4
+  | 3, [(annotations_span, .v39 annotations), (effect_span, .v37 effect), (__s2, _), (variables_span, .v3 variables), (__s4, _), (conds_span, .v40 conds), (__s6, _)] => Runtime.Span.merge annotations_span __s6
+  | 4, [] => Runtime.Span.dummy
+  | 5, [(v_span, .v4 v), (rest_span, .v3 rest)] => Runtime.Span.merge v_span rest_span
+  | 6, [] => Runtime.Span.dummy
+  | 7, [(__s0, _)] => __s0
+  | 8, [(__s0, _), (v_span, .v4 v), (rest_span, .v3 rest)] => Runtime.Span.merge __s0 rest_span
+  | 9, [(varName_span, .v37 varName), (unused_span, .v5 unused), (entity_span, .v6 entity), (ineq_span, .v7 ineq)] => Runtime.Span.merge varName_span ineq_span
+  | 10, [] => Runtime.Span.dummy
+  | 11, [(__s0, _), (name_span, .v31 name)] => Runtime.Span.merge __s0 name_span
+  | 12, [] => Runtime.Span.dummy
+  | 13, [(__s0, _), (entity_span, .v19 entity)] => Runtime.Span.merge __s0 entity_span
+  | 14, [] => Runtime.Span.dummy
+  | 15, [(op_span, .v16 op), (expression_span, .v9 expression)] => Runtime.Span.merge op_span expression_span
+  | 16, [(kind_span, .v37 kind), (__s1, _), (expression_span, .v9 expression), (__s3, _)] => Runtime.Span.merge kind_span __s3
+  | 17, [(value_span, .v10 value)] => value_span
+  | 18, [(__s0, _), (condition_span, .v9 condition), (__s2, _), (thenExpr_span, .v9 thenExpr), (__s4, _), (elseExpr_span, .v9 elseExpr)] => Runtime.Span.merge __s0 elseExpr_span
+  | 19, [(initial_span, .v12 initial), (extended_span, .v11 extended)] => Runtime.Span.merge initial_span extended_span
+  | 20, [] => Runtime.Span.dummy
+  | 21, [(__s0, _), (next_span, .v12 next), (rest_span, .v11 rest)] => Runtime.Span.merge __s0 rest_span
+  | 22, [(initial_span, .v14 initial), (extended_span, .v13 extended)] => Runtime.Span.merge initial_span extended_span
+  | 23, [] => Runtime.Span.dummy
+  | 24, [(__s0, _), (next_span, .v14 next), (rest_span, .v13 rest)] => Runtime.Span.merge __s0 rest_span
+  | 25, [(target_span, .v19 target), (__s1, _), (field_span, .v19 field)] => Runtime.Span.merge target_span field_span
+  | 26, [(target_span, .v19 target), (__s1, _), (__s2, _), (access_span, .v41 access)] => Runtime.Span.merge target_span access_span
+  | 27, [(target_span, .v19 target), (__s1, _), (pattern_span, .v19 pattern)] => Runtime.Span.merge target_span pattern_span
+  | 28, [(target_span, .v19 target), (__s1, _), (entityType_span, .v19 entityType), (inEntity_span, .v6 inEntity)] => Runtime.Span.merge target_span inEntity_span
+  | 29, [(initial_span, .v19 initial), (extended_span, .v15 extended)] => Runtime.Span.merge initial_span extended_span
+  | 30, [] => Runtime.Span.dummy
+  | 31, [(op_span, .v16 op), (next_span, .v19 next), (rest_span, .v15 rest)] => Runtime.Span.merge op_span rest_span
+  | 32, [] => Runtime.Span.dummy
+  | 33, [(__s0, _), (entity_span, .v19 entity)] => Runtime.Span.merge __s0 entity_span
+  | 34, [(__s0, _)] => __s0
+  | 35, [(__s0, _)] => __s0
+  | 36, [(__s0, _)] => __s0
+  | 37, [(__s0, _)] => __s0
+  | 38, [(__s0, _)] => __s0
+  | 39, [(__s0, _)] => __s0
+  | 40, [(__s0, _)] => __s0
+  | 41, [(__s0, _)] => __s0
+  | 42, [(__s0, _)] => __s0
+  | 43, [(__s0, _)] => __s0
+  | 44, [(__s0, _)] => __s0
+  | 45, [(__s0, _)] => __s0
+  | 46, [(__s0, _)] => __s0
+  | 47, [(initial_span, .v21 initial), (extended_span, .v20 extended)] => Runtime.Span.merge initial_span extended_span
+  | 48, [] => Runtime.Span.dummy
+  | 49, [(op_span, .v17 op), (next_span, .v21 next), (rest_span, .v20 rest)] => Runtime.Span.merge op_span rest_span
+  | 50, [(initial_span, .v23 initial), (extended_span, .v22 extended)] => Runtime.Span.merge initial_span extended_span
+  | 51, [] => Runtime.Span.dummy
+  | 52, [(op_span, .v18 op), (next_span, .v23 next), (rest_span, .v22 rest)] => Runtime.Span.merge op_span rest_span
+  | 53, [(item_span, .v24 item)] => item_span
+  | 54, [(__s0, _), (item_span, .v24 item)] => Runtime.Span.merge __s0 item_span
+  | 55, [(__s0, _), (__s1, _), (item_span, .v24 item)] => Runtime.Span.merge __s0 item_span
+  | 56, [(__s0, _), (__s1, _), (__s2, _), (item_span, .v24 item)] => Runtime.Span.merge __s0 item_span
+  | 57, [(__s0, _), (__s1, _), (__s2, _), (__s3, _), (item_span, .v24 item)] => Runtime.Span.merge __s0 item_span
+  | 58, [(__s0, _), (__s1, _), (__s2, _), (__s3, _), (_bang_span, .unit _bang), (item_span, .v24 item)] => Runtime.Span.merge __s0 item_span
+  | 59, [(__s0, _), (item_span, .v24 item)] => Runtime.Span.merge __s0 item_span
+  | 60, [(__s0, _), (__s1, _), (item_span, .v24 item)] => Runtime.Span.merge __s0 item_span
+  | 61, [(__s0, _), (__s1, _), (__s2, _), (item_span, .v24 item)] => Runtime.Span.merge __s0 item_span
+  | 62, [(__s0, _), (__s1, _), (__s2, _), (__s3, _), (item_span, .v24 item)] => Runtime.Span.merge __s0 item_span
+  | 63, [(__s0, _), (__s1, _), (__s2, _), (__s3, _), (_dash_span, .unit _dash), (item_span, .v24 item)] => Runtime.Span.merge __s0 item_span
+  | 64, [(__s0, _)] => __s0
+  | 65, [(__s0, _), (_rest_span, .unit _rest)] => Runtime.Span.merge __s0 _rest_span
+  | 66, [(__s0, _)] => __s0
+  | 67, [(__s0, _), (_rest_span, .unit _rest)] => Runtime.Span.merge __s0 _rest_span
+  | 68, [(item_span, .v26 item), (access_span, .v41 access)] => Runtime.Span.merge item_span access_span
+  | 69, [(__s0, _), (field_span, .v37 field)] => Runtime.Span.merge __s0 field_span
+  | 70, [(__s0, _), (args_span, .v27 args), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 71, [(__s0, _), (index_span, .v9 index), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 72, [(literal_span, .v35 literal)] => literal_span
+  | 73, [(value_span, .v26 value)] => value_span
+  | 74, [(__s0, _)] => __s0
+  | 75, [(__s0, _)] => __s0
+  | 76, [(slot_span, .v42 slot)] => slot_span
+  | 77, [(__s0, _), (expression_span, .v9 expression), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 78, [(__s0, _), (elements_span, .v27 elements), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 79, [(__s0, _), (fields_span, .v28 fields), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 80, [] => Runtime.Span.dummy
+  | 81, [(expression_span, .v9 expression), (rest_span, .v27 rest)] => Runtime.Span.merge expression_span rest_span
+  | 82, [] => Runtime.Span.dummy
+  | 83, [(__s0, _)] => __s0
+  | 84, [(__s0, _), (expression_span, .v9 expression), (rest_span, .v27 rest)] => Runtime.Span.merge __s0 rest_span
+  | 85, [] => Runtime.Span.dummy
+  | 86, [(init_span, .v29 init), (rest_span, .v28 rest)] => Runtime.Span.merge init_span rest_span
+  | 87, [] => Runtime.Span.dummy
+  | 88, [(__s0, _)] => __s0
+  | 89, [(__s0, _), (init_span, .v29 init), (rest_span, .v28 rest)] => Runtime.Span.merge __s0 rest_span
+  | 90, [(__s0, _), (__s1, _), (value_span, .v9 value)] => Runtime.Span.merge __s0 value_span
+  | 91, [(key_span, .v9 key), (__s1, _), (value_span, .v9 value)] => Runtime.Span.merge key_span value_span
+  | 92, [(first_span, .v37 first)] => first_span
+  | 93, [(first_span, .v37 first), (__s1, _), (tail_span, .v30 tail)] => Runtime.Span.merge first_span tail_span
+  | 94, [(first_span, .v37 first), (__s1, _), (last_span, .v37 last)] => Runtime.Span.merge first_span last_span
+  | 95, [(first_span, .v37 first), (__s1, _), (next_span, .v37 next), (__s3, _), (tail_span, .v30 tail)] => Runtime.Span.merge first_span tail_span
+  | 96, [(last_span, .v37 last)] => last_span
+  | 97, [(eid_span, .v36 eid)] => eid_span
+  | 98, [(__s0, _), (fields_span, .v33 fields), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 99, [(next_span, .v37 next), (__s1, _), (tail_span, .v30 tail)] => Runtime.Span.merge next_span tail_span
+  | 100, [(name_span, .v37 name)] => name_span
+  | 101, [(first_span, .v37 first), (__s1, _), (tail_span, .v32 tail)] => Runtime.Span.merge first_span tail_span
+  | 102, [(last_span, .v37 last)] => last_span
+  | 103, [(next_span, .v37 next), (__s1, _), (tail_span, .v32 tail)] => Runtime.Span.merge next_span tail_span
+  | 104, [] => Runtime.Span.dummy
+  | 105, [(init_span, .v34 init), (rest_span, .v33 rest)] => Runtime.Span.merge init_span rest_span
+  | 106, [] => Runtime.Span.dummy
+  | 107, [(__s0, _)] => __s0
+  | 108, [(__s0, _), (init_span, .v34 init), (rest_span, .v33 rest)] => Runtime.Span.merge __s0 rest_span
+  | 109, [(field_span, .v37 field), (__s1, _), (value_span, .v35 value)] => Runtime.Span.merge field_span value_span
+  | 110, [(__s0, _)] => __s0
+  | 111, [(__s0, _)] => __s0
+  | 112, [(number_span, .v44 number)] => number_span
+  | 113, [(value_span, .v36 value)] => value_span
+  | 114, [(value_span, .v42 value)] => value_span
+  | 115, [(__s0, _)] => __s0
+  | 116, [(__s0, _)] => __s0
+  | 117, [(__s0, _)] => __s0
+  | 118, [(__s0, _)] => __s0
+  | 119, [(__s0, _)] => __s0
+  | 120, [(__s0, _)] => __s0
+  | 121, [(__s0, _)] => __s0
+  | 122, [(__s0, _)] => __s0
+  | 123, [(__s0, _)] => __s0
+  | 124, [(__s0, _)] => __s0
+  | 125, [(__s0, _)] => __s0
+  | 126, [(__s0, _)] => __s0
+  | 127, [(__s0, _)] => __s0
+  | 128, [(__s0, _)] => __s0
+  | 129, [(value_span, .v43 value)] => value_span
+  | 130, [(__s0, _)] => __s0
+  | 131, [(__s0, _)] => __s0
+  | 132, [(__s0, _)] => __s0
+  | 133, [(value_span, .v37 value)] => value_span
+  | 134, [(value_span, .v37 value)] => value_span
+  | 135, [] => Runtime.Span.dummy
+  | 136, [(x_span, .v2 x), (xs_span, .v38 xs)] => Runtime.Span.merge x_span xs_span
+  | 137, [] => Runtime.Span.dummy
+  | 138, [(x_span, .v1 x), (xs_span, .v39 xs)] => Runtime.Span.merge x_span xs_span
+  | 139, [] => Runtime.Span.dummy
+  | 140, [(x_span, .v8 x), (xs_span, .v40 xs)] => Runtime.Span.merge x_span xs_span
+  | 141, [] => Runtime.Span.dummy
+  | 142, [(x_span, .v25 x), (xs_span, .v41 xs)] => Runtime.Span.merge x_span xs_span
+  | 143, [x, _] => x.1
+  | _, _ => Runtime.Span.dummy
+
+def semV : Nat → List V → V
+  | 0, [.v38 ps] => .v0 (Policies.mk ps)
+  | 1, [_, .v37 key] => .v1 (Annotation.mk key none)
+  | 2, [_, .v37 key, _, .v36 value, _] => .v1 (Annotation.mk key (some value))
+  | 3, [.v39 annotations, .v37 effect, _, .v3 variables, _, .v40 conds, _] => .v2 (Policy.policy (PolicyImpl.mk annotations effect variables conds))
+  | 4, [] => .v3 ([])
+  | 5, [.v4 v, .v3 rest] => .v3 (v :: rest)
+  | 6, [] => .v3 ([])
+  | 7, [_] => .v3 ([])
+  | 8, [_, .v4 v, .v3 rest] => .v3 (v :: rest)
+  | 9, [.v37 varName, .v5 unused, .v6 entity, .v7 ineq] => .v4 (VariableDef.mk varName unused entity ineq)
+  | 10, [] => .v5 (none)
+  | 11, [_, .v31 name] => .v5 (some name)
+  | 12, [] => .v6 (none)
+  | 13, [_, .v19 entity] => .v6 (some entity)
+  | 14, [] => .v7 (none)
+  | 15, [.v16 op, .v9 expression] => .v7 (some (op, expression))
+  | 16, [.v37 kind, _, .v9 expression, _] => .v8 (Cond.mk kind expression)
+  | 17, [.v10 value] => .v9 (Expr.expr (ExprImpl.mk (ExprData.or value)))
+  | 18, [_, .v9 condition, _, .v9 thenExpr, _, .v9 elseExpr] => .v9 (Expr.expr (ExprImpl.mk (ExprData.ifThenElse condition thenExpr elseExpr)))
+  | 19, [.v12 initial, .v11 extended] => .v10 (Or.mk initial extended)
+  | 20, [] => .v11 ([])
+  | 21, [_, .v12 next, .v11 rest] => .v11 (next :: rest)
+  | 22, [.v14 initial, .v13 extended] => .v12 (And.mk initial extended)
+  | 23, [] => .v13 ([])
+  | 24, [_, .v14 next, .v13 rest] => .v13 (next :: rest)
+  | 25, [.v19 target, _, .v19 field] => .v14 (Relation.has target field)
+  | 26, [.v19 target, _, _, .v41 access] => .v14 (Relation.has target (Cedar.Add.fromIdent .ifIdent access))
+  | 27, [.v19 target, _, .v19 pattern] => .v14 (Relation.like target pattern)
+  | 28, [.v19 target, _, .v19 entityType, .v6 inEntity] => .v14 (Relation.isIn target entityType inEntity)
+  | 29, [.v19 initial, .v15 extended] => .v14 (Relation.common initial extended)
+  | 30, [] => .v15 ([])
+  | 31, [.v16 op, .v19 next, .v15 rest] => .v15 ((op, next) :: rest)
+  | 32, [] => .v6 (none)
+  | 33, [_, .v19 entity] => .v6 (some entity)
+  | 34, [_] => .v16 (.less)
+  | 35, [_] => .v16 (.lessEq)
+  | 36, [_] => .v16 (.greaterEq)
+  | 37, [_] => .v16 (.greater)
+  | 38, [_] => .v16 (.notEq)
+  | 39, [_] => .v16 (.eq)
+  | 40, [_] => .v16 (.inOp)
+  | 41, [_] => .v16 (.invalidSingleEq)
+  | 42, [_] => .v17 (.plus)
+  | 43, [_] => .v17 (.minus)
+  | 44, [_] => .v18 (.times)
+  | 45, [_] => .v18 (.divide)
+  | 46, [_] => .v18 (.mod)
+  | 47, [.v21 initial, .v20 extended] => .v19 (Cedar.Add.mk initial extended)
+  | 48, [] => .v20 ([])
+  | 49, [.v17 op, .v21 next, .v20 rest] => .v20 ((op, next) :: rest)
+  | 50, [.v23 initial, .v22 extended] => .v21 (Mult.mk initial extended)
+  | 51, [] => .v22 ([])
+  | 52, [.v18 op, .v23 next, .v22 rest] => .v22 ((op, next) :: rest)
+  | 53, [.v24 item] => .v23 (Unary.mk none item)
+  | 54, [_, .v24 item] => .v23 (Unary.mk (some (.bang 1)) item)
+  | 55, [_, _, .v24 item] => .v23 (Unary.mk (some (.bang 2)) item)
+  | 56, [_, _, _, .v24 item] => .v23 (Unary.mk (some (.bang 3)) item)
+  | 57, [_, _, _, _, .v24 item] => .v23 (Unary.mk (some (.bang 4)) item)
+  | 58, [_, _, _, _, .unit _bang, .v24 item] => .v23 (Unary.mk (some .overBang) item)
+  | 59, [_, .v24 item] => .v23 (Unary.mk (some (.dash 1)) item)
+  | 60, [_, _, .v24 item] => .v23 (Unary.mk (some (.dash 2)) item)
+  | 61, [_, _, _, .v24 item] => .v23 (Unary.mk (some (.dash 3)) item)
+  | 62, [_, _, _, _, .v24 item] => .v23 (Unary.mk (some (.dash 4)) item)
+  | 63, [_, _, _, _, .unit _dash, .v24 item] => .v23 (Unary.mk (some .overDash) item)
+  | 64, [_] => .unit (())
+  | 65, [_, .unit _rest] => .unit (())
+  | 66, [_] => .unit (())
+  | 67, [_, .unit _rest] => .unit (())
+  | 68, [.v26 item, .v41 access] => .v24 (Member.mk item access)
+  | 69, [_, .v37 field] => .v25 (MemAccess.field field)
+  | 70, [_, .v27 args, _] => .v25 (MemAccess.call args)
+  | 71, [_, .v9 index, _] => .v25 (MemAccess.index index)
+  | 72, [.v35 literal] => .v26 (Primary.literal literal)
+  | 73, [.v26 value] => .v26 (value)
+  | 74, [_] => .v26 (Primary.slot .principal)
+  | 75, [_] => .v26 (Primary.slot .resource)
+  | 76, [.v42 slot] => .v26 (Primary.slot (.other slot))
+  | 77, [_, .v9 expression, _] => .v26 (Primary.expr expression)
+  | 78, [_, .v27 elements, _] => .v26 (Primary.exprList elements)
+  | 79, [_, .v28 fields, _] => .v26 (Primary.record fields)
+  | 80, [] => .v27 ([])
+  | 81, [.v9 expression, .v27 rest] => .v27 (expression :: rest)
+  | 82, [] => .v27 ([])
+  | 83, [_] => .v27 ([])
+  | 84, [_, .v9 expression, .v27 rest] => .v27 (expression :: rest)
+  | 85, [] => .v28 ([])
+  | 86, [.v29 init, .v28 rest] => .v28 (init :: rest)
+  | 87, [] => .v28 ([])
+  | 88, [_] => .v28 ([])
+  | 89, [_, .v29 init, .v28 rest] => .v28 (init :: rest)
+  | 90, [_, _, .v9 value] => .v29 (RecInit.mk (Expr.fromIdent .ifIdent) value)
+  | 91, [.v9 key, _, .v9 value] => .v29 (RecInit.mk key value)
+  | 92, [.v37 first] => .v26 (Primary.name (Name.mk [] first))
+  | 93, [.v37 first, _, .v30 tail] => .v26 (tail [first])
+  | 94, [.v37 first, _, .v37 last] => .v26 (Primary.name (Name.mk [first] last))
+  | 95, [.v37 first, _, .v37 next, _, .v30 tail] => .v26 (tail [first, next])
+  | 96, [.v37 last] => .v30 (fun path => Primary.name (Name.mk path last))
+  | 97, [.v36 eid] => .v30 (fun components => Primary.ref (Ref.uid (Name.fromComponents components) eid))
+  | 98, [_, .v33 fields, _] => .v30 (fun components => Primary.ref (Ref.ref (Name.fromComponents components) fields))
+  | 99, [.v37 next, _, .v30 tail] => .v30 (fun path => tail (path ++ [next]))
+  | 100, [.v37 name] => .v31 (Name.mk [] name)
+  | 101, [.v37 first, _, .v32 tail] => .v31 (Name.mk (first :: tail.1) tail.2)
+  | 102, [.v37 last] => .v32 (([], last))
+  | 103, [.v37 next, _, .v32 tail] => .v32 ((next :: tail.1, tail.2))
+  | 104, [] => .v33 ([])
+  | 105, [.v34 init, .v33 rest] => .v33 (init :: rest)
+  | 106, [] => .v33 ([])
+  | 107, [_] => .v33 ([])
+  | 108, [_, .v34 init, .v33 rest] => .v33 (init :: rest)
+  | 109, [.v37 field, _, .v35 value] => .v34 (RefInit.mk field value)
+  | 110, [_] => .v35 (.trueLit)
+  | 111, [_] => .v35 (.falseLit)
+  | 112, [.v44 number] => .v35 (.num number)
+  | 113, [.v36 value] => .v35 (.str value)
+  | 114, [.v42 value] => .v36 (.string value)
+  | 115, [_] => .v37 (.principal)
+  | 116, [_] => .v37 (.action)
+  | 117, [_] => .v37 (.resource)
+  | 118, [_] => .v37 (.context)
+  | 119, [_] => .v37 (.permit)
+  | 120, [_] => .v37 (.forbid)
+  | 121, [_] => .v37 (.when)
+  | 122, [_] => .v37 (.unless)
+  | 123, [_] => .v37 (.inIdent)
+  | 124, [_] => .v37 (.has)
+  | 125, [_] => .v37 (.like)
+  | 126, [_] => .v37 (.is)
+  | 127, [_] => .v37 (.thenIdent)
+  | 128, [_] => .v37 (.elseIdent)
+  | 129, [.v43 value] => .v37 (.ident value)
+  | 130, [_] => .v37 (.ifIdent)
+  | 131, [_] => .v37 (.trueIdent)
+  | 132, [_] => .v37 (.falseIdent)
+  | 133, [.v37 value] => .v37 (value)
+  | 134, [.v37 value] => .v37 (value)
+  | 135, [] => .v38 ([])
+  | 136, [.v2 x, .v38 xs] => .v38 (x :: xs)
+  | 137, [] => .v39 ([])
+  | 138, [.v1 x, .v39 xs] => .v39 (x :: xs)
+  | 139, [] => .v40 ([])
+  | 140, [.v8 x, .v40 xs] => .v40 (x :: xs)
+  | 141, [] => .v41 ([])
+  | 142, [.v25 x, .v41 xs] => .v41 (x :: xs)
   | 143, [x, _] => x
-  | _, _ => (Runtime.Span.dummy, .unit ())
+  | _, _ => .unit ()
+
+def sem (p : Nat) (args : List VP) : VP :=
+  (semS p args, semV p (args.map Prod.snd))
 
 def buildDense {α : Type} (n : Nat) (dflt : α) (cells : Array (Nat × α)) : Array α := Id.run do
   let mut a : Array α := Array.replicate n dflt
@@ -3630,6 +3781,69 @@ def parse (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) : Opti
   match run input logNSteps with
   | .ok (_, .v0 r) => some r
   | _ => none
+
+def runStream (input : String) (logNSteps : Nat := 20) : Runtime.Exec.Result VP :=
+  Lexer.runStreamFast (ops := stackOps) flat fuse termOf CedarLexer.cbyte CedarLexer.fastActs input (2 ^ logNSteps)
+
+def parseStream (input : String) (logNSteps : Nat := 20) : Option Policies :=
+  match runStream input logNSteps with
+  | .ok (_, .v0 r) => some r
+  | _ => none
+
+theorem runStream_eq_runSrc (input : String) (k : Nat) :
+    runStream input k =
+      Runtime.Exec.runSrc (ops := stackOps) flat fuse termOf
+        (Lexer.pullSource (Lexer.pullAux CedarLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [CedarLexer.cbyte.flat.base.start]⟩ (2 ^ k) := by
+  unfold runStream
+  exact Lexer.runStreamFast_eq_runSrc (ops := stackOps) flat fuse termOf CedarLexer.cbyte CedarLexer.fastActs CedarLexer.fastActs_agree_byte input (2 ^ k)
+
+theorem runStream_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos CedarLexer.cbyte input = .ok ts) : runStream input k = run ts k := by
+  unfold runStream run Runtime.Exec.runFast
+  exact Lexer.runStreamFast_eq (ops := stackOps) flat fuse termOf CedarLexer.cbyte CedarLexer.fastActs CedarLexer.fastActs_agree_byte input ts h (2 ^ k)
+
+theorem parseStream_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos CedarLexer.cbyte input = .ok ts) : parseStream input k = parse ts k := by
+  unfold parseStream parse
+  rw [runStream_eq_lexPos input k ts h]
+
+theorem runStream_eq_run (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos CedarLexer.cbyte input = .ok ts) :
+    runStream input k = Runtime.Exec.run table (ts.map decode) k := by
+  unfold runStream
+  exact Lexer.runStreamFast_eq_run (ops := stackOps) flat fuse termOf CedarLexer.cbyte CedarLexer.fastActs stackLawful fuseOK CedarLexer.fastActs_agree_byte input ts h k
+
+/-- Either the input lexes to `ts` and `parseStream` is `parse ts`, or the lexer delivers a
+    prefix `ts` and fails, and `parseStream` is `none` or `parse` of an extension of `ts`. -/
+theorem parseStream_total (input : String) (k : Nat) :
+    (∃ ts, Runtime.Exec.Denotes (Lexer.pullSource (Lexer.pullAux CedarLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [CedarLexer.cbyte.flat.base.start]⟩ ts ∧
+      parseStream input k = parse ts k) ∨
+    (∃ ts e, Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux CedarLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [CedarLexer.cbyte.flat.base.start]⟩ ts e ∧
+      ∀ tail, parseStream input k = none ∨ parseStream input k = parse (ts ++ tail) k) := by
+  have h := Lexer.runStreamFast_total (ops := stackOps) flat fuse termOf CedarLexer.cbyte CedarLexer.fastActs CedarLexer.fastActs_agree_byte input (2 ^ k)
+  unfold parseStream parse runStream run Runtime.Exec.runFast
+  rcases h with ⟨ts, hD, hr⟩ | ⟨ts, e, hF, hr⟩
+  · exact Or.inl ⟨ts, hD, by rw [hr]⟩
+  · refine Or.inr ⟨ts, e, hF, fun tail => ?_⟩
+    rcases hr tail with h | h
+    · left; rw [h]
+    · right; rw [h]
+
+theorem semSpanFree : Runtime.Exec.SemSpanFree sem :=
+  Runtime.Exec.SemSpanFree.of_split semS semV
+
+theorem parse_spanIndependent : Runtime.Exec.SpanIndependent (fun ts k => parse ts k) :=
+  Runtime.Exec.SpanIndependent.of_run flat.toExecTable semSpanFree termOf valOf
+    (fun r => match r with | .ok (.v0 x) => some x | _ => none) (by
+      intro ts k
+      unfold parse run
+      rw [Runtime.Exec.runFast_eq_run stackOps flat fuse termOf valOf stackLawful fuseOK]
+      cases Runtime.Exec.run flat.toExecTable (ts.map (Runtime.Exec.decodeWith termOf valOf)) k with
+      | ok v => obtain ⟨_, v⟩ := v; cases v <;> rfl
+      | _ => rfl)
 
 /-- The readable name of a terminal index (EOF is "end of input"). -/
 def terminalName : Nat → String

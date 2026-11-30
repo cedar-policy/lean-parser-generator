@@ -130,6 +130,16 @@ def actionStr (tokTy : String) (modeIdx : String → Option Nat)
     | none => "_"
   return s!"(fun ({binder} : String) => ({body} : Lexer.Act {tokTy}))"
 
+/-- Render a rule's `Lexer.FastAct` entry. The token expression is the same text `actionStr`
+    wraps, so `fastActs_agree` holds by unfolding. -/
+def fastActStr (modeIdx : String → Option Nat) (r : LexerRule) : Except String String := do
+  let tr ← transStr modeIdx r.trans
+  match r.emit with
+  | none => return s!"⟨false, {tr}, fun _ => default⟩"
+  | some e =>
+    let binder := r.binder.getD "_"
+    return s!"⟨true, {tr}, fun ({binder} : String) => ({e})⟩"
+
 /-! ### Module assembly -/
 
 /-- Generate the `FooLexer.lean` source from a `.lig` surface with a `%lexer`
@@ -159,6 +169,18 @@ def generateLexerFrom (surface : Surface) (moduleName : String) :
       ruleStrs := ruleStrs.push
         s!"    (Lexer.Rule.mk {regexStr r.regex} {act})"
     modeStrs := modeStrs.push ("[\n" ++ String.intercalate ",\n" ruleStrs.toList ++ "]")
+  let mut fastStrs : Array String := #[]
+  for mode in spec.modes do
+    let mut entries : Array String := #[]
+    for r in mode.rules do
+      entries := entries.push ("    " ++ (← fastActStr modeIdx r))
+    fastStrs := fastStrs.push ("  #[\n" ++ String.intercalate ",\n" entries.toList ++ "]")
+  let fastActsVal := "#[\n" ++ String.intercalate ",\n" fastStrs.toList ++ "]"
+  -- One `Lexer.Forall₂.cons` per rule inside one per mode.
+  let agreeTerm := spec.modes.foldr (init := "Lexer.Forall₂.nil") fun mode accM =>
+    let inner := mode.rules.foldr (init := "Lexer.Forall₂.nil") fun _ acc =>
+      s!"(Lexer.Forall₂.cons (fun _ => rfl) {acc})"
+    s!"(Lexer.Forall₂.cons\n    {inner}\n    {accM})"
   let eofStr := match spec.eof with
     | none => "none"
     | some e => s!"(some ({e}))"
@@ -213,6 +235,7 @@ def generateLexerFrom (surface : Surface) (moduleName : String) :
     "public import LeanParserGenerator.Lexer.ByteValidator\n" ++
     "public import LeanParserGenerator.Lexer.DFA\n" ++
     "public import LeanParserGenerator.Lexer.ByteScan\n" ++
+    "public import LeanParserGenerator.Lexer.FastAct\n" ++
     -- `native_decide` evaluates the DFA/flat/byte tables and the validators at the
     -- meta phase, so the modules it reduces are also `meta`-imported. The plain
     -- `public import`s above keep them available to the ordinary `cflat`/`cbyte`
@@ -252,12 +275,23 @@ def generateLexerFrom (surface : Surface) (moduleName : String) :
     s!"  , flats := #[{flatRefs}]\n" ++
     s!"  , textDep := #[{textDepRefs}] }\n\n" ++
     flatProofs ++
+    s!"def {moduleName}.fastActs : Lexer.FastActs {tokTy} :=\n{fastActsVal}\n\n" ++
+    s!"theorem {moduleName}.fastActs_agree :\n" ++
+    s!"    Lexer.FastActs.Agrees {moduleName}.fastActs {moduleName}.cflat.base.acts :=\n" ++
+    s!"  Lexer.FastActs.agrees_of_rules {moduleName}.tokenizer.modes {moduleName}.fastActs\n" ++
+    s!"    {agreeTerm}\n\n" ++
     s!"def {moduleName}.tokenize (input : String) : Except Lexer.LexError (List (Runtime.Positioned {tokTy})) :=\n" ++
-    s!"  Lexer.tokenizeFlatStrPos {moduleName}.cflat input\n\n" ++
+    s!"  Lexer.tokenizeFlatStrPosF {moduleName}.cflat {moduleName}.fastActs input\n\n" ++
+    s!"theorem {moduleName}.tokenize_eq_flat (input : String) :\n" ++
+    s!"    {moduleName}.tokenize input = Lexer.tokenizeFlatStrPos {moduleName}.cflat input :=\n" ++
+    s!"  Lexer.tokenizeFlatStrPosF_eq _ _ {moduleName}.fastActs_agree input\n\n" ++
     s!"def {moduleName}.tokenizeBare (input : String) : Except Lexer.LexError (List {tokTy}) :=\n" ++
     s!"  Lexer.tokenizeFlatStr {moduleName}.cflat input\n\n" ++
     s!"def {moduleName}.cbyte : Lexer.CompiledByte {tokTy} :=\n" ++
     s!"  Lexer.CompiledByte.ofFlat {moduleName}.cflat\n\n" ++
+    s!"theorem {moduleName}.fastActs_agree_byte :\n" ++
+    s!"    Lexer.FastActs.Agrees {moduleName}.fastActs {moduleName}.cbyte.flat.base.acts :=\n" ++
+    s!"  {moduleName}.fastActs_agree\n\n" ++
     byteProofs ++
     s!"def {moduleName}.tokenizeByte (input : String) : Except Lexer.LexError (List {tokTy}) :=\n" ++
     s!"  Lexer.tokenizeByte {moduleName}.cbyte input\n"

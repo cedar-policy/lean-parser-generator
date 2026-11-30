@@ -13,6 +13,7 @@ public import LeanParserGenerator.Runtime.Span
 public import LeanParserGenerator.Runtime.Diagnostic
 
 public import asm.AsmLexer
+public import LeanParserGenerator.Lexer.StreamRun
 
 
 public import asm.AsmAst
@@ -152,103 +153,204 @@ def valOf : Tok → V
 def decode : Runtime.Positioned Tok → Nat × VP :=
   Runtime.Exec.decodeWith termOf valOf
 
-def sem : Nat → List VP → VP
-  | 0, [(ss_span, .v15 ss)] => (ss_span, .v0 (ss))
-  | 1, [(__s0, _), (n_span, .v28 n)] => (Runtime.Span.merge __s0 n_span, .v1 (Section.arch n))
-  | 2, [(__s0, _), (n_span, .v29 n)] => (Runtime.Span.merge __s0 n_span, .v1 (Section.unit n))
-  | 3, [(__s0, _), (n_span, .v28 n)] => (Runtime.Span.merge __s0 n_span, .v1 (Section.entry n))
-  | 4, [(__s0, _), (__s1, _), (xs_span, .v16 xs), (__s3, _)] => (Runtime.Span.merge __s0 __s3, .v1 (Section.buffers xs))
-  | 5, [(__s0, _), (__s1, _), (xs_span, .v16 xs), (__s3, _)] => (Runtime.Span.merge __s0 __s3, .v1 (Section.params xs))
-  | 6, [(__s0, _), (__s1, _), (xs_span, .v16 xs), (__s3, _)] => (Runtime.Span.merge __s0 __s3, .v1 (Section.temps xs))
-  | 7, [(__s0, _), (__s1, _), (xs_span, .v17 xs), (__s3, _)] => (Runtime.Span.merge __s0 __s3, .v1 (Section.consts xs))
-  | 8, [(__s0, _), (__s1, _), (xs_span, .v18 xs), (__s3, _)] => (Runtime.Span.merge __s0 __s3, .v1 (Section.layout xs))
-  | 9, [(__s0, _), (__s1, _), (xs_span, .v19 xs), (__s3, _)] => (Runtime.Span.merge __s0 __s3, .v1 (Section.groups xs))
-  | 10, [(__s0, _), (__s1, _), (xs_span, .v20 xs), (__s3, _)] => (Runtime.Span.merge __s0 __s3, .v1 (Section.settings xs))
-  | 11, [(__s0, _), (__s1, _), (xs_span, .v21 xs), (__s3, _)] => (Runtime.Span.merge __s0 __s3, .v1 (Section.links xs))
-  | 12, [(__s0, _), (es_span, .v9 es)] => (Runtime.Span.merge __s0 es_span, .v1 (Section.code es))
-  | 13, [(n_span, .v28 n), (__s1, _), (t_span, .v28 t), (__s3, _), (ds_span, .v22 ds), (__s5, _), (p_span, .v23 p)] => (Runtime.Span.merge n_span p_span, .v2 ({ name := n, ty := t, dims := ds, place := p }))
-  | 14, [(n_span, .v28 n), (__s1, _), (t_span, .v28 t), (__s3, _), (ds_span, .v22 ds), (__s5, _), (__s6, _), (v_span, .v7 v)] => (Runtime.Span.merge n_span v_span, .v3 ({ name := n, ty := t, dims := ds, init := v }))
-  | 15, [(n_span, .v28 n), (__s1, _), (__s2, _), (rs_span, .v19 rs), (__s4, _)] => (Runtime.Span.merge n_span __s4, .v4 ({ name := n, rows := rs }))
-  | 16, [(__s0, _), (xs_span, .v22 xs), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v5 (xs))
-  | 17, [(k_span, .v28 k), (__s1, _), (v_span, .v7 v)] => (Runtime.Span.merge k_span v_span, .v6 ({ key := k, value := v }))
-  | 18, [(n_span, .v29 n)] => (n_span, .v7 (Value.num n))
-  | 19, [(__s0, _), (n_span, .v29 n)] => (Runtime.Span.merge __s0 n_span, .v7 (Value.neg n))
-  | 20, [(h_span, .v28 h)] => (h_span, .v7 (Value.hex h))
-  | 21, [(f_span, .v28 f)] => (f_span, .v7 (Value.real f))
-  | 22, [(s_span, .v28 s)] => (s_span, .v7 (Value.str s))
-  | 23, [(x_span, .v28 x)] => (x_span, .v7 (Value.id x))
-  | 24, [(__s0, _), (vs_span, .v24 vs), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v7 (Value.list vs))
-  | 25, [(n_span, .v28 n), (__s1, _), (ms_span, .v25 ms)] => (Runtime.Span.merge n_span ms_span, .v8 ({ name := n, members := ms }))
-  | 26, [(xs_span, .v9 xs), (e_span, .v10 e)] => (Runtime.Span.merge xs_span e_span, .v9 (xs.push e))
-  | 27, [] => (Runtime.Span.dummy, .v9 (#[]))
-  | 28, [(l_span, .v28 l)] => (l_span, .v10 (Entry.label l))
-  | 29, [(__s0, _), (n_span, .v29 n)] => (Runtime.Span.merge __s0 n_span, .v10 (Entry.mark n))
-  | 30, [(__s0, _), (n_span, .v29 n)] => (Runtime.Span.merge __s0 n_span, .v10 (Entry.align n))
-  | 31, [(i_span, .v11 i)] => (i_span, .v10 (Entry.instr i))
-  | 32, [(op_span, .v28 op), (ty_span, .v23 ty), (os_span, .v26 os)] => (Runtime.Span.merge op_span os_span, .v11 ({ op := op, ty := ty, args := os }))
-  | 33, [(r_span, .v28 r)] => (r_span, .v12 (Operand.greg r))
-  | 34, [(r_span, .v28 r)] => (r_span, .v12 (Operand.vreg r))
-  | 35, [(r_span, .v28 r)] => (r_span, .v12 (Operand.vpair r))
-  | 36, [(r_span, .v28 r)] => (r_span, .v12 (Operand.preg r))
-  | 37, [(a_span, .v28 a)] => (a_span, .v12 (Operand.addr a))
-  | 38, [(__s0, _), (n_span, .v28 n)] => (Runtime.Span.merge __s0 n_span, .v12 (Operand.symAddr n 0))
-  | 39, [(__s0, _), (n_span, .v28 n), (__s2, _), (k_span, .v29 k)] => (Runtime.Span.merge __s0 k_span, .v12 (Operand.symAddr n k))
-  | 40, [(l_span, .v13 l)] => (l_span, .v12 (Operand.imm l))
-  | 41, [(x_span, .v28 x)] => (x_span, .v12 (Operand.sym x))
-  | 42, [(x_span, .v28 x), (__s1, _), (ixs_span, .v27 ixs), (__s3, _)] => (Runtime.Span.merge x_span __s3, .v12 (Operand.tensor x ixs))
-  | 43, [(__s0, _), (rs_span, .v25 rs), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v12 (Operand.regSet rs))
-  | 44, [(n_span, .v29 n)] => (n_span, .v13 (Lit.dec n))
-  | 45, [(h_span, .v28 h)] => (h_span, .v13 (Lit.hex h))
-  | 46, [(b_span, .v28 b)] => (b_span, .v13 (Lit.bin b))
-  | 47, [(f_span, .v28 f)] => (f_span, .v13 (Lit.real f))
-  | 48, [(__s0, _), (l_span, .v13 l)] => (Runtime.Span.merge __s0 l_span, .v13 (Lit.neg l))
-  | 49, [(a_span, .v14 a)] => (a_span, .v14 (a))
-  | 50, [(x_span, .v14 x), (__s1, _), (a_span, .v14 a)] => (Runtime.Span.merge x_span a_span, .v14 (Ix.add x a))
-  | 51, [(x_span, .v14 x), (__s1, _), (a_span, .v14 a)] => (Runtime.Span.merge x_span a_span, .v14 (Ix.mul x a))
-  | 52, [(r_span, .v28 r)] => (r_span, .v14 (Ix.reg r))
-  | 53, [(x_span, .v28 x)] => (x_span, .v14 (Ix.var x))
-  | 54, [(n_span, .v29 n)] => (n_span, .v14 (Ix.lit n))
-  | 55, [] => (Runtime.Span.dummy, .v15 ([]))
-  | 56, [(x_span, .v1 x), (xs_span, .v15 xs)] => (Runtime.Span.merge x_span xs_span, .v15 (x :: xs))
-  | 57, [] => (Runtime.Span.dummy, .v16 ([]))
-  | 58, [(x_span, .v2 x)] => (x_span, .v16 ([x]))
-  | 59, [(x_span, .v2 x), (__s1, _), (xs_span, .v16 xs)] => (Runtime.Span.merge x_span xs_span, .v16 (x :: xs))
-  | 60, [] => (Runtime.Span.dummy, .v17 ([]))
-  | 61, [(x_span, .v3 x)] => (x_span, .v17 ([x]))
-  | 62, [(x_span, .v3 x), (__s1, _), (xs_span, .v17 xs)] => (Runtime.Span.merge x_span xs_span, .v17 (x :: xs))
-  | 63, [] => (Runtime.Span.dummy, .v18 ([]))
-  | 64, [(x_span, .v4 x)] => (x_span, .v18 ([x]))
-  | 65, [(x_span, .v4 x), (__s1, _), (xs_span, .v18 xs)] => (Runtime.Span.merge x_span xs_span, .v18 (x :: xs))
-  | 66, [] => (Runtime.Span.dummy, .v19 ([]))
-  | 67, [(x_span, .v5 x)] => (x_span, .v19 ([x]))
-  | 68, [(x_span, .v5 x), (__s1, _), (xs_span, .v19 xs)] => (Runtime.Span.merge x_span xs_span, .v19 (x :: xs))
-  | 69, [] => (Runtime.Span.dummy, .v20 ([]))
-  | 70, [(x_span, .v6 x)] => (x_span, .v20 ([x]))
-  | 71, [(x_span, .v6 x), (__s1, _), (xs_span, .v20 xs)] => (Runtime.Span.merge x_span xs_span, .v20 (x :: xs))
-  | 72, [] => (Runtime.Span.dummy, .v21 ([]))
-  | 73, [(x_span, .v8 x)] => (x_span, .v21 ([x]))
-  | 74, [(x_span, .v8 x), (__s1, _), (xs_span, .v21 xs)] => (Runtime.Span.merge x_span xs_span, .v21 (x :: xs))
-  | 75, [] => (Runtime.Span.dummy, .v22 ([]))
-  | 76, [(x_span, .v29 x)] => (x_span, .v22 ([x]))
-  | 77, [(x_span, .v29 x), (__s1, _), (xs_span, .v22 xs)] => (Runtime.Span.merge x_span xs_span, .v22 (x :: xs))
-  | 78, [] => (Runtime.Span.dummy, .v23 (none))
-  | 79, [(x_span, .v28 x)] => (x_span, .v23 (some x))
-  | 80, [] => (Runtime.Span.dummy, .v24 ([]))
-  | 81, [(x_span, .v7 x)] => (x_span, .v24 ([x]))
-  | 82, [(x_span, .v7 x), (__s1, _), (xs_span, .v24 xs)] => (Runtime.Span.merge x_span xs_span, .v24 (x :: xs))
-  | 83, [(x_span, .v28 x)] => (x_span, .v25 ([x]))
-  | 84, [(x_span, .v28 x), (__s1, _), (xs_span, .v25 xs)] => (Runtime.Span.merge x_span xs_span, .v25 (x :: xs))
-  | 85, [] => (Runtime.Span.dummy, .v23 (none))
-  | 86, [(x_span, .v28 x)] => (x_span, .v23 (some x))
-  | 87, [] => (Runtime.Span.dummy, .v26 ([]))
-  | 88, [(x_span, .v12 x)] => (x_span, .v26 ([x]))
-  | 89, [(x_span, .v12 x), (__s1, _), (xs_span, .v26 xs)] => (Runtime.Span.merge x_span xs_span, .v26 (x :: xs))
-  | 90, [(x_span, .v14 x)] => (x_span, .v27 ([x]))
-  | 91, [(x_span, .v14 x), (__s1, _), (xs_span, .v27 xs)] => (Runtime.Span.merge x_span xs_span, .v27 (x :: xs))
-  | 92, [(x_span, .v28 x)] => (x_span, .v25 ([x]))
-  | 93, [(x_span, .v28 x), (__s1, _), (xs_span, .v25 xs)] => (Runtime.Span.merge x_span xs_span, .v25 (x :: xs))
+def semS : Nat → List VP → Runtime.Span
+  | 0, [(ss_span, .v15 ss)] => ss_span
+  | 1, [(__s0, _), (n_span, .v28 n)] => Runtime.Span.merge __s0 n_span
+  | 2, [(__s0, _), (n_span, .v29 n)] => Runtime.Span.merge __s0 n_span
+  | 3, [(__s0, _), (n_span, .v28 n)] => Runtime.Span.merge __s0 n_span
+  | 4, [(__s0, _), (__s1, _), (xs_span, .v16 xs), (__s3, _)] => Runtime.Span.merge __s0 __s3
+  | 5, [(__s0, _), (__s1, _), (xs_span, .v16 xs), (__s3, _)] => Runtime.Span.merge __s0 __s3
+  | 6, [(__s0, _), (__s1, _), (xs_span, .v16 xs), (__s3, _)] => Runtime.Span.merge __s0 __s3
+  | 7, [(__s0, _), (__s1, _), (xs_span, .v17 xs), (__s3, _)] => Runtime.Span.merge __s0 __s3
+  | 8, [(__s0, _), (__s1, _), (xs_span, .v18 xs), (__s3, _)] => Runtime.Span.merge __s0 __s3
+  | 9, [(__s0, _), (__s1, _), (xs_span, .v19 xs), (__s3, _)] => Runtime.Span.merge __s0 __s3
+  | 10, [(__s0, _), (__s1, _), (xs_span, .v20 xs), (__s3, _)] => Runtime.Span.merge __s0 __s3
+  | 11, [(__s0, _), (__s1, _), (xs_span, .v21 xs), (__s3, _)] => Runtime.Span.merge __s0 __s3
+  | 12, [(__s0, _), (es_span, .v9 es)] => Runtime.Span.merge __s0 es_span
+  | 13, [(n_span, .v28 n), (__s1, _), (t_span, .v28 t), (__s3, _), (ds_span, .v22 ds), (__s5, _), (p_span, .v23 p)] => Runtime.Span.merge n_span p_span
+  | 14, [(n_span, .v28 n), (__s1, _), (t_span, .v28 t), (__s3, _), (ds_span, .v22 ds), (__s5, _), (__s6, _), (v_span, .v7 v)] => Runtime.Span.merge n_span v_span
+  | 15, [(n_span, .v28 n), (__s1, _), (__s2, _), (rs_span, .v19 rs), (__s4, _)] => Runtime.Span.merge n_span __s4
+  | 16, [(__s0, _), (xs_span, .v22 xs), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 17, [(k_span, .v28 k), (__s1, _), (v_span, .v7 v)] => Runtime.Span.merge k_span v_span
+  | 18, [(n_span, .v29 n)] => n_span
+  | 19, [(__s0, _), (n_span, .v29 n)] => Runtime.Span.merge __s0 n_span
+  | 20, [(h_span, .v28 h)] => h_span
+  | 21, [(f_span, .v28 f)] => f_span
+  | 22, [(s_span, .v28 s)] => s_span
+  | 23, [(x_span, .v28 x)] => x_span
+  | 24, [(__s0, _), (vs_span, .v24 vs), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 25, [(n_span, .v28 n), (__s1, _), (ms_span, .v25 ms)] => Runtime.Span.merge n_span ms_span
+  | 26, [(xs_span, .v9 xs), (e_span, .v10 e)] => Runtime.Span.merge xs_span e_span
+  | 27, [] => Runtime.Span.dummy
+  | 28, [(l_span, .v28 l)] => l_span
+  | 29, [(__s0, _), (n_span, .v29 n)] => Runtime.Span.merge __s0 n_span
+  | 30, [(__s0, _), (n_span, .v29 n)] => Runtime.Span.merge __s0 n_span
+  | 31, [(i_span, .v11 i)] => i_span
+  | 32, [(op_span, .v28 op), (ty_span, .v23 ty), (os_span, .v26 os)] => Runtime.Span.merge op_span os_span
+  | 33, [(r_span, .v28 r)] => r_span
+  | 34, [(r_span, .v28 r)] => r_span
+  | 35, [(r_span, .v28 r)] => r_span
+  | 36, [(r_span, .v28 r)] => r_span
+  | 37, [(a_span, .v28 a)] => a_span
+  | 38, [(__s0, _), (n_span, .v28 n)] => Runtime.Span.merge __s0 n_span
+  | 39, [(__s0, _), (n_span, .v28 n), (__s2, _), (k_span, .v29 k)] => Runtime.Span.merge __s0 k_span
+  | 40, [(l_span, .v13 l)] => l_span
+  | 41, [(x_span, .v28 x)] => x_span
+  | 42, [(x_span, .v28 x), (__s1, _), (ixs_span, .v27 ixs), (__s3, _)] => Runtime.Span.merge x_span __s3
+  | 43, [(__s0, _), (rs_span, .v25 rs), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 44, [(n_span, .v29 n)] => n_span
+  | 45, [(h_span, .v28 h)] => h_span
+  | 46, [(b_span, .v28 b)] => b_span
+  | 47, [(f_span, .v28 f)] => f_span
+  | 48, [(__s0, _), (l_span, .v13 l)] => Runtime.Span.merge __s0 l_span
+  | 49, [(a_span, .v14 a)] => a_span
+  | 50, [(x_span, .v14 x), (__s1, _), (a_span, .v14 a)] => Runtime.Span.merge x_span a_span
+  | 51, [(x_span, .v14 x), (__s1, _), (a_span, .v14 a)] => Runtime.Span.merge x_span a_span
+  | 52, [(r_span, .v28 r)] => r_span
+  | 53, [(x_span, .v28 x)] => x_span
+  | 54, [(n_span, .v29 n)] => n_span
+  | 55, [] => Runtime.Span.dummy
+  | 56, [(x_span, .v1 x), (xs_span, .v15 xs)] => Runtime.Span.merge x_span xs_span
+  | 57, [] => Runtime.Span.dummy
+  | 58, [(x_span, .v2 x)] => x_span
+  | 59, [(x_span, .v2 x), (__s1, _), (xs_span, .v16 xs)] => Runtime.Span.merge x_span xs_span
+  | 60, [] => Runtime.Span.dummy
+  | 61, [(x_span, .v3 x)] => x_span
+  | 62, [(x_span, .v3 x), (__s1, _), (xs_span, .v17 xs)] => Runtime.Span.merge x_span xs_span
+  | 63, [] => Runtime.Span.dummy
+  | 64, [(x_span, .v4 x)] => x_span
+  | 65, [(x_span, .v4 x), (__s1, _), (xs_span, .v18 xs)] => Runtime.Span.merge x_span xs_span
+  | 66, [] => Runtime.Span.dummy
+  | 67, [(x_span, .v5 x)] => x_span
+  | 68, [(x_span, .v5 x), (__s1, _), (xs_span, .v19 xs)] => Runtime.Span.merge x_span xs_span
+  | 69, [] => Runtime.Span.dummy
+  | 70, [(x_span, .v6 x)] => x_span
+  | 71, [(x_span, .v6 x), (__s1, _), (xs_span, .v20 xs)] => Runtime.Span.merge x_span xs_span
+  | 72, [] => Runtime.Span.dummy
+  | 73, [(x_span, .v8 x)] => x_span
+  | 74, [(x_span, .v8 x), (__s1, _), (xs_span, .v21 xs)] => Runtime.Span.merge x_span xs_span
+  | 75, [] => Runtime.Span.dummy
+  | 76, [(x_span, .v29 x)] => x_span
+  | 77, [(x_span, .v29 x), (__s1, _), (xs_span, .v22 xs)] => Runtime.Span.merge x_span xs_span
+  | 78, [] => Runtime.Span.dummy
+  | 79, [(x_span, .v28 x)] => x_span
+  | 80, [] => Runtime.Span.dummy
+  | 81, [(x_span, .v7 x)] => x_span
+  | 82, [(x_span, .v7 x), (__s1, _), (xs_span, .v24 xs)] => Runtime.Span.merge x_span xs_span
+  | 83, [(x_span, .v28 x)] => x_span
+  | 84, [(x_span, .v28 x), (__s1, _), (xs_span, .v25 xs)] => Runtime.Span.merge x_span xs_span
+  | 85, [] => Runtime.Span.dummy
+  | 86, [(x_span, .v28 x)] => x_span
+  | 87, [] => Runtime.Span.dummy
+  | 88, [(x_span, .v12 x)] => x_span
+  | 89, [(x_span, .v12 x), (__s1, _), (xs_span, .v26 xs)] => Runtime.Span.merge x_span xs_span
+  | 90, [(x_span, .v14 x)] => x_span
+  | 91, [(x_span, .v14 x), (__s1, _), (xs_span, .v27 xs)] => Runtime.Span.merge x_span xs_span
+  | 92, [(x_span, .v28 x)] => x_span
+  | 93, [(x_span, .v28 x), (__s1, _), (xs_span, .v25 xs)] => Runtime.Span.merge x_span xs_span
+  | 94, [x, _] => x.1
+  | _, _ => Runtime.Span.dummy
+
+def semV : Nat → List V → V
+  | 0, [.v15 ss] => .v0 (ss)
+  | 1, [_, .v28 n] => .v1 (Section.arch n)
+  | 2, [_, .v29 n] => .v1 (Section.unit n)
+  | 3, [_, .v28 n] => .v1 (Section.entry n)
+  | 4, [_, _, .v16 xs, _] => .v1 (Section.buffers xs)
+  | 5, [_, _, .v16 xs, _] => .v1 (Section.params xs)
+  | 6, [_, _, .v16 xs, _] => .v1 (Section.temps xs)
+  | 7, [_, _, .v17 xs, _] => .v1 (Section.consts xs)
+  | 8, [_, _, .v18 xs, _] => .v1 (Section.layout xs)
+  | 9, [_, _, .v19 xs, _] => .v1 (Section.groups xs)
+  | 10, [_, _, .v20 xs, _] => .v1 (Section.settings xs)
+  | 11, [_, _, .v21 xs, _] => .v1 (Section.links xs)
+  | 12, [_, .v9 es] => .v1 (Section.code es)
+  | 13, [.v28 n, _, .v28 t, _, .v22 ds, _, .v23 p] => .v2 ({ name := n, ty := t, dims := ds, place := p })
+  | 14, [.v28 n, _, .v28 t, _, .v22 ds, _, _, .v7 v] => .v3 ({ name := n, ty := t, dims := ds, init := v })
+  | 15, [.v28 n, _, _, .v19 rs, _] => .v4 ({ name := n, rows := rs })
+  | 16, [_, .v22 xs, _] => .v5 (xs)
+  | 17, [.v28 k, _, .v7 v] => .v6 ({ key := k, value := v })
+  | 18, [.v29 n] => .v7 (Value.num n)
+  | 19, [_, .v29 n] => .v7 (Value.neg n)
+  | 20, [.v28 h] => .v7 (Value.hex h)
+  | 21, [.v28 f] => .v7 (Value.real f)
+  | 22, [.v28 s] => .v7 (Value.str s)
+  | 23, [.v28 x] => .v7 (Value.id x)
+  | 24, [_, .v24 vs, _] => .v7 (Value.list vs)
+  | 25, [.v28 n, _, .v25 ms] => .v8 ({ name := n, members := ms })
+  | 26, [.v9 xs, .v10 e] => .v9 (xs.push e)
+  | 27, [] => .v9 (#[])
+  | 28, [.v28 l] => .v10 (Entry.label l)
+  | 29, [_, .v29 n] => .v10 (Entry.mark n)
+  | 30, [_, .v29 n] => .v10 (Entry.align n)
+  | 31, [.v11 i] => .v10 (Entry.instr i)
+  | 32, [.v28 op, .v23 ty, .v26 os] => .v11 ({ op := op, ty := ty, args := os })
+  | 33, [.v28 r] => .v12 (Operand.greg r)
+  | 34, [.v28 r] => .v12 (Operand.vreg r)
+  | 35, [.v28 r] => .v12 (Operand.vpair r)
+  | 36, [.v28 r] => .v12 (Operand.preg r)
+  | 37, [.v28 a] => .v12 (Operand.addr a)
+  | 38, [_, .v28 n] => .v12 (Operand.symAddr n 0)
+  | 39, [_, .v28 n, _, .v29 k] => .v12 (Operand.symAddr n k)
+  | 40, [.v13 l] => .v12 (Operand.imm l)
+  | 41, [.v28 x] => .v12 (Operand.sym x)
+  | 42, [.v28 x, _, .v27 ixs, _] => .v12 (Operand.tensor x ixs)
+  | 43, [_, .v25 rs, _] => .v12 (Operand.regSet rs)
+  | 44, [.v29 n] => .v13 (Lit.dec n)
+  | 45, [.v28 h] => .v13 (Lit.hex h)
+  | 46, [.v28 b] => .v13 (Lit.bin b)
+  | 47, [.v28 f] => .v13 (Lit.real f)
+  | 48, [_, .v13 l] => .v13 (Lit.neg l)
+  | 49, [.v14 a] => .v14 (a)
+  | 50, [.v14 x, _, .v14 a] => .v14 (Ix.add x a)
+  | 51, [.v14 x, _, .v14 a] => .v14 (Ix.mul x a)
+  | 52, [.v28 r] => .v14 (Ix.reg r)
+  | 53, [.v28 x] => .v14 (Ix.var x)
+  | 54, [.v29 n] => .v14 (Ix.lit n)
+  | 55, [] => .v15 ([])
+  | 56, [.v1 x, .v15 xs] => .v15 (x :: xs)
+  | 57, [] => .v16 ([])
+  | 58, [.v2 x] => .v16 ([x])
+  | 59, [.v2 x, _, .v16 xs] => .v16 (x :: xs)
+  | 60, [] => .v17 ([])
+  | 61, [.v3 x] => .v17 ([x])
+  | 62, [.v3 x, _, .v17 xs] => .v17 (x :: xs)
+  | 63, [] => .v18 ([])
+  | 64, [.v4 x] => .v18 ([x])
+  | 65, [.v4 x, _, .v18 xs] => .v18 (x :: xs)
+  | 66, [] => .v19 ([])
+  | 67, [.v5 x] => .v19 ([x])
+  | 68, [.v5 x, _, .v19 xs] => .v19 (x :: xs)
+  | 69, [] => .v20 ([])
+  | 70, [.v6 x] => .v20 ([x])
+  | 71, [.v6 x, _, .v20 xs] => .v20 (x :: xs)
+  | 72, [] => .v21 ([])
+  | 73, [.v8 x] => .v21 ([x])
+  | 74, [.v8 x, _, .v21 xs] => .v21 (x :: xs)
+  | 75, [] => .v22 ([])
+  | 76, [.v29 x] => .v22 ([x])
+  | 77, [.v29 x, _, .v22 xs] => .v22 (x :: xs)
+  | 78, [] => .v23 (none)
+  | 79, [.v28 x] => .v23 (some x)
+  | 80, [] => .v24 ([])
+  | 81, [.v7 x] => .v24 ([x])
+  | 82, [.v7 x, _, .v24 xs] => .v24 (x :: xs)
+  | 83, [.v28 x] => .v25 ([x])
+  | 84, [.v28 x, _, .v25 xs] => .v25 (x :: xs)
+  | 85, [] => .v23 (none)
+  | 86, [.v28 x] => .v23 (some x)
+  | 87, [] => .v26 ([])
+  | 88, [.v12 x] => .v26 ([x])
+  | 89, [.v12 x, _, .v26 xs] => .v26 (x :: xs)
+  | 90, [.v14 x] => .v27 ([x])
+  | 91, [.v14 x, _, .v27 xs] => .v27 (x :: xs)
+  | 92, [.v28 x] => .v25 ([x])
+  | 93, [.v28 x, _, .v25 xs] => .v25 (x :: xs)
   | 94, [x, _] => x
-  | _, _ => (Runtime.Span.dummy, .unit ())
+  | _, _ => .unit ()
+
+def sem (p : Nat) (args : List VP) : VP :=
+  (semS p args, semV p (args.map Prod.snd))
 
 def buildDense {α : Type} (n : Nat) (dflt : α) (cells : Array (Nat × α)) : Array α := Id.run do
   let mut a : Array α := Array.replicate n dflt
@@ -2054,6 +2156,69 @@ def parse (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) : Opti
   match run input logNSteps with
   | .ok (_, .v0 r) => some r
   | _ => none
+
+def runStream (input : String) (logNSteps : Nat := 20) : Runtime.Exec.Result VP :=
+  Lexer.runStreamFast (ops := stackOps) flat fuse termOf AsmLexer.cbyte AsmLexer.fastActs input (2 ^ logNSteps)
+
+def parseStream (input : String) (logNSteps : Nat := 20) : Option Program :=
+  match runStream input logNSteps with
+  | .ok (_, .v0 r) => some r
+  | _ => none
+
+theorem runStream_eq_runSrc (input : String) (k : Nat) :
+    runStream input k =
+      Runtime.Exec.runSrc (ops := stackOps) flat fuse termOf
+        (Lexer.pullSource (Lexer.pullAux AsmLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [AsmLexer.cbyte.flat.base.start]⟩ (2 ^ k) := by
+  unfold runStream
+  exact Lexer.runStreamFast_eq_runSrc (ops := stackOps) flat fuse termOf AsmLexer.cbyte AsmLexer.fastActs AsmLexer.fastActs_agree_byte input (2 ^ k)
+
+theorem runStream_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos AsmLexer.cbyte input = .ok ts) : runStream input k = run ts k := by
+  unfold runStream run Runtime.Exec.runFast
+  exact Lexer.runStreamFast_eq (ops := stackOps) flat fuse termOf AsmLexer.cbyte AsmLexer.fastActs AsmLexer.fastActs_agree_byte input ts h (2 ^ k)
+
+theorem parseStream_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos AsmLexer.cbyte input = .ok ts) : parseStream input k = parse ts k := by
+  unfold parseStream parse
+  rw [runStream_eq_lexPos input k ts h]
+
+theorem runStream_eq_run (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos AsmLexer.cbyte input = .ok ts) :
+    runStream input k = Runtime.Exec.run table (ts.map decode) k := by
+  unfold runStream
+  exact Lexer.runStreamFast_eq_run (ops := stackOps) flat fuse termOf AsmLexer.cbyte AsmLexer.fastActs stackLawful fuseOK AsmLexer.fastActs_agree_byte input ts h k
+
+/-- Either the input lexes to `ts` and `parseStream` is `parse ts`, or the lexer delivers a
+    prefix `ts` and fails, and `parseStream` is `none` or `parse` of an extension of `ts`. -/
+theorem parseStream_total (input : String) (k : Nat) :
+    (∃ ts, Runtime.Exec.Denotes (Lexer.pullSource (Lexer.pullAux AsmLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [AsmLexer.cbyte.flat.base.start]⟩ ts ∧
+      parseStream input k = parse ts k) ∨
+    (∃ ts e, Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux AsmLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [AsmLexer.cbyte.flat.base.start]⟩ ts e ∧
+      ∀ tail, parseStream input k = none ∨ parseStream input k = parse (ts ++ tail) k) := by
+  have h := Lexer.runStreamFast_total (ops := stackOps) flat fuse termOf AsmLexer.cbyte AsmLexer.fastActs AsmLexer.fastActs_agree_byte input (2 ^ k)
+  unfold parseStream parse runStream run Runtime.Exec.runFast
+  rcases h with ⟨ts, hD, hr⟩ | ⟨ts, e, hF, hr⟩
+  · exact Or.inl ⟨ts, hD, by rw [hr]⟩
+  · refine Or.inr ⟨ts, e, hF, fun tail => ?_⟩
+    rcases hr tail with h | h
+    · left; rw [h]
+    · right; rw [h]
+
+theorem semSpanFree : Runtime.Exec.SemSpanFree sem :=
+  Runtime.Exec.SemSpanFree.of_split semS semV
+
+theorem parse_spanIndependent : Runtime.Exec.SpanIndependent (fun ts k => parse ts k) :=
+  Runtime.Exec.SpanIndependent.of_run flat.toExecTable semSpanFree termOf valOf
+    (fun r => match r with | .ok (.v0 x) => some x | _ => none) (by
+      intro ts k
+      unfold parse run
+      rw [Runtime.Exec.runFast_eq_run stackOps flat fuse termOf valOf stackLawful fuseOK]
+      cases Runtime.Exec.run flat.toExecTable (ts.map (Runtime.Exec.decodeWith termOf valOf)) k with
+      | ok v => obtain ⟨_, v⟩ := v; cases v <;> rfl
+      | _ => rfl)
 
 /-- The readable name of a terminal index (EOF is "end of input"). -/
 def terminalName : Nat → String

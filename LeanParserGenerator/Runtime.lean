@@ -18,6 +18,7 @@ module
 /- The runtime that generated parsers and lexers import. Does not include the generator. -/
 public import LeanParserGenerator.Runtime.Exec
 public import LeanParserGenerator.Runtime.ExecFast
+public import LeanParserGenerator.Runtime.ExecStream
 public import LeanParserGenerator.Runtime.Span
 public import LeanParserGenerator.Runtime.Diagnostic
 public import LeanParserGenerator.Runtime.Interpreter
@@ -36,4 +37,7 @@ public import LeanParserGenerator.Lexer.FlatTokenize
 public import LeanParserGenerator.Lexer.ByteScan
 public import LeanParserGenerator.Lexer.ByteValidator
 public import LeanParserGenerator.Lexer.ByteTokenize
+public import LeanParserGenerator.Lexer.FastAct
+public import LeanParserGenerator.Lexer.BytePull
+public import LeanParserGenerator.Lexer.StreamRun
 public import LeanParserGenerator.Lexer.Roundtrip

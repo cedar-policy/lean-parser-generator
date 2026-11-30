@@ -9,6 +9,7 @@ public import LeanParserGenerator.Lexer.ByteTokenize
 public import LeanParserGenerator.Lexer.ByteValidator
 public import LeanParserGenerator.Lexer.DFA
 public import LeanParserGenerator.Lexer.ByteScan
+public import LeanParserGenerator.Lexer.FastAct
 meta import LeanParserGenerator.Lexer.Validator
 meta import LeanParserGenerator.Lexer.ByteTokenize
 meta import LeanParserGenerator.Lexer.ByteValidator
@@ -78,14 +79,36 @@ theorem SpanUseLexer.flatValidated0 :
     Lexer.flatValidate (SpanUseLexer.cflat.flats.getD 0 default)
       (SpanUseLexer.cflat.base.dfas.getD 0 default) = true := by native_decide
 
+def SpanUseLexer.fastActs : Lexer.FastActs Tok :=
+#[
+  #[
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.WORD s.length)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.DOT)⟩,
+    ⟨false, Lexer.Trans.stay, fun _ => default⟩]]
+
+theorem SpanUseLexer.fastActs_agree :
+    Lexer.FastActs.Agrees SpanUseLexer.fastActs SpanUseLexer.cflat.base.acts :=
+  Lexer.FastActs.agrees_of_rules SpanUseLexer.tokenizer.modes SpanUseLexer.fastActs
+    (Lexer.Forall₂.cons
+    (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) Lexer.Forall₂.nil)))
+    Lexer.Forall₂.nil)
+
 def SpanUseLexer.tokenize (input : String) : Except Lexer.LexError (List (Runtime.Positioned Tok)) :=
-  Lexer.tokenizeFlatStrPos SpanUseLexer.cflat input
+  Lexer.tokenizeFlatStrPosF SpanUseLexer.cflat SpanUseLexer.fastActs input
+
+theorem SpanUseLexer.tokenize_eq_flat (input : String) :
+    SpanUseLexer.tokenize input = Lexer.tokenizeFlatStrPos SpanUseLexer.cflat input :=
+  Lexer.tokenizeFlatStrPosF_eq _ _ SpanUseLexer.fastActs_agree input
 
 def SpanUseLexer.tokenizeBare (input : String) : Except Lexer.LexError (List Tok) :=
   Lexer.tokenizeFlatStr SpanUseLexer.cflat input
 
 def SpanUseLexer.cbyte : Lexer.CompiledByte Tok :=
   Lexer.CompiledByte.ofFlat SpanUseLexer.cflat
+
+theorem SpanUseLexer.fastActs_agree_byte :
+    Lexer.FastActs.Agrees SpanUseLexer.fastActs SpanUseLexer.cbyte.flat.base.acts :=
+  SpanUseLexer.fastActs_agree
 
 theorem SpanUseLexer.byteValidated0 :
     Lexer.byteValidate (SpanUseLexer.cbyte.bytes.getD 0 default)

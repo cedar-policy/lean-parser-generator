@@ -85,4 +85,81 @@ def tokenizeByte (cb : CompiledByte Tok) (input : String) : Except LexError (Lis
   let bytes := input.toUTF8
   tokenizeByteAux cb bytes (bytes.size + 1) 0 0 [cb.flat.base.start] []
 
+/-! ### Positioned byte tokenizer -/
+
+/-- `tokenizeByteAux` with positioned tokens: each emitted token carries its byte span, and the
+    EOF token gets the zero-width span at the end of input. -/
+def lexPosAux (cb : CompiledByte Tok) (bytes : ByteArray) :
+    Nat → Nat → Nat → List Nat → List (Runtime.Positioned Tok) →
+      Except LexError (List (Runtime.Positioned Tok))
+  | 0, _, cpos, _, _ => .error { pos := cpos, char := none }
+  | fuel + 1, i, cpos, stack, acc =>
+      if i ≥ bytes.size then
+        match stack with
+        | [_] =>
+            match cb.flat.base.eofToken with
+            | some tok =>
+                .ok (⟨tok, ⟨⟨bytes.size⟩, ⟨bytes.size⟩⟩⟩ :: acc).reverse
+            | none => .ok acc.reverse
+        | _ => .error { pos := cpos, char := none }
+      else
+        let mode := stack.headD cb.flat.base.start
+        let bdfa := cb.bytes.getD mode default
+        match DFA.byteScan bdfa bytes i with
+        | some (rule, endi) =>
+            if endi ≤ i then .error { pos := cpos, char := none }
+            else
+              let matched :=
+                bif cb.flat.needsText mode rule then
+                  String.fromUTF8! (bytes.extract i endi)
+                else ""
+              let act := (cb.flat.base.acts.getD mode #[]).getD rule (fun _ => {})
+              let a := act matched
+              let acc := match a.emit with
+                | some tok => ⟨tok, ⟨⟨i⟩, ⟨endi⟩⟩⟩ :: acc | none => acc
+              let stack := match a.trans with
+                | .stay => stack | .push m => m :: stack | .pop => stack.tail
+              lexPosAux cb bytes fuel endi endi stack acc
+        | none => .error { pos := cpos, char := none }
+
+/-- The positioned byte tokenizer entry point. Lex errors report a byte offset. -/
+def lexPos (cb : CompiledByte Tok) (input : String) :
+    Except LexError (List (Runtime.Positioned Tok)) :=
+  let bytes := input.toUTF8
+  lexPosAux cb bytes (bytes.size + 1) 0 0 [cb.flat.base.start] []
+
+theorem lexPosAux_acc (cb : CompiledByte Tok) (bytes : ByteArray) :
+    ∀ (fuel i cpos : Nat) (stack : List Nat) (acc : List (Runtime.Positioned Tok)),
+      lexPosAux cb bytes fuel i cpos stack acc =
+        (lexPosAux cb bytes fuel i cpos stack []).map (fun l => acc.reverse ++ l) := by
+  intro fuel
+  induction fuel with
+  | zero => intro i cpos stack acc; rfl
+  | succ fuel ih =>
+    intro i cpos stack acc
+    unfold lexPosAux
+    by_cases hi : i ≥ bytes.size
+    · simp only [hi, ite_true]
+      rcases stack with _ | ⟨a, _ | ⟨c, t⟩⟩
+      · rfl
+      · cases cb.flat.base.eofToken with
+        | none => simp [Except.map]
+        | some tok => simp [Except.map]
+      · rfl
+    · simp only [hi, ite_false]
+      cases hs : DFA.byteScan (cb.bytes.getD (stack.headD cb.flat.base.start) default) bytes i with
+      | none => rfl
+      | some r =>
+        obtain ⟨rule, endi⟩ := r
+        by_cases he : endi ≤ i
+        · simp only [he, ite_true]; rfl
+        · simp only [he, ite_false]
+          cases hem : (((cb.flat.base.acts.getD (stack.headD cb.flat.base.start) #[]).getD rule
+              (fun _ => {})) _).emit with
+          | none => exact ih _ _ _ _
+          | some tok =>
+            simp only []
+            rw [ih _ _ _ (⟨tok, _⟩ :: acc), ih _ _ _ [⟨tok, _⟩]]
+            cases lexPosAux cb bytes fuel endi endi _ [] <;> simp [Except.map]
+
 end Lexer

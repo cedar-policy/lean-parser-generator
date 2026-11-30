@@ -9,6 +9,7 @@ public import LeanParserGenerator.Lexer.ByteTokenize
 public import LeanParserGenerator.Lexer.ByteValidator
 public import LeanParserGenerator.Lexer.DFA
 public import LeanParserGenerator.Lexer.ByteScan
+public import LeanParserGenerator.Lexer.FastAct
 meta import LeanParserGenerator.Lexer.Validator
 meta import LeanParserGenerator.Lexer.ByteTokenize
 meta import LeanParserGenerator.Lexer.ByteValidator
@@ -96,14 +97,40 @@ theorem CalcLexer.flatValidated0 :
     Lexer.flatValidate (CalcLexer.cflat.flats.getD 0 default)
       (CalcLexer.cflat.base.dfas.getD 0 default) = true := by native_decide
 
+def CalcLexer.fastActs : Lexer.FastActs Tok :=
+#[
+  #[
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.NUM (String.toInt! s))⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.PLUS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.TIMES)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.DIV)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.LPAR)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.RPAR)⟩,
+    ⟨false, Lexer.Trans.stay, fun _ => default⟩]]
+
+theorem CalcLexer.fastActs_agree :
+    Lexer.FastActs.Agrees CalcLexer.fastActs CalcLexer.cflat.base.acts :=
+  Lexer.FastActs.agrees_of_rules CalcLexer.tokenizer.modes CalcLexer.fastActs
+    (Lexer.Forall₂.cons
+    (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) Lexer.Forall₂.nil)))))))
+    Lexer.Forall₂.nil)
+
 def CalcLexer.tokenize (input : String) : Except Lexer.LexError (List (Runtime.Positioned Tok)) :=
-  Lexer.tokenizeFlatStrPos CalcLexer.cflat input
+  Lexer.tokenizeFlatStrPosF CalcLexer.cflat CalcLexer.fastActs input
+
+theorem CalcLexer.tokenize_eq_flat (input : String) :
+    CalcLexer.tokenize input = Lexer.tokenizeFlatStrPos CalcLexer.cflat input :=
+  Lexer.tokenizeFlatStrPosF_eq _ _ CalcLexer.fastActs_agree input
 
 def CalcLexer.tokenizeBare (input : String) : Except Lexer.LexError (List Tok) :=
   Lexer.tokenizeFlatStr CalcLexer.cflat input
 
 def CalcLexer.cbyte : Lexer.CompiledByte Tok :=
   Lexer.CompiledByte.ofFlat CalcLexer.cflat
+
+theorem CalcLexer.fastActs_agree_byte :
+    Lexer.FastActs.Agrees CalcLexer.fastActs CalcLexer.cbyte.flat.base.acts :=
+  CalcLexer.fastActs_agree
 
 theorem CalcLexer.byteValidated0 :
     Lexer.byteValidate (CalcLexer.cbyte.bytes.getD 0 default)

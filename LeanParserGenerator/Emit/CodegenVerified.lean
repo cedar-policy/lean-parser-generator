@@ -984,6 +984,85 @@ def emitParseTreeConstructors (s : Surface) (g' : IR.Grammar) (_augProd : Nat) :
   String.intercalate "\n\n" tokenBlocks ++ "\n\n" ++
     String.intercalate "\n\n" blocks ++ "\n"
 
+/-- The `%option streaming` hypotheses and the theorems moving the `parse` results to the
+    executable parser `E`'s `parseStream`, over the lexer namespace `l`. -/
+def emitStreamTransfer (tokenType startTy E l : String) (spanFree : Bool) : String :=
+  let posToks := s!"List (Runtime.Positioned {tokenType})"
+  let hs := lines [
+    s!"  have hs : {E}.parse ts k = {E}.parse (ts.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=",
+    if spanFree then "    spanIndependent ts k" else "    hspan ts k" ]
+  let hspanArg := if spanFree then "" else "(hspan : SpanIndependent) "
+  let spanDoc := if spanFree then
+      s!"/-- `{E}.parse` ignores token spans. Proved as `spanIndependent`. -/"
+    else
+      s!"/-- `{E}.parse` ignores token spans. Stated, not proved; false when an action reads `x_span`. -/"
+  let spanProof := if spanFree then [
+      "", "",
+      s!"theorem spanIndependent : SpanIndependent := {E}.parse_spanIndependent",
+      "",
+      s!"theorem parse_eq_dependent_spans (input : {posToks}) (k : Nat) :",
+      s!"    {E}.parse input k = parse (input.map (·.val)) k := by",
+      s!"  have hs : {E}.parse input k = {E}.parse (input.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=",
+      "    spanIndependent input k",
+      "  rw [hs, ← parse_eq_dependent (input.map (·.val)) k, List.map_map]",
+      "  rfl" ]
+    else []
+  let hp := lines [
+    s!"  have hp : Lexer.lexPos {l}.cbyte s = .ok ts := by",
+    "    have hagree := hlex s",
+    "    rw [h] at hagree",
+    "    revert hagree",
+    s!"    cases Lexer.lexPos {l}.cbyte s with",
+    "    | error e => intro hc; simp [Except.toOption] at hc",
+    "    | ok v => intro hc; simp [Except.toOption] at hc; rw [hc]" ]
+  lines [
+    s!"/-- `lexPos` and `{l}.tokenize` succeed on the same inputs with the same tokens. Stated, not proved. -/",
+    s!"abbrev PosLexerAgrees : Prop := Lexer.PosLexerAgrees {l}.cbyte {l}.tokenize",
+    "",
+    spanDoc,
+    s!"abbrev SpanIndependent : Prop := Runtime.Exec.SpanIndependent (fun ts k => {E}.parse ts k)"] ++
+    lines spanProof ++ "\n" ++ lines [
+    "",
+    s!"theorem parseStream_eq (hlex : PosLexerAgrees) (s : String) (k : Nat) (ts : {posToks})",
+    s!"    (h : {l}.tokenize s = .ok ts) : {E}.parseStream s k = {E}.parse ts k := by",
+    hp,
+    s!"  exact {E}.parseStream_eq_lexPos s k ts hp",
+    "",
+    s!"theorem parseStream_eq_dependent {hspanArg}(hlex : PosLexerAgrees) (s : String)",
+    s!"    (k : Nat) (ts : {posToks}) (h : {l}.tokenize s = .ok ts) :",
+    s!"    {E}.parseStream s k = parse (ts.map (·.val)) k := by",
+    hs,
+    "  rw [parseStream_eq hlex s k ts h, hs, ← parse_eq_dependent (ts.map (·.val)) k, List.map_map]",
+    "  rfl",
+    "",
+    s!"theorem parseStream_sound {hspanArg}(hlex : PosLexerAgrees) (s : String)",
+    s!"    (k : Nat) (ts : {posToks}) (h : {l}.tokenize s = .ok ts) (p : {startTy})",
+    s!"    (accepted : {E}.parseStream s k = some p) :",
+    "    ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)",
+    "      (rest : Runtime.NatStream grammarInst.Token),",
+    "      toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧",
+    "      Grammar.ptSem tree = p := by",
+    hs,
+    "  rw [parseStream_eq hlex s k ts h, hs] at accepted",
+    "  exact parser_sound (ts.map (·.val)) k p",
+    "    (by simpa [List.map_map, Function.comp_def] using accepted)",
+    "",
+    "/-- When `tokenize` fails, the byte lexer delivers a prefix `ts` and fails, and `parseStream`",
+    "    is `none` or `parse` of an extension of `ts`. -/",
+    "theorem parseStream_of_tokenize_error (hlex : PosLexerAgrees) (s : String) (k : Nat)",
+    s!"    (e : Lexer.LexError) (h : {l}.tokenize s = .error e) :",
+    s!"    ∃ ts e', Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux {l}.cbyte s.toUTF8))",
+    s!"        ⟨false, s.toUTF8.size + 1, 0, [{l}.cbyte.flat.base.start]⟩ ts e' ∧",
+    s!"      ∀ tail, {E}.parseStream s k = none ∨ {E}.parseStream s k = {E}.parse (ts ++ tail) k := by",
+    s!"  rcases {E}.parseStream_total s k with ⟨ts, hD, _⟩ | hF",
+    "  · exfalso",
+    s!"    have hp : Lexer.lexPos {l}.cbyte s = .ok ts :=",
+    s!"      Lexer.lexPosAux_of_denotes {l}.cbyte s.toUTF8 _ _ _ ts hD",
+    "    have hagree := hlex s",
+    "    rw [hp, h] at hagree",
+    "    simp [Except.toOption] at hagree",
+    "  · exact hF" ]
+
 /-- Render the dependent specification from shared prepared construction data. -/
 def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
     (moduleName : String := "CalcVerified")
@@ -1066,8 +1145,18 @@ def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
           ++ "\nimport all " ++ importName
           ++ "\nmeta import " ++ importName
     | none => ""
+  -- `%option streaming`: the lexer namespace, when there is also an executable parser.
+  let streamLexer : Option String := match executable, lexerModule with
+    | some _, some m => if s.options.streaming then some ((m.splitOn ".").getLastD m) else none
+    | _, _ => none
+  let refinementImports := refinementImports ++ (if streamLexer.isSome then
+    "\npublic import LeanParserGenerator.Lexer.StreamRun" else "")
   let refinementProof := match executable with
-    | some (_, execModule) => emitRefinement s g' execModule
+    | some (_, execModule) => emitRefinement s g' execModule ++
+        (match streamLexer with
+         | some l => "\n\n" ++ emitStreamTransfer s.tokenType startTy execModule l
+             (!Emit.actionsReadSpans s)
+         | none => "")
     | none => ""
   -- Assembled inside `EmitM`: the per-grammar semantic defs (`semT'`, actions,
   -- `prodContents'`, the `token*'`s) and the `Nat` code tables build as `Syntax`;

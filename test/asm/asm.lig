@@ -9,6 +9,7 @@ open Asm
 %option module_prefix asm
 %option gen_rust rust/src/generated.rs
 %option compress_tables
+%option streaming
 %tokentype Tok
 %token D_ARCH D_UNIT D_BUFFERS D_PARAMS D_TEMPS D_LAYOUT D_GROUPS D_SETTINGS D_LINKS
 %token D_CONSTS D_ENTRY D_CODE D_MARK D_ALIGN

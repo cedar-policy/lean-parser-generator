@@ -88,13 +88,30 @@ The validator conditions are interval arithmetic over character classes (DESIGN
 §9.3), so Cedar's Unicode-wide classes are handled by testing one representative per
 boundary cell, not per code point — there is no code-point budget gate. The
 emitted `tokenize` runs the fast flat `state × class` scanner
-(`Lexer.tokenizeFlatStr`), whose flat tables are checked against the DFA by
+(`Lexer.tokenizeFlatStrPosF`, which reads the rule actions from the emitted
+`fastActs` table; `tokenize_eq_flat` proves it equal to `Lexer.tokenizeFlatStrPos`),
+whose flat tables are checked against the DFA by
 `FooLexer.flatValidated⟨m⟩` (`native_decide`). The parser modules import the lexer
 module for the token type.
 
 Grammars without a `%lexer` block (`imp`, `c99`) are in the **hand-written**
 regime: the token type and the lexer are ordinary hand-written Lean. IMP's lexer is
 a small recursive function in `imp/ParserTestImp.lean`.
+
+## Streaming entry points
+
+`asm/asm.lig`, `calc/calc.lig`, `cedar/cedar.lig`, `cedarentities/CedarEntities.lig`
+and `spanuse/SpanUse.lig` set `%option streaming`, so their `*Parser.lean` modules also
+define `runStream`/`parseStream : String → …` with their theorems, and their
+`*Verified.lean` modules the transfer theorems over `PosLexerAgrees` and
+`SpanIndependent` (DESIGN §13). `SpanIndependent` is proved for `asm`, `calc`, `cedar`
+and `cedarentities` (`spanIndependent`, `parse_eq_dependent_spans`); `PosLexerAgrees`
+is not proved for any of them. `cedarschema` and `rustactions` do not opt in, and
+`imp` and `c99` have no `%lexer` block. `SpanIndependent` is false for `spanuse`, whose
+action reads `w_span`; no target builds `spanuse/SpanUseVerified.lean`.
+
+`BENCH_STREAM=1 lake exe asm-bench …` runs `--dump` and the lex+parse phase through
+`AsmParser.parseStream` instead of `tokenize` followed by `parse`; see `asm/README.md`.
 
 The Cedar fixture is a structural port of
 `cedar-policy-core/src/parser/grammar.lalrpop`: its Lean types mirror the Cedar

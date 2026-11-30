@@ -210,6 +210,16 @@ structure Options where
       `%option roundtrip_lexer`. Ignored without a `%lexer` block. Defaults to
       `false`. -/
   roundtripLexer : Bool := false
+  /-- When true, and the grammar has a `%lexer` block, `<Base>Parser.lean` also
+      defines the pull-based `runStream` and `parseStream`, which lex on demand
+      instead of building the token list first and stop at the first error.
+      `<Base>Parser.lean` proves them equal to `run` and `parse` on the tokens of
+      `Lexer.lexPos`; `<Base>Verified.lean` relates them to `tokenize` and `parse`
+      under `PosLexerAgrees`, and under `SpanIndependent` only when an action names a
+      span variable. Set by `%option streaming`.
+      Ignored without a `%lexer` block. Does not affect the Rust backend. Defaults
+      to `false`. -/
+  streaming : Bool := false
   /-- When set to a token-generator function name, the generator emits
       `<Base>ParserRoundtrip.lean` and parse-tree helpers in `<Base>Verified.lean`.
       The named `<StartTy> → List <Tok>` function comes from handwritten
@@ -264,6 +274,8 @@ def optionSpecs : List OptionSpec := [
     set := fun o _ => { o with compressTables := true } },
   { name := "roundtrip_lexer", value := .flag,
     set := fun o _ => { o with roundtripLexer := true } },
+  { name := "streaming", value := .flag,
+    set := fun o _ => { o with streaming := true } },
   { name := "roundtrip_parser", value := .ident,
     valueDescription := "a token-generator function name",
     example_ := "roundtrip_parser unparsePolicies",

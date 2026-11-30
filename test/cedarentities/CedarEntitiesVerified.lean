@@ -27,6 +27,7 @@ public import LeanParserGenerator.Runtime.Span
 public import cedarentities.CedarEntitiesParser
 import all cedarentities.CedarEntitiesParser
 meta import cedarentities.CedarEntitiesParser
+public import LeanParserGenerator.Lexer.StreamRun
 
 public import cedarentities.CedarEntitiesLexer
 
@@ -2152,6 +2153,69 @@ theorem parser_unambiguous {word : List grammarInst.Token}
   letI : Inhabited grammarInst.Token := ⟨.EOF⟩
   exact Runtime.unambiguity (G := grammarInst) (A := automatonInst)
     completeness (⟨0, of_decide_eq_true rfl⟩ : InitState) tree1 tree2
+
+/-- `lexPos` and `CedarEntitiesLexer.tokenize` succeed on the same inputs with the same tokens. Stated, not proved. -/
+abbrev PosLexerAgrees : Prop := Lexer.PosLexerAgrees CedarEntitiesLexer.cbyte CedarEntitiesLexer.tokenize
+
+/-- `CedarEntitiesParser.parse` ignores token spans. Proved as `spanIndependent`. -/
+abbrev SpanIndependent : Prop := Runtime.Exec.SpanIndependent (fun ts k => CedarEntitiesParser.parse ts k)
+
+theorem spanIndependent : SpanIndependent := CedarEntitiesParser.parse_spanIndependent
+
+theorem parse_eq_dependent_spans (input : List (Runtime.Positioned Tok)) (k : Nat) :
+    CedarEntitiesParser.parse input k = parse (input.map (·.val)) k := by
+  have hs : CedarEntitiesParser.parse input k = CedarEntitiesParser.parse (input.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
+    spanIndependent input k
+  rw [hs, ← parse_eq_dependent (input.map (·.val)) k, List.map_map]
+  rfl
+
+theorem parseStream_eq (hlex : PosLexerAgrees) (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : CedarEntitiesLexer.tokenize s = .ok ts) : CedarEntitiesParser.parseStream s k = CedarEntitiesParser.parse ts k := by
+  have hp : Lexer.lexPos CedarEntitiesLexer.cbyte s = .ok ts := by
+    have hagree := hlex s
+    rw [h] at hagree
+    revert hagree
+    cases Lexer.lexPos CedarEntitiesLexer.cbyte s with
+    | error e => intro hc; simp [Except.toOption] at hc
+    | ok v => intro hc; simp [Except.toOption] at hc; rw [hc]
+  exact CedarEntitiesParser.parseStream_eq_lexPos s k ts hp
+
+theorem parseStream_eq_dependent (hlex : PosLexerAgrees) (s : String)
+    (k : Nat) (ts : List (Runtime.Positioned Tok)) (h : CedarEntitiesLexer.tokenize s = .ok ts) :
+    CedarEntitiesParser.parseStream s k = parse (ts.map (·.val)) k := by
+  have hs : CedarEntitiesParser.parse ts k = CedarEntitiesParser.parse (ts.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
+    spanIndependent ts k
+  rw [parseStream_eq hlex s k ts h, hs, ← parse_eq_dependent (ts.map (·.val)) k, List.map_map]
+  rfl
+
+theorem parseStream_sound (hlex : PosLexerAgrees) (s : String)
+    (k : Nat) (ts : List (Runtime.Positioned Tok)) (h : CedarEntitiesLexer.tokenize s = .ok ts) (p : Entities)
+    (accepted : CedarEntitiesParser.parseStream s k = some p) :
+    ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)
+      (rest : Runtime.NatStream grammarInst.Token),
+      toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧
+      Grammar.ptSem tree = p := by
+  have hs : CedarEntitiesParser.parse ts k = CedarEntitiesParser.parse (ts.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
+    spanIndependent ts k
+  rw [parseStream_eq hlex s k ts h, hs] at accepted
+  exact parser_sound (ts.map (·.val)) k p
+    (by simpa [List.map_map, Function.comp_def] using accepted)
+
+/-- When `tokenize` fails, the byte lexer delivers a prefix `ts` and fails, and `parseStream`
+    is `none` or `parse` of an extension of `ts`. -/
+theorem parseStream_of_tokenize_error (hlex : PosLexerAgrees) (s : String) (k : Nat)
+    (e : Lexer.LexError) (h : CedarEntitiesLexer.tokenize s = .error e) :
+    ∃ ts e', Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux CedarEntitiesLexer.cbyte s.toUTF8))
+        ⟨false, s.toUTF8.size + 1, 0, [CedarEntitiesLexer.cbyte.flat.base.start]⟩ ts e' ∧
+      ∀ tail, CedarEntitiesParser.parseStream s k = none ∨ CedarEntitiesParser.parseStream s k = CedarEntitiesParser.parse (ts ++ tail) k := by
+  rcases CedarEntitiesParser.parseStream_total s k with ⟨ts, hD, _⟩ | hF
+  · exfalso
+    have hp : Lexer.lexPos CedarEntitiesLexer.cbyte s = .ok ts :=
+      Lexer.lexPosAux_of_denotes CedarEntitiesLexer.cbyte s.toUTF8 _ _ _ ts hD
+    have hagree := hlex s
+    rw [hp, h] at hagree
+    simp [Except.toOption] at hagree
+  · exact hF
 
 end CedarEntitiesVerified
 

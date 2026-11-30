@@ -27,6 +27,7 @@ public import LeanParserGenerator.Runtime.Span
 public import asm.AsmParser
 import all asm.AsmParser
 meta import asm.AsmParser
+public import LeanParserGenerator.Lexer.StreamRun
 
 public import asm.AsmLexer
 
@@ -3351,6 +3352,69 @@ theorem parser_unambiguous {word : List grammarInst.Token}
   letI : Inhabited grammarInst.Token := ⟨.EOF⟩
   exact Runtime.unambiguity (G := grammarInst) (A := automatonInst)
     completeness (⟨0, of_decide_eq_true rfl⟩ : InitState) tree1 tree2
+
+/-- `lexPos` and `AsmLexer.tokenize` succeed on the same inputs with the same tokens. Stated, not proved. -/
+abbrev PosLexerAgrees : Prop := Lexer.PosLexerAgrees AsmLexer.cbyte AsmLexer.tokenize
+
+/-- `AsmParser.parse` ignores token spans. Proved as `spanIndependent`. -/
+abbrev SpanIndependent : Prop := Runtime.Exec.SpanIndependent (fun ts k => AsmParser.parse ts k)
+
+theorem spanIndependent : SpanIndependent := AsmParser.parse_spanIndependent
+
+theorem parse_eq_dependent_spans (input : List (Runtime.Positioned Tok)) (k : Nat) :
+    AsmParser.parse input k = parse (input.map (·.val)) k := by
+  have hs : AsmParser.parse input k = AsmParser.parse (input.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
+    spanIndependent input k
+  rw [hs, ← parse_eq_dependent (input.map (·.val)) k, List.map_map]
+  rfl
+
+theorem parseStream_eq (hlex : PosLexerAgrees) (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : AsmLexer.tokenize s = .ok ts) : AsmParser.parseStream s k = AsmParser.parse ts k := by
+  have hp : Lexer.lexPos AsmLexer.cbyte s = .ok ts := by
+    have hagree := hlex s
+    rw [h] at hagree
+    revert hagree
+    cases Lexer.lexPos AsmLexer.cbyte s with
+    | error e => intro hc; simp [Except.toOption] at hc
+    | ok v => intro hc; simp [Except.toOption] at hc; rw [hc]
+  exact AsmParser.parseStream_eq_lexPos s k ts hp
+
+theorem parseStream_eq_dependent (hlex : PosLexerAgrees) (s : String)
+    (k : Nat) (ts : List (Runtime.Positioned Tok)) (h : AsmLexer.tokenize s = .ok ts) :
+    AsmParser.parseStream s k = parse (ts.map (·.val)) k := by
+  have hs : AsmParser.parse ts k = AsmParser.parse (ts.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
+    spanIndependent ts k
+  rw [parseStream_eq hlex s k ts h, hs, ← parse_eq_dependent (ts.map (·.val)) k, List.map_map]
+  rfl
+
+theorem parseStream_sound (hlex : PosLexerAgrees) (s : String)
+    (k : Nat) (ts : List (Runtime.Positioned Tok)) (h : AsmLexer.tokenize s = .ok ts) (p : Program)
+    (accepted : AsmParser.parseStream s k = some p) :
+    ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)
+      (rest : Runtime.NatStream grammarInst.Token),
+      toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧
+      Grammar.ptSem tree = p := by
+  have hs : AsmParser.parse ts k = AsmParser.parse (ts.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
+    spanIndependent ts k
+  rw [parseStream_eq hlex s k ts h, hs] at accepted
+  exact parser_sound (ts.map (·.val)) k p
+    (by simpa [List.map_map, Function.comp_def] using accepted)
+
+/-- When `tokenize` fails, the byte lexer delivers a prefix `ts` and fails, and `parseStream`
+    is `none` or `parse` of an extension of `ts`. -/
+theorem parseStream_of_tokenize_error (hlex : PosLexerAgrees) (s : String) (k : Nat)
+    (e : Lexer.LexError) (h : AsmLexer.tokenize s = .error e) :
+    ∃ ts e', Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux AsmLexer.cbyte s.toUTF8))
+        ⟨false, s.toUTF8.size + 1, 0, [AsmLexer.cbyte.flat.base.start]⟩ ts e' ∧
+      ∀ tail, AsmParser.parseStream s k = none ∨ AsmParser.parseStream s k = AsmParser.parse (ts ++ tail) k := by
+  rcases AsmParser.parseStream_total s k with ⟨ts, hD, _⟩ | hF
+  · exfalso
+    have hp : Lexer.lexPos AsmLexer.cbyte s = .ok ts :=
+      Lexer.lexPosAux_of_denotes AsmLexer.cbyte s.toUTF8 _ _ _ ts hD
+    have hagree := hlex s
+    rw [hp, h] at hagree
+    simp [Except.toOption] at hagree
+  · exact hF
 
 end AsmVerified
 

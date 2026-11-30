@@ -104,6 +104,7 @@ LeanParserGenerator/
 │  ├─ Validator/Safe.lean
 │  ├─ Validator/Complete.lean
 │  ├─ Exec.lean                 # native non-dependent engine
+│  ├─ ExecStream.lean           # Source, goSrc/runSrc: the LR engine over a pull source = goFast
 │  ├─ Span.lean                 # source spans on tokens/values, line:col rendering
 │  ├─ Diagnostic.lean           # Menhir-style syntax-error diagnostics (unverified)
 │  └─ Refinement.lean           # generic native/dependent simulation
@@ -128,7 +129,10 @@ LeanParserGenerator/
    ├─ StringScan.lean           # byte-index scanStr/tokenizeStr = List Char spec (bridge)
    ├─ FlatScan.lean             # flat state×class scan = DFA.scan given agreements
    ├─ FlatValidator.lean        # a-posteriori flatValidate → the three agreements
-   └─ FlatTokenize.lean         # tokenizeFlatStr = tokenize (the emitted runtime)
+   ├─ FlatTokenize.lean         # tokenizeFlatStr = tokenize (the emitted runtime)
+   ├─ FastAct.lean              # FastActs action table, lexemeAt, tokenizeFlatStrPosF = tokenizeFlatStrPos
+   ├─ BytePull.lean             # pullAux/pullAuxF byte pull step, pullSource, PosLexerAgrees
+   └─ StreamRun.lean            # goStream/runStream (specialized stream engine) = goSrc, runStreamFast
 ```
 
 The `%lexer { … }` surface syntax is parsed by `Frontend/File.lean` (the
@@ -259,6 +263,30 @@ The dependent specification output contains:
 - validator certificates and derived `Safe`/`Complete` properties;
 - a kernel-reducible parser entry point.
 
+With `%option streaming`, a `%lexer` block and a paired executable module, the
+specification module also states two hypotheses and the theorems that take them
+(§13, "The stream engines"):
+
+- `abbrev PosLexerAgrees : Prop := Lexer.PosLexerAgrees L.cbyte L.tokenize`: the
+  positioned byte lexer `lexPos` and `tokenize` give the same `toOption` on every input;
+- `abbrev SpanIndependent : Prop := Runtime.Exec.SpanIndependent (fun ts k => E.parse ts k)`:
+  `parse` gives the same result when every token span is replaced by `Span.dummy`. When
+  no action names a span variable, it is proved: `spanIndependent` (from
+  `E.parse_spanIndependent`, §6.2), with the corollary
+  `parse_eq_dependent_spans input k : E.parse input k = parse (input.map (·.val)) k` for
+  any spans, and the two theorems below do not take `hspan`;
+- `parseStream_eq (hlex) s k ts (h : L.tokenize s = .ok ts) : E.parseStream s k = E.parse ts k`;
+- `parseStream_eq_dependent (hspan) (hlex) …`: `E.parseStream s k = parse (ts.map (·.val)) k`,
+  the dependent parser on the token values;
+- `parseStream_sound (hspan) (hlex) …`: an accepted `parseStream` has a parse tree, through
+  `parser_sound`;
+- `parseStream_of_tokenize_error (hlex) … (h : L.tokenize s = .error e)`: the pull source
+  delivers a prefix `ts` and fails, and `parseStream` is `none` or `parse` of an extension of
+  `ts`.
+
+Here `L` is the lexer namespace and `E` the parser namespace. The transfer theorems
+use `parse_eq_dependent` and `parser_sound` and add no axiom.
+
 ### 6.2 Parser module
 
 The executable output contains:
@@ -278,6 +306,29 @@ The executable output contains:
 - flat Pager action/goto arrays;
 - `run : List (Runtime.Positioned Tok) → Runtime.Exec.Result VP` and
   `parse : List (Runtime.Positioned Tok) → Option StartTy`, which drops the span;
+- with `%option streaming` and a `%lexer` block, `runStream (input : String)
+  (logNSteps := 20) : Runtime.Exec.Result VP` and `parseStream (input : String)
+  (logNSteps := 20) : Option StartTy`, which pull tokens from the byte lexer as the
+  parser needs them (`Lexer.runStreamFast` instantiated with `flat`, `fuse`, `termOf`,
+  `L.cbyte` and `L.fastActs`), and five theorems with no hypothesis:
+  `runStream_eq_runSrc` (the specialized loop equals `runSrc` over
+  `pullSource (pullAux L.cbyte input.toUTF8)`), `runStream_eq_lexPos` and
+  `parseStream_eq_lexPos` (if `Lexer.lexPos L.cbyte input = .ok ts`, the stream entry
+  points equal `run ts` and `parse ts`), `runStream_eq_run` (the same against
+  `Runtime.Exec.run table (ts.map decode)`, through `stackLawful` and `fuseOK`), and
+  `parseStream_total` (the input lexes to some `ts` and `parseStream` is `parse ts`, or
+  the lexer delivers a prefix and fails, and `parseStream` is `none` or `parse` of an
+  extension of the prefix). Each proof unfolds the entry points and applies one library
+  lemma with `L.fastActs_agree_byte`;
+- with `%option streaming`, a `%lexer` block and no action that names a span variable
+  (`x_span` or `__s<i>`), `sem p args` is emitted as `(semS p args, semV p (args.map
+  Prod.snd))`: `semS` has the patterns of `sem` and returns the span fold, `semV` matches
+  the values only and runs the action, and the fallback of each gives the same result as
+  the one-match `sem`. `semSpanFree : Runtime.Exec.SemSpanFree sem` then holds by
+  `SemSpanFree.of_split`, and `parse_spanIndependent` follows from
+  `Runtime.Exec.SpanIndependent.of_run` (§13). At run time the accept production calls
+  `sem`; the other productions run `fuse<p>`, which falls back to `sem` only when its
+  stack pattern does not match;
 - Menhir-style diagnostics wrappers `terminalName`/`diagnose`/`diagnoseSpanned`/
   `errorMessage` (§ error messages), where `diagnoseSpanned` recovers the
   offending token's span from `VP` for `line:col` rendering.
@@ -833,6 +884,14 @@ actions). Parser-side candidates are recorded separately in §13.
    `tokenizeByte` from 57 to 45 µs, which is now level with the flat scanner, so the
    byte path is no longer faster than `tokenize`.
 
+4. **Lexer actions as a table — done, retained.** The tokenizers called the rule's
+   `String → Act Tok` closure on every token, which allocates an `Act` and an `Option`
+   per token. Every generated lexer now also emits `fastActs : Lexer.FastActs Tok`,
+   one `FastAct` per mode and rule with `emit : Bool`, `trans : Trans` and
+   `tok : String → Tok`, and the new loops read the fields directly (§9.8, "Action
+   table and pull step"). The throughput effect is measured in the asm benchmark
+   (`test/asm/README.md`).
+
 ### 9.6.5 Where lex+parse stands
 
 Cedar, 28 files, this machine: lex+parse 223 → 88 µs/policy (lex 73 → 44, parse 153 →
@@ -1081,6 +1140,48 @@ code points — so no code-point budget gate is needed.
   `tokenize` stays on the flat scanner and `tokenizeByte` is the validated fast path.
   Making it the proved default awaits `agreements_of_byteValidate` (§9.6.3).
 
+- **Action table and pull step** (`Lexer/FastAct.lean`, `Lexer/BytePull.lean`,
+  `Lexer/ByteTokenize.lean`).
+  - `FastAct.toAct f s` is `{ emit := bif f.emit then some (f.tok s) else none, trans :=
+    f.trans }`, and `FastActs.get fa m r` reads entry `r` of mode `m`, `FastAct.skip`
+    (no token, `.stay`) out of range. `FastActs.Agrees fa acts` states that `toAct` of
+    every entry equals the closure in `acts`, out-of-range indices included.
+    `FastActs.agrees_of_rules` proves it from a `Lexer.Forall₂` over the literal rule
+    lists (core Lean 4.36 has no `List.Forall₂`). Each lexer module emits
+    `fastActs_agree : FastActs.Agrees fastActs cflat.base.acts` as an explicit
+    `Forall₂.cons (fun _ => rfl) …` term, checked by unfolding with no tactic, and
+    `fastActs_agree_byte` for `cbyte.flat.base.acts` (the parser module cannot unfold
+    `cbyte`).
+  - `tokenizeFlatStrPosF cf fa` is `tokenizeFlatStrPos` reading `fa.get mode rule`
+    instead of calling the closure; the lexeme is sliced only for emitting rules.
+    `tokenizeFlatStrPosF_eq (h : fa.Agrees cf.base.acts)` proves the two equal, and the
+    emitted `tokenize := Lexer.tokenizeFlatStrPosF cflat fastActs` comes with
+    `tokenize_eq_flat : tokenize input = Lexer.tokenizeFlatStrPos cflat input`.
+    `tokenizeBare`, `tokenizeByte`, `cflat`, `cbyte`, `lexer` and `tokenizer` keep their
+    definitions, so the roundtrip proofs, which unfold `tokenizeBare`, are unchanged.
+  - `lexemeAt input i j` returns `input.extract` at the two byte offsets when both are
+    valid positions (`String.Pos.Raw.isValid`, O(1)), with one copy and no UTF-8
+    validation, and `String.fromUTF8! (input.toUTF8.extract i j)` otherwise.
+    `lexemeAt_eq` proves it equal to the second form.
+  - `lexPos cb input` (in `ByteTokenize.lean`) is the positioned reference byte lexer:
+    `tokenizeByte` with each token carrying its byte span, the EOF token the zero-width
+    span at `bytes.size`, and lex errors reporting a byte offset with `char := none`.
+    `lexPosAux_acc` moves the accumulator out.
+  - `pullAux cb bytes fuel i stack : Pull Tk` scans from byte `i` until the next emitted
+    token and returns it with its byte range and the lexer state after it (`.tok`), the
+    EOF token (`.eofTok`), the end of input without one (`.done`), or `.err`.
+    `pullAux_spec` states what `lexPosAux` returns from the same state given the pull's
+    result (for `.tok`, the token consed onto `lexPosAux` from the new state), and
+    `pullAux_fuel_lt` that a `.tok` pull lowers the fuel. `pullAuxF cb fa input bytes` is
+    the same step reading `fastActs`, slicing with `lexemeAt` only for emitting rules; `pullAuxF_eq (h : fa.Agrees cb.flat.base.acts)` gives
+    `pullAuxF cb fa input input.toUTF8 = pullAux cb input.toUTF8`.
+  - `pullSource pull : Runtime.Exec.Source PullSt Tk` wraps a pull function as a source
+    (§13), with state `PullSt` (EOF returned, fuel, position, mode stack) and lex errors
+    rendered by `lexMsg` as `"lex error at byte N"`. For `pull := pullAux cb bytes`:
+    `pullSource_denotes` (if `lexPosAux` returns `ts`, the source denotes `ts`),
+    `lexPosAux_of_denotes` (the converse), and `pullSource_total` (every state denotes
+    a list or delivers a prefix and fails, by strong induction on the fuel).
+
 ## 10. Build and validation
 
 ```sh
@@ -1165,6 +1266,35 @@ costs below come from `lake lean <file> -- -Dtrace.profiler=true`, largest first
 Emitting `Fin` bound proofs as `of_decide_eq_true rfl` instead of `by decide` is
 kept. The executable parser modules are byte-identical after these changes; I did not
 rerun the throughput benchmark.
+
+The action table (§9.8) and `%option streaming` (§13) did not change the cold check
+time measurably. `time lake env lean <file>` wall time on a shared host, before → after:
+
+| module | before | after |
+|---|---|---|
+| `CalcLexer` | 1.43 s | 1.41 s |
+| `CedarLexer` | 2.31 s | 2.31 s |
+| `AsmLexer` | 3.43 s | 3.49 s |
+| `CalcParser` | 1.47 s | 1.49 s |
+| `CalcVerified` | 2.00 s | 2.04 s |
+| `CedarParser` | 13.66 s | 13.52 s |
+| `CedarVerified` | 16.78 s | 16.66 s |
+| `CedarEntitiesParser` | 3.77 s | 3.78 s |
+| `CedarEntitiesVerified` | 4.17 s | 4.13 s |
+| `AsmParser` | 6.76 s | 6.83 s |
+| `AsmVerified` | 7.64 s | 7.63 s |
+
+The lexer rows add `fastActs`, `fastActs_agree` and `tokenize_eq_flat`; the parser and
+verified rows add the stream entry points and their theorems. The differences are within
+the noise of the host.
+
+The `semS`/`semV` split of `sem` and the span-independence theorems (§13) add a second
+match over the productions to each parser module. Same measurement, after → with the
+split: `CalcParser` 1.49 → 1.55 s, `CalcVerified` 2.04 → 2.04 s, `CedarParser` 13.52 →
+14.4–14.7 s, `CedarVerified` 16.66 → 17.25 s, `CedarEntitiesParser` 3.78 → 4.01 s,
+`CedarEntitiesVerified` 4.13 → 4.23 s, `AsmParser` 6.83 → 7.2–7.3 s, `AsmVerified`
+7.63 → 7.95 s. The new library modules (`ExecStream`, `FastAct`, `BytePull`,
+`StreamRun`, and `ByteTokenize` with `lexPos`) check in 1.5–1.6 s each.
 
 ## 11. Parser refinement against the dependent specification
 
@@ -1437,10 +1567,118 @@ Candidates not tried:
   `goFast` are mostly at the token-kind switch and the reference-count tests.
 - A parser that pulls tokens from the lexer instead of reading a list. It removes the
   `Positioned`, `Span` and cons cell per token (three allocations plus the reverse of
-  the accumulator). I did not measure it; the lexer's allocation and free calls are
-  about half of lex-only time. It needs a new entry
-  point and its own equivalence theorem with `tokenize` followed by `parse`,
-  including the order in which lexer and parser errors are reported.
+  the accumulator). This is now implemented behind `%option streaming`; see the next
+  subsection.
+
+### The stream engines (`%option streaming`)
+
+With `%option streaming`, the parser module of a grammar with a `%lexer` block also
+emits `runStream`/`parseStream : String → …` (§6.2), which pull each token from the
+byte lexer when the parser needs it, so no token list is built. The list-based `run`,
+`parse` and `tokenize` stay as they are. There are two engines, an abstract one that
+carries the proofs and a specialized one that runs.
+
+**`goSrc` over an abstract source** (`Runtime/ExecStream.lean`). A
+`Source σ T` is a function `next : σ → Step σ T`, where a `Step` is `.tok t sp s'`,
+`.done` or `.err e`. `Denotes src s ts` holds when pulling from `s` until `.done` yields
+`ts`; `Fails src s ts e` when it yields `ts` and then `.err e`. `goSrc` is `goFast`
+(above) with the input list replaced by a lookahead `Option (T × Span)` and a source
+state: on a shift it pulls the next token, and `.err e` from the source ends the parse
+with `.err e`. `runSrc` pulls the first token and starts `goSrc`. The lemmas:
+
+- `goSrc_eq`: if the lookahead and the source state together denote the list `rest`,
+  `goSrc … fuel stk la st = goFast … fuel stk rest`; induction on the fuel.
+- `runSrc_eq`: `Denotes src init ts → runSrc … init fuel = goFast … fuel ops.nil ts`.
+- `runSrc_eq_run`: with `Lawful` and `FuseOK`, `runSrc … (2 ^ logN)` equals
+  `Exec.run f.toExecTable (ts.map (decodeWith term val)) logN`, through
+  `runFast_eq_run`.
+- `goSrc_err_or_eq`, `runSrc_err_or_eq`: if the source delivers `ts` and then fails with
+  `e`, the result is `.err e` or, for every continuation `tail`, `goFast`'s verdict on
+  `ts ++ tail`. The second case is a verdict reached before the failing pull.
+
+`indexSource` (a source over `Nat` indices) and `indexSource_denotes` show that a
+source can denote any finite list.
+
+**`goStream`, the specialized loop** (`Lexer/StreamRun.lean`). `goStream` is
+`@[specialize]`, like `goFast`, and takes the pull function
+`pull : Nat → Nat → List Nat → Pull T` as an argument. It keeps the lookahead as loose
+arguments `(isEnd, t, a, b)` (end of stream, or token `t` over bytes `[a, b)`) and the
+lexer state as `(lf, li, ls, lfin)` (fuel, byte position, mode stack, EOF token
+returned), so a pull allocates no `Step`, no `PullSt` and no lookahead pair. The
+refinement lemma `goStream_eq_goSrc` states that `goStream` equals `goSrc` over
+`pullSource pull` (§9.8) when the loose arguments match the source state, and is
+proved once, by induction on the fuel. `runStream f fuse term pull lf0 start fuel`
+fetches the first token with `pull lf0 0 [start]`, and `runStream_eq_runSrc` lifts the
+lemma to it. `runStreamFast f fuse term cb fa input fuel` instantiates `pull` with
+`pullAuxF cb fa input input.toUTF8`. Taking `h : fa.Agrees cb.flat.base.acts`, the
+library proves `runStreamFast_eq_runSrc` (to `runSrc` over
+`pullSource (pullAux cb input.toUTF8)`), `runStreamFast_eq` and `runStreamFast_eq_run`
+(if `lexPos cb input = .ok ts`, the result is `goFast`'s and `Exec.run`'s on `ts`), and
+`runStreamFast_total` (the `Denotes`/`Fails` disjunction above). The generated
+`runStream` is `Lexer.runStreamFast (ops := stackOps) flat fuse termOf L.cbyte
+L.fastActs input (2 ^ logNSteps)`, so the specializer compiles one copy of the loop per
+grammar, and each emitted theorem is one application of a library lemma.
+
+The generated parser runs `goStream`, not `goSrc` over `pullSource`, because the
+generic version was slower when we measured both: `goSrc` builds a `Step`, a `PullSt`
+and a `some (t, sp)` per token, which `goStream` avoids. The two are proved equal, so
+the choice does not affect the theorems.
+
+**Error order.** `runStream` stops at the first error in input order, which is the
+order `goSrc_err_or_eq` describes, and lexes nothing past it. The parser looks one token
+ahead, so a lex error in the token after `t` is reported when `t` is shifted. This
+differs from `tokenize` followed by `parse` in three ways:
+
+- a syntax error before the first lex error is `.reject` (the list pipeline reports the
+  lex error, since `tokenize` runs first);
+- a lex error is `.err "lex error at byte N"` (`lexMsg`) with `N` a byte offset, while
+  `tokenize`'s `LexError.pos` counts characters;
+- the parser never returns `.err` itself (`parser_ne_err`), so `.err` from `runStream`
+  is always a lex error.
+
+It also differs from the Rust `parse_str`, which lexes the rest of the input after a
+parse error.
+
+**The two hypotheses.** The `*Verified` theorems that relate `parseStream` to
+`tokenize` and the dependent parser (§6.1) take the hypotheses they need as explicit
+arguments. They are `def`s in the library and `abbrev`s in the generated module, not
+axioms, so `#print axioms` on these theorems shows only the standard axioms and the
+`native_decide` axioms `parser_sound` already has. `SpanIndependent` is proved for every
+grammar whose actions name no span variable; `PosLexerAgrees` is not proved for any
+grammar.
+
+- `PosLexerAgrees` is `Lexer.PosLexerAgrees L.cbyte L.tokenize`:
+  `∀ s, (lexPos L.cbyte s).toOption = (L.tokenize s).toOption`. It relates the byte
+  scanner to the flat `String.Pos` scanner `tokenize` runs. It compares `toOption`
+  because the error payloads differ (`lexPos` reports a byte offset and
+  `char := none`, `tokenize` a character count and `char := some c`), so equality of
+  the `Except` values would be false on inputs that fail to lex.
+  `byteScan_rule_eq_flatScanArr` (§9.6.3) is the scan-level piece of a proof. The rest is
+  open: the byte agreements `ByteStepAgree`/`ByteNoMidAccept` for all `Char` (the
+  `Utf8Ranges.compile` coverage noted in §9.6.3), agreement of the scan end positions
+  (byte offset against the UTF-8 length of the character prefix), and a loop-level
+  simulation of `lexPosAux` against `tokenizeFlatStrPosAux` with modes, lexemes
+  (`String.fromUTF8!` of a byte slice against `String.extract`) and the EOF token.
+- `SpanIndependent` is `Runtime.Exec.SpanIndependent (fun ts k => E.parse ts k)`:
+  `∀ ts k, E.parse ts k = E.parse (ts.map fun t => ⟨t.val, Span.dummy⟩) k`. It is needed
+  because the dependent specification has no spans (§6.2). The library proves it from
+  `SemSpanFree tbl.sem` (`sem` builds the value of its result from the values of its
+  arguments): `run_erase` runs `Exec.run` on two inputs that differ only in spans in
+  lockstep and shows the results agree after `Result.eraseSpan`, and
+  `SpanIndependent.of_run` lifts that to a `parse` that reads only the erased result. The
+  generator emits `SemSpanFree` by construction (the `semS`/`semV` split of §6.2), so the
+  per-grammar proof is one application of `SemSpanFree.of_split` and a case split on the
+  result. Proving `SemSpanFree` for the one-match `sem` instead is too slow: `split` on the
+  Cedar or asm `sem` exceeds the heartbeat limit, and a case analysis on the argument
+  list and value constructors took 12 minutes for Cedar. `SpanIndependent` is false for a
+  grammar whose actions read `x_span`: `test/spanuse` returns the width of `w_span`, so
+  its `sem` keeps the one-match form, it keeps `hspan`, and its `parseStream_eq_dependent`
+  and `parseStream_sound` are vacuous.
+
+`parseStream_eq` and `parseStream_of_tokenize_error` need only `PosLexerAgrees`, and so
+do `parseStream_eq_dependent` and `parseStream_sound` when `SpanIndependent` is proved.
+`runStream_eq_lexPos`, `runStream_eq_run` and `parseStream_total` in the parser module
+need neither: they are stated over `lexPos` directly.
 
 ### `%option compress_tables`: compressed table literals for the executable parser
 

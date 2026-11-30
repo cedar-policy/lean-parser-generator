@@ -9,6 +9,7 @@ public import LeanParserGenerator.Lexer.ByteTokenize
 public import LeanParserGenerator.Lexer.ByteValidator
 public import LeanParserGenerator.Lexer.DFA
 public import LeanParserGenerator.Lexer.ByteScan
+public import LeanParserGenerator.Lexer.FastAct
 meta import LeanParserGenerator.Lexer.Validator
 meta import LeanParserGenerator.Lexer.ByteTokenize
 meta import LeanParserGenerator.Lexer.ByteValidator
@@ -400,14 +401,77 @@ theorem AsmLexer.flatValidated0 :
     Lexer.flatValidate (AsmLexer.cflat.flats.getD 0 default)
       (AsmLexer.cflat.base.dfas.getD 0 default) = true := by native_decide
 
+def AsmLexer.fastActs : Lexer.FastActs Tok :=
+#[
+  #[
+    ⟨false, Lexer.Trans.stay, fun _ => default⟩,
+    ⟨false, Lexer.Trans.stay, fun _ => default⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_ARCH)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_UNIT)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_BUFFERS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_PARAMS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_TEMPS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_LAYOUT)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_GROUPS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_SETTINGS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_LINKS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_CONSTS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_ENTRY)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_CODE)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_MARK)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.D_ALIGN)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.LBRACE)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.RBRACE)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.LBRACKET)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.RBRACKET)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.COMMA)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.COLON)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.EQ)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.PLUS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.MINUS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.STAR)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.AT)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.GREG s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.VREG s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.VPAIR s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.PREG s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.ADDR s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.HEXNUM s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.BINNUM s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.REAL s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.REAL s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.REAL s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.NUM (String.toNat! s))⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.ETYPE s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.ETYPE s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.OPCODE s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.LBL s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.IDENT s)⟩,
+    ⟨true, Lexer.Trans.stay, fun (s : String) => (Tok.STR s)⟩]]
+
+theorem AsmLexer.fastActs_agree :
+    Lexer.FastActs.Agrees AsmLexer.fastActs AsmLexer.cflat.base.acts :=
+  Lexer.FastActs.agrees_of_rules AsmLexer.tokenizer.modes AsmLexer.fastActs
+    (Lexer.Forall₂.cons
+    (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) Lexer.Forall₂.nil))))))))))))))))))))))))))))))))))))))))))))
+    Lexer.Forall₂.nil)
+
 def AsmLexer.tokenize (input : String) : Except Lexer.LexError (List (Runtime.Positioned Tok)) :=
-  Lexer.tokenizeFlatStrPos AsmLexer.cflat input
+  Lexer.tokenizeFlatStrPosF AsmLexer.cflat AsmLexer.fastActs input
+
+theorem AsmLexer.tokenize_eq_flat (input : String) :
+    AsmLexer.tokenize input = Lexer.tokenizeFlatStrPos AsmLexer.cflat input :=
+  Lexer.tokenizeFlatStrPosF_eq _ _ AsmLexer.fastActs_agree input
 
 def AsmLexer.tokenizeBare (input : String) : Except Lexer.LexError (List Tok) :=
   Lexer.tokenizeFlatStr AsmLexer.cflat input
 
 def AsmLexer.cbyte : Lexer.CompiledByte Tok :=
   Lexer.CompiledByte.ofFlat AsmLexer.cflat
+
+theorem AsmLexer.fastActs_agree_byte :
+    Lexer.FastActs.Agrees AsmLexer.fastActs AsmLexer.cbyte.flat.base.acts :=
+  AsmLexer.fastActs_agree
 
 theorem AsmLexer.byteValidated0 :
     Lexer.byteValidate (AsmLexer.cbyte.bytes.getD 0 default)
