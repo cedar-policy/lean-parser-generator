@@ -438,7 +438,8 @@ top :: Prog
 ```
 
 The built-ins are `list(X)`, `nonempty_list(X)`, `option(X)`,
-`separated_list(sep, X)`, and `separated_nonempty_list(sep, X)`. Each distinct
+`separated_list(sep, X)`, `separated_nonempty_list(sep, X)`, and
+`separated_list_trailing(sep, X)`. Each distinct
 application becomes one auto-named nonterminal (`separated_list_COMMA_item`) with the
 usual alternatives and a result type derived from `X`'s declared type
 (`Array (…)` / `Option (…)`); `sep` is a terminal that carries no value. Repeated
@@ -457,7 +458,11 @@ lex+parse went from 47.1 to 48.2 ns/byte (+2.5%) and parse only from 24.6 to 25.
 `parse_values` of the Cedar crate went from 17.6 to 18.1 ns/byte (+2.7%); its trace parser
 did not change (6.49 ns/byte both). `test/asm/README.md` has the asm measurements.
 `separated_list(sep, X)` is `ε { #[] }` or `xs=separated_nonempty_list(sep, X) { xs }`,
-so the helper rule is generated too, and a trailing separator is a syntax error. With left
+so the helper rule is generated too, and a trailing separator is a syntax error.
+`separated_list_trailing(sep, X)` accepts one: it is `xs=P { xs }` or `xs=P x=X { xs.push x }`,
+where the generated helper `P` is `ε { #[] } | xs=P x=X sep { xs.push x }`. Its language,
+`(X sep)* X?`, is the one of BNFC's `separator X sep`, and the one `separated_list` had
+before it became left-recursive; grammars translated from BNFC need it. With left
 recursion the LR stack stays at a constant depth over a list, and the `Array` is updated in
 place, because the accumulator is not shared. Measured on the asm fixture
 (`test/asm/README.md`), this is 6–8% faster in Lean and 21–24% faster in Rust than the

@@ -304,7 +304,7 @@
 
     "macro-application": {
       "comment": "Menhir-style parameterized-rule macros: list(X), separated_list(sep, X), etc. The macro name is a built-in keyword; arguments are highlighted as ordinary terminals/nonterminals.",
-      "begin": "\\b(list|nonempty_list|option|separated_list|separated_nonempty_list)\\s*(\\()",
+      "begin": "\\b(list|nonempty_list|option|separated_list|separated_nonempty_list|separated_list_trailing)\\s*(\\()",
       "beginCaptures": {
         "1": { "name": "support.function.macro.lig" },
         "2": { "name": "punctuation.definition.parameters.begin.lig" }

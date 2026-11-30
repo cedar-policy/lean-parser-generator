@@ -27,11 +27,16 @@ The `.lig` surface allows a handful of built-in parameterized rules, written as
 * `nonempty_list(X)`                 — one or more `X`, producing `Array <ty X>`
 * `separated_list(sep, X)`           — zero or more `X` separated by terminal `sep`
 * `separated_nonempty_list(sep, X)`  — one or more, separated by `sep`
+* `separated_list_trailing(sep, X)`  — zero or more `X` separated by `sep`, with an
+                                       optional trailing `sep` (BNFC's `separator`)
 * `option(X)`                        — zero or one `X`, producing `Option <ty X>`
 
 The list rules are left-recursive and push onto an `Array` (a `Vec` in Rust), so the LR
 stack does not grow with the length of a list. `separated_list(sep, X)` is `ε` or
 `separated_nonempty_list(sep, X)`, which it adds as a second rule.
+`separated_list_trailing(sep, X)` is `P` or `P X`, where `P` is zero or more `X sep`; `P`
+is a second rule, `separated_list_trailing_prefix(sep, X)`, which cannot be written in a
+grammar.
 
 They are pure sugar: `expandMacros` rewrites each distinct application into a fresh
 concrete nonterminal with ordinary alternatives, then replaces the invocation with
@@ -90,7 +95,7 @@ def parseApp? (sym : String) : Option App := Id.run do
 /-- The set of recognized macro names. -/
 def isMacroName (n : String) : Bool :=
   n == "list" || n == "nonempty_list" || n == "option" ||
-  n == "separated_list" || n == "separated_nonempty_list"
+  n == "separated_list" || n == "separated_nonempty_list" || n == "separated_list_trailing"
 
 /-- A filesystem/identifier-safe mangling of an application into a fresh
     nonterminal name: `list(brace)` ⇒ `list_brace`, `separated_list(COMMA, expr)`
@@ -110,11 +115,14 @@ def tyOf (s : Surface) (nm : String) : Option String :=
     | some t => some (if t.hasVal then t.ty else "Unit")
     | none => none
 
-/-- The application `separated_list(sep, X)` expands through:
-    `separated_nonempty_list(sep, X)`. -/
+/-- The application a macro's expansion refers to, which is expanded too:
+    `separated_list(sep, X)` uses `separated_nonempty_list(sep, X)`, and
+    `separated_list_trailing(sep, X)` uses the internal
+    `separated_list_trailing_prefix(sep, X)` (zero or more `X sep`). -/
 def helperOf? (app : App) : Option String :=
   match app.name, app.args.toList with
   | "separated_list", [sep, x] => some s!"separated_nonempty_list({sep}, {x})"
+  | "separated_list_trailing", [sep, x] => some s!"separated_list_trailing_prefix({sep}, {x})"
   | _, _ => none
 
 /-- Build the alternatives for a macro application, given the mangled self name and
@@ -148,6 +156,17 @@ def synth (self : String) (app : App) (elemTy : String)
         mk #[] "#[]",
         mk #[(some "xs", mangle h)] "xs"])
     | none => .error s!"unsupported macro application `separated_list` in `{self}`"
+  | "separated_list_trailing", [_, x] =>
+    match helperOf? app with
+    | some h =>
+      .ok (s!"Array ({elemTy})", #[
+        mk #[(some "xs", mangle h)] "xs",
+        mk #[(some "xs", mangle h), (some "x", x)] "xs.push x"])
+    | none => .error s!"unsupported macro application `separated_list_trailing` in `{self}`"
+  | "separated_list_trailing_prefix", [sep, x] =>
+    .ok (s!"Array ({elemTy})", #[
+      mk #[] "#[]",
+      mk #[(some "xs", self), (some "x", x), (none, sep)] "xs.push x"])
   | n, _ => .error s!"unsupported macro application `{n}` in `{self}`"
 
 /-- The Rust type of a token's payload, for the Rust defaults of macro rules. -/
@@ -187,6 +206,8 @@ def synthRust (app : App) (elemRust : String) : Option (String × Array String) 
   | "option", [_] => some (s!"Option<{elemRust}>", #["None", "Some(x)"])
   | "separated_nonempty_list", [_, _] => some (s!"Vec<{elemRust}>", #[one, push])
   | "separated_list", [_, _] => some (s!"Vec<{elemRust}>", #["Vec::new()", "xs"])
+  | "separated_list_trailing", [_, _] => some (s!"Vec<{elemRust}>", #["xs", push])
+  | "separated_list_trailing_prefix", [_, _] => some (s!"Vec<{elemRust}>", #["Vec::new()", push])
   | _, _ => none
 
 /-- Expand all parameterized-rule applications in a surface grammar into concrete

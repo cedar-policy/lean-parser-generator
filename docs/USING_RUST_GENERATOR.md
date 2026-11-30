@@ -348,7 +348,8 @@ Rules:
   need one. Missing ones are listed. A reduction `{ x }` of a single symbol with the same
   Rust type as its rule generates no code: the value stays on its stack.
 - Rules created by macros (`list(X)`, `nonempty_list(X)`, `option(X)`,
-  `separated_list(sep, X)`, `separated_nonempty_list(sep, X)`) get Rust text from the
+  `separated_list(sep, X)`, `separated_nonempty_list(sep, X)`,
+  `separated_list_trailing(sep, X)`) get Rust text from the
   generator, when the grammar has Rust actions. A list is a `Vec<T>`
   (the expansion is left-recursive, `xs x`, and `push` appends) and an option is
   `Option<T>`, where `T` is the Rust type of the element: the `!!rust{type}` of the rule it
