@@ -75,12 +75,35 @@ noncomputable def policyTree (policy : PrintablePolicy) :
     (effectTree policy.effect) (variablesTree policy.variables)
     CedarVerified.parseTreeProduction139
 
-noncomputable def policyListTree : (policies : List PrintablePolicy) →
+theorem unparsePolicyList_append (ps qs : List PrintablePolicy) :
+    unparsePolicyList (ps ++ qs) = unparsePolicyList ps ++ unparsePolicyList qs := by
+  induction ps with
+  | nil => rfl
+  | cons p rest ih => simp only [List.cons_append, unparsePolicyList, ih, List.append_assoc]
+
+theorem unparsePolicyList_snoc (ps : List PrintablePolicy) (p : PrintablePolicy) :
+    unparsePolicyList ps ++ unparsePolicy p = unparsePolicyList (ps ++ [p]) := by
+  rw [unparsePolicyList_append]; simp [unparsePolicyList]
+
+/-- Rewrite the word index of a parse tree. -/
+noncomputable def castWord {head : CedarVerified.grammarInst.Sym} {w w' : List Tok} (h : w = w')
+    (t : ParseTree (G := CedarVerified.grammarInst) head w) :
+    ParseTree (G := CedarVerified.grammarInst) head w' := h ▸ t
+
+/-- The policy list is left-recursive (`xs x`), so its tree is built from the last policy:
+    `policyListTreeRev rs` is the tree of `rs.reverse`. -/
+noncomputable def policyListTreeRev : (rev : List PrintablePolicy) →
     ParseTree (G := CedarVerified.grammarInst)
-      (.NT (⟨48, by omega⟩ : CedarVerified.NonTerminal)) (unparsePolicyList policies)
+      (.NT (⟨48, by omega⟩ : CedarVerified.NonTerminal)) (unparsePolicyList rev.reverse)
   | [] => CedarVerified.parseTreeProduction135
   | policy :: rest =>
-      CedarVerified.parseTreeProduction136 (policyTree policy) (policyListTree rest)
+      castWord (by rw [List.reverse_cons]; exact unparsePolicyList_snoc rest.reverse policy)
+        (CedarVerified.parseTreeProduction136 (policyListTreeRev rest) (policyTree policy))
+
+noncomputable def policyListTree (policies : List PrintablePolicy) :
+    ParseTree (G := CedarVerified.grammarInst)
+      (.NT (⟨48, by omega⟩ : CedarVerified.NonTerminal)) (unparsePolicyList policies) :=
+  castWord (by rw [List.reverse_reverse]) (policyListTreeRev policies.reverse)
 
 noncomputable def policiesTree (policies : PrintablePolicies) :
     ParseTree (G := CedarVerified.grammarInst)
@@ -153,17 +176,29 @@ theorem policyTree_sem (policy : PrintablePolicy) :
     CedarVerified.parseTreeProduction139_sem]
   rfl
 
-theorem policyListTree_sem (policies : List PrintablePolicy) :
-    ptSem (policyListTree policies) = policies.map PrintablePolicy.toPolicy := by
-  induction policies with
+/-- Rewriting the word index of a parse tree does not change its semantics. -/
+theorem ptSem_cast {head : CedarVerified.grammarInst.Sym} {w w' : List Tok} (h : w = w')
+    (t : ParseTree (G := CedarVerified.grammarInst) head w) : ptSem (castWord h t) = ptSem t := by
+  subst h; rfl
+
+theorem policyListTreeRev_sem (rev : List PrintablePolicy) :
+    ptSem (policyListTreeRev rev) = (rev.reverse.map PrintablePolicy.toPolicy).toArray := by
+  induction rev with
   | nil =>
-      simp only [policyListTree, List.map_nil]
+      simp only [policyListTreeRev]
       erw [CedarVerified.parseTreeProduction135_sem]
       rfl
   | cons policy rest ih =>
-      simp only [policyListTree, List.map_cons]
+      simp only [policyListTreeRev]
+      rw [ptSem_cast]
       erw [CedarVerified.parseTreeProduction136_sem, policyTree_sem, ih]
+      simp [CedarVerified.semanticAction136]
       rfl
+
+theorem policyListTree_sem (policies : List PrintablePolicy) :
+    ptSem (policyListTree policies) = (policies.map PrintablePolicy.toPolicy).toArray := by
+  unfold policyListTree
+  rw [ptSem_cast, policyListTreeRev_sem, List.reverse_reverse]
 
 theorem policiesTree_sem (policies : PrintablePolicies) :
     ptSem (policiesTree policies) = policies.toPolicies := by

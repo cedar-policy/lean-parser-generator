@@ -38,7 +38,7 @@ inductive Expr where
   | len : Nat → Expr
   | neg : Expr → Expr
   | bin : Op → Expr → Expr → Expr
-  | call : String → List Expr → Expr
+  | call : String → Array Expr → Expr
   | cond : Expr → Expr → Option Expr → Expr
   | pair : Expr × Expr → Expr
   | triple : Expr × Expr × Expr → Expr

@@ -17,6 +17,13 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 
 ### Changed
 
+- The list macros (`list`, `nonempty_list`, `separated_list`, `separated_nonempty_list`)
+  are left-recursive and produce an `Array` in Lean and a `Vec` in Rust, instead of a
+  `List` and a `VecDeque`. Grammars whose actions take a macro list as a `List` need
+  `.toList` (Lean) or `.into()` (Rust, to a `VecDeque`). The LR stack no longer grows with
+  the length of a list.
+- `separated_list(sep, X)` no longer accepts a trailing separator (`a, b,`), as documented;
+  it is `ε` or `separated_nonempty_list(sep, X)`.
 - Generated Lean lexers read their actions from a table, `fastActs`, with
   `fastActs_agree` and `tokenize_eq_flat` proving the results unchanged. Lexing is
   11–15% faster on the benchmarks.

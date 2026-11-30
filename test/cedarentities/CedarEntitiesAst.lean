@@ -118,7 +118,7 @@ structure EntityInstance where
 /-- A named namespace block `'namespace' Path '{' … '}'`. -/
 structure EntitiesNamespace where
   name : Option String
-  instances : List (Annotated EntityInstance)
+  instances : Array (Annotated EntityInstance)
   deriving Repr, Inhabited, BEq
 
 /-- A top-level item: either a namespace block or a single top-level instance
@@ -131,7 +131,7 @@ inductive EntitiesDecl where
 
 /-- A whole entity-data file. -/
 structure Entities where
-  decls : List EntitiesDecl
+  decls : Array EntitiesDecl
   deriving Repr, Inhabited, BEq
 
 -- Helpers used by the grammar's semantic actions, kept out of the actions so

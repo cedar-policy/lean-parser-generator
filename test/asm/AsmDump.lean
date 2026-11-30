@@ -24,11 +24,9 @@ public import asm.AsmAst
 
 namespace Asm
 
-def sepBy (sep : String) : List String → String
-  | [] => ""
-  | x :: xs => xs.foldl (fun acc y => acc ++ sep ++ y) x
+def sepBy (sep : String) (xs : Array String) : String := sep.intercalate xs.toList
 
-def natList (xs : List Nat) : String := "[" ++ sepBy "," (xs.map toString) ++ "]"
+def natList (xs : Array Nat) : String := "[" ++ sepBy "," (xs.map toString) ++ "]"
 
 partial def Lit.render : Lit → String
   | .dec n => s!"d{n}"
@@ -80,20 +78,20 @@ def Section.lines : Section → List String
   | .arch x => [s!"arch {x}"]
   | .unit n => [s!"unit {n}"]
   | .entry x => [s!"entry {x}"]
-  | .buffers bs => "buffers" :: bs.map BufDecl.render
-  | .params bs => "params" :: bs.map BufDecl.render
-  | .temps bs => "temps" :: bs.map BufDecl.render
-  | .consts cs => "consts" :: cs.map fun c =>
-      s!"  const {c.name} {c.ty} {natList c.dims} {c.init.render}"
-  | .layout gs => "layout" :: gs.map fun g =>
-      s!"  grid {g.name} [{sepBy "," (g.rows.map natList)}]"
-  | .groups rs => "groups" :: rs.map fun r => s!"  row {natList r}"
-  | .settings ss => "settings" :: ss.map fun s => s!"  kv {s.key} {s.value.render}"
-  | .links ls => "links" :: ls.map fun l => s!"  link {l.name} {sepBy "+" l.members}"
-  | .code es => "code" :: es.toList.map Entry.render
+  | .buffers bs => "buffers" :: (bs.map BufDecl.render).toList
+  | .params bs => "params" :: (bs.map BufDecl.render).toList
+  | .temps bs => "temps" :: (bs.map BufDecl.render).toList
+  | .consts cs => "consts" :: (cs.map fun c =>
+      s!"  const {c.name} {c.ty} {natList c.dims} {c.init.render}").toList
+  | .layout gs => "layout" :: (gs.map fun g =>
+      s!"  grid {g.name} [{sepBy "," (g.rows.map natList)}]").toList
+  | .groups rs => "groups" :: (rs.map fun r => s!"  row {natList r}").toList
+  | .settings ss => "settings" :: (ss.map fun s => s!"  kv {s.key} {s.value.render}").toList
+  | .links ls => "links" :: (ls.map fun l => s!"  link {l.name} {sepBy "+" l.members}").toList
+  | .code es => "code" :: (es.map Entry.render).toList
 
 def render (p : Program) : String :=
-  String.join ((p.flatMap Section.lines).map (· ++ "\n"))
+  String.join ((p.toList.flatMap Section.lines).map (· ++ "\n"))
 
 /-- The number of code entries: the "records" of the benchmark. -/
 def Program.records (p : Program) : Nat :=

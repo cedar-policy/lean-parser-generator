@@ -129,7 +129,7 @@ grid :: Grid !!rust{crate::ast::Grid<'a>}
       { { name := n, rows := rs } }
       !!rust{ crate::ast::Grid { name: n, rows: rs } }
 
-row :: List Nat !!rust{std::collections::VecDeque<u64>}
+row :: Array Nat !!rust{Vec<u64>}
   | LBRACKET xs=separated_list(COMMA, NUM) RBRACKET { xs }
                             !!rust{ xs }
 

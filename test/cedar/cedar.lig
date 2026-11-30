@@ -106,8 +106,8 @@ def stripStringQuotes (value : String) : String :=
 
 -- Policies := { Policy }
 policies :: Policies !!rust{crate::cst::Policies}
-  | ps=list(policy)                              { Policies.mk ps }
-      !!rust{ crate::cst::Policies { policies: ps } }
+  | ps=list(policy)                              { Policies.mk ps.toList }
+      !!rust{ crate::cst::Policies { policies: ps.into() } }
 -- Annotation := '@' AnyIdent ('(' Str ')')?
 annotation :: Annotation !!rust{crate::cst::Annotation}
   | AT key=any_ident                            { Annotation.mk key none }
@@ -118,8 +118,8 @@ annotation :: Annotation !!rust{crate::cst::Annotation}
 -- Policy := Annotation* AnyIdent '(' Comma<VariableDef> ')' Cond* ';'
 policy :: Policy !!rust{crate::cst::Policy}
   | annotations=list(annotation) effect=any_ident LPAREN variables=variable_def_list RPAREN conds=list(cond) SEMICOLON
-      { Policy.policy (PolicyImpl.mk annotations effect variables conds) }
-      !!rust{ crate::cst::Policy::Policy(crate::cst::PolicyImpl { annotations: annotations, effect: effect, variables: variables, conds: conds }) }
+      { Policy.policy (PolicyImpl.mk annotations.toList effect variables conds.toList) }
+      !!rust{ crate::cst::Policy::Policy(crate::cst::PolicyImpl { annotations: annotations.into(), effect: effect, variables: variables, conds: conds.into() }) }
 
 -- Comma<VariableDef>, including an optional trailing comma
 variable_def_list :: List VariableDef !!rust{std::collections::VecDeque<crate::cst::VariableDef>}
@@ -193,8 +193,8 @@ and_tail :: List Relation !!rust{std::collections::VecDeque<crate::cst::Relation
 relation :: Relation !!rust{crate::cst::Relation}
   | target=add HAS field=add                    { Relation.has target field }
       !!rust{ crate::cst::Relation::Has(Box::new(target), Box::new(field)) }
-  | target=add HAS IF access=list(mem_access)    { Relation.has target (Cedar.Add.fromIdent .ifIdent access) }
-      !!rust{ crate::cst::Relation::Has(Box::new(target), Box::new(crate::cst::add_from_ident(crate::cst::Ident::IfIdent, access))) }
+  | target=add HAS IF access=list(mem_access)    { Relation.has target (Cedar.Add.fromIdent .ifIdent access.toList) }
+      !!rust{ crate::cst::Relation::Has(Box::new(target), Box::new(crate::cst::add_from_ident(crate::cst::Ident::IfIdent, access.into()))) }
   | target=add LIKE pattern=add                 { Relation.like target pattern }
       !!rust{ crate::cst::Relation::Like(Box::new(target), Box::new(pattern)) }
   | target=add IS entityType=add inEntity=opt_in_add
@@ -301,8 +301,8 @@ dash_more :: Unit !!rust{()}
 
 -- Member := Primary MemAccess*
 member :: Member !!rust{crate::cst::Member}
-  | item=primary access=list(mem_access)         { Member.mk item access }
-      !!rust{ crate::cst::Member::Mk(Box::new(item), access) }
+  | item=primary access=list(mem_access)         { Member.mk item access.toList }
+      !!rust{ crate::cst::Member::Mk(Box::new(item), access.into()) }
 mem_access :: MemAccess !!rust{crate::cst::MemAccess}
   | DOT field=any_ident                         { MemAccess.field field }
       !!rust{ crate::cst::MemAccess::Field(field) }

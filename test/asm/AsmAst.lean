@@ -50,14 +50,14 @@ inductive Operand where
   | symAddr : String → Nat → Operand
   | imm : Lit → Operand
   | sym : String → Operand
-  | tensor : String → List Ix → Operand
-  | regSet : List String → Operand
+  | tensor : String → Array Ix → Operand
+  | regSet : Array String → Operand
   deriving Inhabited
 
 structure Instr where
   op : String
   ty : Option String
-  args : List Operand
+  args : Array Operand
   deriving Inhabited
 
 inductive Entry where
@@ -74,26 +74,26 @@ inductive Value where
   | real : String → Value
   | str : String → Value
   | id : String → Value
-  | list : List Value → Value
+  | list : Array Value → Value
   deriving Inhabited
 
 structure BufDecl where
   name : String
   ty : String
-  dims : List Nat
+  dims : Array Nat
   place : Option String
   deriving Inhabited
 
 structure ConstDecl where
   name : String
   ty : String
-  dims : List Nat
+  dims : Array Nat
   init : Value
   deriving Inhabited
 
 structure Grid where
   name : String
-  rows : List (List Nat)
+  rows : Array (Array Nat)
   deriving Inhabited
 
 structure Setting where
@@ -103,24 +103,24 @@ structure Setting where
 
 structure Link where
   name : String
-  members : List String
+  members : Array String
   deriving Inhabited
 
 inductive Section where
   | arch : String → Section
   | unit : Nat → Section
   | entry : String → Section
-  | buffers : List BufDecl → Section
-  | params : List BufDecl → Section
-  | temps : List BufDecl → Section
-  | consts : List ConstDecl → Section
-  | layout : List Grid → Section
-  | groups : List (List Nat) → Section
-  | settings : List Setting → Section
-  | links : List Link → Section
+  | buffers : Array BufDecl → Section
+  | params : Array BufDecl → Section
+  | temps : Array BufDecl → Section
+  | consts : Array ConstDecl → Section
+  | layout : Array Grid → Section
+  | groups : Array (Array Nat) → Section
+  | settings : Array Setting → Section
+  | links : Array Link → Section
   | code : Array Entry → Section
   deriving Inhabited
 
-abbrev Program := List Section
+abbrev Program := Array Section
 
 end Asm

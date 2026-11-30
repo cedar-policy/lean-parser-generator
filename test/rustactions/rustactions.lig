@@ -1,6 +1,6 @@
 -- Test fixture for Rust actions (`!!rust{…}`): the Lean actions build `RustActions.*` values,
 -- the Rust ones build the hand-written `rust/src/ast.rs`, borrowing strings from the source.
--- `separated_list(…)` is a macro: its Rust counterpart is a `VecDeque` (docs/RUST_PARSER.md, D21).
+-- `separated_list(…)` is a macro: its Rust counterpart is a `Vec` (docs/RUST_PARSER.md, D21).
 %header {
 import rustactions.RustActionsAst
 open RustActions

@@ -35,7 +35,7 @@ inductive V where
   | v2 : BufDecl → V
   | v3 : ConstDecl → V
   | v4 : Grid → V
-  | v5 : List Nat → V
+  | v5 : Array Nat → V
   | v6 : Setting → V
   | v7 : Value → V
   | v8 : Link → V
@@ -45,19 +45,19 @@ inductive V where
   | v12 : Operand → V
   | v13 : Lit → V
   | v14 : Ix → V
-  | v15 : List (Section) → V
-  | v16 : List (BufDecl) → V
-  | v17 : List (ConstDecl) → V
-  | v18 : List (Grid) → V
-  | v19 : List (List Nat) → V
-  | v20 : List (Setting) → V
-  | v21 : List (Link) → V
-  | v22 : List (Nat) → V
+  | v15 : Array (Section) → V
+  | v16 : Array (BufDecl) → V
+  | v17 : Array (ConstDecl) → V
+  | v18 : Array (Grid) → V
+  | v19 : Array (Array Nat) → V
+  | v20 : Array (Setting) → V
+  | v21 : Array (Link) → V
+  | v22 : Array (Nat) → V
   | v23 : Option (String) → V
-  | v24 : List (Value) → V
-  | v25 : List (String) → V
-  | v26 : List (Operand) → V
-  | v27 : List (Ix) → V
+  | v24 : Array (Value) → V
+  | v25 : Array (String) → V
+  | v26 : Array (Operand) → V
+  | v27 : Array (Ix) → V
   | v28 : String → V
   | v29 : Nat → V
   deriving Inhabited
@@ -210,45 +210,54 @@ def semS : Nat → List VP → Runtime.Span
   | 53, [(x_span, .v28 x)] => x_span
   | 54, [(n_span, .v29 n)] => n_span
   | 55, [] => Runtime.Span.dummy
-  | 56, [(x_span, .v1 x), (xs_span, .v15 xs)] => Runtime.Span.merge x_span xs_span
+  | 56, [(xs_span, .v15 xs), (x_span, .v1 x)] => Runtime.Span.merge xs_span x_span
   | 57, [] => Runtime.Span.dummy
-  | 58, [(x_span, .v2 x)] => x_span
-  | 59, [(x_span, .v2 x), (__s1, _), (xs_span, .v16 xs)] => Runtime.Span.merge x_span xs_span
-  | 60, [] => Runtime.Span.dummy
-  | 61, [(x_span, .v3 x)] => x_span
-  | 62, [(x_span, .v3 x), (__s1, _), (xs_span, .v17 xs)] => Runtime.Span.merge x_span xs_span
-  | 63, [] => Runtime.Span.dummy
-  | 64, [(x_span, .v4 x)] => x_span
-  | 65, [(x_span, .v4 x), (__s1, _), (xs_span, .v18 xs)] => Runtime.Span.merge x_span xs_span
-  | 66, [] => Runtime.Span.dummy
-  | 67, [(x_span, .v5 x)] => x_span
-  | 68, [(x_span, .v5 x), (__s1, _), (xs_span, .v19 xs)] => Runtime.Span.merge x_span xs_span
+  | 58, [(xs_span, .v16 xs)] => xs_span
+  | 59, [(x_span, .v2 x)] => x_span
+  | 60, [(xs_span, .v16 xs), (__s1, _), (x_span, .v2 x)] => Runtime.Span.merge xs_span x_span
+  | 61, [] => Runtime.Span.dummy
+  | 62, [(xs_span, .v17 xs)] => xs_span
+  | 63, [(x_span, .v3 x)] => x_span
+  | 64, [(xs_span, .v17 xs), (__s1, _), (x_span, .v3 x)] => Runtime.Span.merge xs_span x_span
+  | 65, [] => Runtime.Span.dummy
+  | 66, [(xs_span, .v18 xs)] => xs_span
+  | 67, [(x_span, .v4 x)] => x_span
+  | 68, [(xs_span, .v18 xs), (__s1, _), (x_span, .v4 x)] => Runtime.Span.merge xs_span x_span
   | 69, [] => Runtime.Span.dummy
-  | 70, [(x_span, .v6 x)] => x_span
-  | 71, [(x_span, .v6 x), (__s1, _), (xs_span, .v20 xs)] => Runtime.Span.merge x_span xs_span
-  | 72, [] => Runtime.Span.dummy
-  | 73, [(x_span, .v8 x)] => x_span
-  | 74, [(x_span, .v8 x), (__s1, _), (xs_span, .v21 xs)] => Runtime.Span.merge x_span xs_span
-  | 75, [] => Runtime.Span.dummy
-  | 76, [(x_span, .v29 x)] => x_span
-  | 77, [(x_span, .v29 x), (__s1, _), (xs_span, .v22 xs)] => Runtime.Span.merge x_span xs_span
-  | 78, [] => Runtime.Span.dummy
-  | 79, [(x_span, .v28 x)] => x_span
-  | 80, [] => Runtime.Span.dummy
-  | 81, [(x_span, .v7 x)] => x_span
-  | 82, [(x_span, .v7 x), (__s1, _), (xs_span, .v24 xs)] => Runtime.Span.merge x_span xs_span
-  | 83, [(x_span, .v28 x)] => x_span
-  | 84, [(x_span, .v28 x), (__s1, _), (xs_span, .v25 xs)] => Runtime.Span.merge x_span xs_span
+  | 70, [(xs_span, .v19 xs)] => xs_span
+  | 71, [(x_span, .v5 x)] => x_span
+  | 72, [(xs_span, .v19 xs), (__s1, _), (x_span, .v5 x)] => Runtime.Span.merge xs_span x_span
+  | 73, [] => Runtime.Span.dummy
+  | 74, [(xs_span, .v20 xs)] => xs_span
+  | 75, [(x_span, .v6 x)] => x_span
+  | 76, [(xs_span, .v20 xs), (__s1, _), (x_span, .v6 x)] => Runtime.Span.merge xs_span x_span
+  | 77, [] => Runtime.Span.dummy
+  | 78, [(xs_span, .v21 xs)] => xs_span
+  | 79, [(x_span, .v8 x)] => x_span
+  | 80, [(xs_span, .v21 xs), (__s1, _), (x_span, .v8 x)] => Runtime.Span.merge xs_span x_span
+  | 81, [] => Runtime.Span.dummy
+  | 82, [(xs_span, .v22 xs)] => xs_span
+  | 83, [(x_span, .v29 x)] => x_span
+  | 84, [(xs_span, .v22 xs), (__s1, _), (x_span, .v29 x)] => Runtime.Span.merge xs_span x_span
   | 85, [] => Runtime.Span.dummy
   | 86, [(x_span, .v28 x)] => x_span
   | 87, [] => Runtime.Span.dummy
-  | 88, [(x_span, .v12 x)] => x_span
-  | 89, [(x_span, .v12 x), (__s1, _), (xs_span, .v26 xs)] => Runtime.Span.merge x_span xs_span
-  | 90, [(x_span, .v14 x)] => x_span
-  | 91, [(x_span, .v14 x), (__s1, _), (xs_span, .v27 xs)] => Runtime.Span.merge x_span xs_span
-  | 92, [(x_span, .v28 x)] => x_span
-  | 93, [(x_span, .v28 x), (__s1, _), (xs_span, .v25 xs)] => Runtime.Span.merge x_span xs_span
-  | 94, [x, _] => x.1
+  | 88, [(xs_span, .v24 xs)] => xs_span
+  | 89, [(x_span, .v7 x)] => x_span
+  | 90, [(xs_span, .v24 xs), (__s1, _), (x_span, .v7 x)] => Runtime.Span.merge xs_span x_span
+  | 91, [(x_span, .v28 x)] => x_span
+  | 92, [(xs_span, .v25 xs), (__s1, _), (x_span, .v28 x)] => Runtime.Span.merge xs_span x_span
+  | 93, [] => Runtime.Span.dummy
+  | 94, [(x_span, .v28 x)] => x_span
+  | 95, [] => Runtime.Span.dummy
+  | 96, [(xs_span, .v26 xs)] => xs_span
+  | 97, [(x_span, .v12 x)] => x_span
+  | 98, [(xs_span, .v26 xs), (__s1, _), (x_span, .v12 x)] => Runtime.Span.merge xs_span x_span
+  | 99, [(x_span, .v14 x)] => x_span
+  | 100, [(xs_span, .v27 xs), (__s1, _), (x_span, .v14 x)] => Runtime.Span.merge xs_span x_span
+  | 101, [(x_span, .v28 x)] => x_span
+  | 102, [(xs_span, .v25 xs), (__s1, _), (x_span, .v28 x)] => Runtime.Span.merge xs_span x_span
+  | 103, [x, _] => x.1
   | _, _ => Runtime.Span.dummy
 
 def semV : Nat → List V → V
@@ -307,46 +316,55 @@ def semV : Nat → List V → V
   | 52, [.v28 r] => .v14 (Ix.reg r)
   | 53, [.v28 x] => .v14 (Ix.var x)
   | 54, [.v29 n] => .v14 (Ix.lit n)
-  | 55, [] => .v15 ([])
-  | 56, [.v1 x, .v15 xs] => .v15 (x :: xs)
-  | 57, [] => .v16 ([])
-  | 58, [.v2 x] => .v16 ([x])
-  | 59, [.v2 x, _, .v16 xs] => .v16 (x :: xs)
-  | 60, [] => .v17 ([])
-  | 61, [.v3 x] => .v17 ([x])
-  | 62, [.v3 x, _, .v17 xs] => .v17 (x :: xs)
-  | 63, [] => .v18 ([])
-  | 64, [.v4 x] => .v18 ([x])
-  | 65, [.v4 x, _, .v18 xs] => .v18 (x :: xs)
-  | 66, [] => .v19 ([])
-  | 67, [.v5 x] => .v19 ([x])
-  | 68, [.v5 x, _, .v19 xs] => .v19 (x :: xs)
-  | 69, [] => .v20 ([])
-  | 70, [.v6 x] => .v20 ([x])
-  | 71, [.v6 x, _, .v20 xs] => .v20 (x :: xs)
-  | 72, [] => .v21 ([])
-  | 73, [.v8 x] => .v21 ([x])
-  | 74, [.v8 x, _, .v21 xs] => .v21 (x :: xs)
-  | 75, [] => .v22 ([])
-  | 76, [.v29 x] => .v22 ([x])
-  | 77, [.v29 x, _, .v22 xs] => .v22 (x :: xs)
-  | 78, [] => .v23 (none)
-  | 79, [.v28 x] => .v23 (some x)
-  | 80, [] => .v24 ([])
-  | 81, [.v7 x] => .v24 ([x])
-  | 82, [.v7 x, _, .v24 xs] => .v24 (x :: xs)
-  | 83, [.v28 x] => .v25 ([x])
-  | 84, [.v28 x, _, .v25 xs] => .v25 (x :: xs)
+  | 55, [] => .v15 (#[])
+  | 56, [.v15 xs, .v1 x] => .v15 (xs.push x)
+  | 57, [] => .v16 (#[])
+  | 58, [.v16 xs] => .v16 (xs)
+  | 59, [.v2 x] => .v16 ((Array.emptyWithCapacity 4).push x)
+  | 60, [.v16 xs, _, .v2 x] => .v16 (xs.push x)
+  | 61, [] => .v17 (#[])
+  | 62, [.v17 xs] => .v17 (xs)
+  | 63, [.v3 x] => .v17 ((Array.emptyWithCapacity 4).push x)
+  | 64, [.v17 xs, _, .v3 x] => .v17 (xs.push x)
+  | 65, [] => .v18 (#[])
+  | 66, [.v18 xs] => .v18 (xs)
+  | 67, [.v4 x] => .v18 ((Array.emptyWithCapacity 4).push x)
+  | 68, [.v18 xs, _, .v4 x] => .v18 (xs.push x)
+  | 69, [] => .v19 (#[])
+  | 70, [.v19 xs] => .v19 (xs)
+  | 71, [.v5 x] => .v19 ((Array.emptyWithCapacity 4).push x)
+  | 72, [.v19 xs, _, .v5 x] => .v19 (xs.push x)
+  | 73, [] => .v20 (#[])
+  | 74, [.v20 xs] => .v20 (xs)
+  | 75, [.v6 x] => .v20 ((Array.emptyWithCapacity 4).push x)
+  | 76, [.v20 xs, _, .v6 x] => .v20 (xs.push x)
+  | 77, [] => .v21 (#[])
+  | 78, [.v21 xs] => .v21 (xs)
+  | 79, [.v8 x] => .v21 ((Array.emptyWithCapacity 4).push x)
+  | 80, [.v21 xs, _, .v8 x] => .v21 (xs.push x)
+  | 81, [] => .v22 (#[])
+  | 82, [.v22 xs] => .v22 (xs)
+  | 83, [.v29 x] => .v22 ((Array.emptyWithCapacity 4).push x)
+  | 84, [.v22 xs, _, .v29 x] => .v22 (xs.push x)
   | 85, [] => .v23 (none)
   | 86, [.v28 x] => .v23 (some x)
-  | 87, [] => .v26 ([])
-  | 88, [.v12 x] => .v26 ([x])
-  | 89, [.v12 x, _, .v26 xs] => .v26 (x :: xs)
-  | 90, [.v14 x] => .v27 ([x])
-  | 91, [.v14 x, _, .v27 xs] => .v27 (x :: xs)
-  | 92, [.v28 x] => .v25 ([x])
-  | 93, [.v28 x, _, .v25 xs] => .v25 (x :: xs)
-  | 94, [x, _] => x
+  | 87, [] => .v24 (#[])
+  | 88, [.v24 xs] => .v24 (xs)
+  | 89, [.v7 x] => .v24 ((Array.emptyWithCapacity 4).push x)
+  | 90, [.v24 xs, _, .v7 x] => .v24 (xs.push x)
+  | 91, [.v28 x] => .v25 ((Array.emptyWithCapacity 4).push x)
+  | 92, [.v25 xs, _, .v28 x] => .v25 (xs.push x)
+  | 93, [] => .v23 (none)
+  | 94, [.v28 x] => .v23 (some x)
+  | 95, [] => .v26 (#[])
+  | 96, [.v26 xs] => .v26 (xs)
+  | 97, [.v12 x] => .v26 ((Array.emptyWithCapacity 4).push x)
+  | 98, [.v26 xs, _, .v12 x] => .v26 (xs.push x)
+  | 99, [.v14 x] => .v27 ((Array.emptyWithCapacity 4).push x)
+  | 100, [.v27 xs, _, .v14 x] => .v27 (xs.push x)
+  | 101, [.v28 x] => .v25 ((Array.emptyWithCapacity 4).push x)
+  | 102, [.v25 xs, _, .v28 x] => .v25 (xs.push x)
+  | 103, [x, _] => x
   | _, _ => .unit ()
 
 def sem (p : Nat) (args : List VP) : VP :=
@@ -368,7 +386,7 @@ inductive Stk where
   | c2 (st : Nat) (b e : String.Pos.Raw) (x : BufDecl) (tl : Stk)
   | c3 (st : Nat) (b e : String.Pos.Raw) (x : ConstDecl) (tl : Stk)
   | c4 (st : Nat) (b e : String.Pos.Raw) (x : Grid) (tl : Stk)
-  | c5 (st : Nat) (b e : String.Pos.Raw) (x : List Nat) (tl : Stk)
+  | c5 (st : Nat) (b e : String.Pos.Raw) (x : Array Nat) (tl : Stk)
   | c6 (st : Nat) (b e : String.Pos.Raw) (x : Setting) (tl : Stk)
   | c7 (st : Nat) (b e : String.Pos.Raw) (x : Value) (tl : Stk)
   | c8 (st : Nat) (b e : String.Pos.Raw) (x : Link) (tl : Stk)
@@ -378,19 +396,19 @@ inductive Stk where
   | c12 (st : Nat) (b e : String.Pos.Raw) (x : Operand) (tl : Stk)
   | c13 (st : Nat) (b e : String.Pos.Raw) (x : Lit) (tl : Stk)
   | c14 (st : Nat) (b e : String.Pos.Raw) (x : Ix) (tl : Stk)
-  | c15 (st : Nat) (b e : String.Pos.Raw) (x : List (Section)) (tl : Stk)
-  | c16 (st : Nat) (b e : String.Pos.Raw) (x : List (BufDecl)) (tl : Stk)
-  | c17 (st : Nat) (b e : String.Pos.Raw) (x : List (ConstDecl)) (tl : Stk)
-  | c18 (st : Nat) (b e : String.Pos.Raw) (x : List (Grid)) (tl : Stk)
-  | c19 (st : Nat) (b e : String.Pos.Raw) (x : List (List Nat)) (tl : Stk)
-  | c20 (st : Nat) (b e : String.Pos.Raw) (x : List (Setting)) (tl : Stk)
-  | c21 (st : Nat) (b e : String.Pos.Raw) (x : List (Link)) (tl : Stk)
-  | c22 (st : Nat) (b e : String.Pos.Raw) (x : List (Nat)) (tl : Stk)
+  | c15 (st : Nat) (b e : String.Pos.Raw) (x : Array (Section)) (tl : Stk)
+  | c16 (st : Nat) (b e : String.Pos.Raw) (x : Array (BufDecl)) (tl : Stk)
+  | c17 (st : Nat) (b e : String.Pos.Raw) (x : Array (ConstDecl)) (tl : Stk)
+  | c18 (st : Nat) (b e : String.Pos.Raw) (x : Array (Grid)) (tl : Stk)
+  | c19 (st : Nat) (b e : String.Pos.Raw) (x : Array (Array Nat)) (tl : Stk)
+  | c20 (st : Nat) (b e : String.Pos.Raw) (x : Array (Setting)) (tl : Stk)
+  | c21 (st : Nat) (b e : String.Pos.Raw) (x : Array (Link)) (tl : Stk)
+  | c22 (st : Nat) (b e : String.Pos.Raw) (x : Array (Nat)) (tl : Stk)
   | c23 (st : Nat) (b e : String.Pos.Raw) (x : Option (String)) (tl : Stk)
-  | c24 (st : Nat) (b e : String.Pos.Raw) (x : List (Value)) (tl : Stk)
-  | c25 (st : Nat) (b e : String.Pos.Raw) (x : List (String)) (tl : Stk)
-  | c26 (st : Nat) (b e : String.Pos.Raw) (x : List (Operand)) (tl : Stk)
-  | c27 (st : Nat) (b e : String.Pos.Raw) (x : List (Ix)) (tl : Stk)
+  | c24 (st : Nat) (b e : String.Pos.Raw) (x : Array (Value)) (tl : Stk)
+  | c25 (st : Nat) (b e : String.Pos.Raw) (x : Array (String)) (tl : Stk)
+  | c26 (st : Nat) (b e : String.Pos.Raw) (x : Array (Operand)) (tl : Stk)
+  | c27 (st : Nat) (b e : String.Pos.Raw) (x : Array (Ix)) (tl : Stk)
   | c28 (st : Nat) (b e : String.Pos.Raw) (x : String) (tl : Stk)
   | c29 (st : Nat) (b e : String.Pos.Raw) (x : Nat) (tl : Stk)
 
@@ -605,705 +623,759 @@ instance stackOps : Runtime.Exec.StackOps V Tok Stk where
   ofList := Stk.ofList
 
 def actionCells : Array (Nat × Runtime.Exec.Act) :=
-  #[(0, .shift 2), (1, .shift 3), (2, .shift 5), (3, .shift 6), (4, .shift 7), (5, .shift 9), (6, .shift 10),
-    (7, .shift 11), (8, .shift 12), (9, .shift 8), (10, .shift 4), (11, .shift 13), (40, .reduce 55),
-    (81, .reduce 0), (107, .shift 16), (161, .shift 17), (189, .shift 18), (219, .shift 19), (260, .shift 20),
-    (301, .shift 21), (342, .shift 22), (383, .shift 23), (424, .shift 24), (465, .shift 25), (506, .shift 26),
-    (533, .reduce 27), (534, .reduce 27), (535, .reduce 27), (536, .reduce 27), (537, .reduce 27),
-    (538, .reduce 27), (539, .reduce 27), (540, .reduce 27), (541, .reduce 27), (542, .reduce 27),
-    (543, .reduce 27), (544, .reduce 27), (545, .reduce 27), (546, .reduce 27), (559, .reduce 27),
-    (560, .reduce 27), (573, .reduce 27), (574, .shift 2), (575, .shift 3), (576, .shift 5), (577, .shift 6),
-    (578, .shift 7), (579, .shift 9), (580, .shift 10), (581, .shift 11), (582, .shift 12), (583, .shift 8),
-    (584, .shift 4), (585, .shift 13), (614, .reduce 55), (655, .shift 29), (656, .reduce 1), (657, .reduce 1),
-    (658, .reduce 1), (659, .reduce 1), (660, .reduce 1), (661, .reduce 1), (662, .reduce 1), (663, .reduce 1),
-    (664, .reduce 1), (665, .reduce 1), (666, .reduce 1), (667, .reduce 1), (696, .reduce 1), (697, .reduce 2),
-    (698, .reduce 2), (699, .reduce 2), (700, .reduce 2), (701, .reduce 2), (702, .reduce 2), (703, .reduce 2),
-    (704, .reduce 2), (705, .reduce 2), (706, .reduce 2), (707, .reduce 2), (708, .reduce 2), (737, .reduce 2),
-    (738, .reduce 3), (739, .reduce 3), (740, .reduce 3), (741, .reduce 3), (742, .reduce 3), (743, .reduce 3),
-    (744, .reduce 3), (745, .reduce 3), (746, .reduce 3), (747, .reduce 3), (748, .reduce 3), (749, .reduce 3),
-    (778, .reduce 3), (794, .reduce 57), (804, .shift 31), (835, .reduce 57), (845, .shift 31), (876, .reduce 57),
-    (886, .shift 31), (917, .reduce 60), (927, .shift 36), (958, .reduce 63), (968, .shift 39), (999, .reduce 66),
-    (1000, .shift 42), (1040, .reduce 69), (1050, .shift 45), (1081, .reduce 72), (1091, .shift 48),
-    (1107, .reduce 12), (1108, .reduce 12), (1109, .reduce 12), (1110, .reduce 12), (1111, .reduce 12),
-    (1112, .reduce 12), (1113, .reduce 12), (1114, .reduce 12), (1115, .reduce 12), (1116, .reduce 12),
-    (1117, .reduce 12), (1118, .reduce 12), (1119, .shift 52), (1120, .shift 53), (1133, .shift 55),
-    (1134, .shift 51), (1147, .reduce 12), (1188, .reduce 56), (1189, .reduce 94), (1190, .reduce 94),
-    (1191, .reduce 94), (1192, .reduce 94), (1193, .reduce 94), (1194, .reduce 94), (1195, .reduce 94),
-    (1196, .reduce 94), (1197, .reduce 94), (1198, .reduce 94), (1199, .reduce 94), (1200, .reduce 94),
-    (1201, .reduce 94), (1202, .reduce 94), (1203, .reduce 94), (1204, .reduce 94), (1205, .reduce 94),
-    (1206, .reduce 94), (1207, .reduce 94), (1208, .reduce 94), (1209, .reduce 94), (1210, .reduce 94),
-    (1211, .reduce 94), (1212, .reduce 94), (1213, .reduce 94), (1214, .reduce 94), (1215, .reduce 94),
-    (1216, .reduce 94), (1217, .reduce 94), (1218, .reduce 94), (1219, .reduce 94), (1220, .reduce 94),
-    (1221, .reduce 94), (1222, .reduce 94), (1223, .reduce 94), (1224, .reduce 94), (1225, .reduce 94),
-    (1226, .reduce 94), (1227, .reduce 94), (1228, .reduce 94), (1229, .reduce 94), (1245, .shift 56),
-    (1290, .shift 57), (1327, .reduce 58), (1330, .shift 58), (1368, .shift 59), (1409, .shift 60),
-    (1450, .shift 61), (1495, .shift 62), (1532, .reduce 61), (1535, .shift 63), (1573, .shift 64),
-    (1619, .shift 65), (1655, .reduce 64), (1658, .shift 66), (1696, .shift 67), (1739, .reduce 75),
-    (1760, .shift 69), (1778, .reduce 67), (1780, .reduce 67), (1781, .shift 70), (1819, .shift 71),
-    (1865, .shift 72), (1901, .reduce 70), (1904, .shift 73), (1942, .shift 74), (1987, .shift 75),
-    (2024, .reduce 73), (2027, .shift 76), (2050, .reduce 26), (2051, .reduce 26), (2052, .reduce 26),
-    (2053, .reduce 26), (2054, .reduce 26), (2055, .reduce 26), (2056, .reduce 26), (2057, .reduce 26),
-    (2058, .reduce 26), (2059, .reduce 26), (2060, .reduce 26), (2061, .reduce 26), (2062, .reduce 26),
-    (2063, .reduce 26), (2076, .reduce 26), (2077, .reduce 26), (2090, .reduce 26), (2091, .reduce 28),
-    (2092, .reduce 28), (2093, .reduce 28), (2094, .reduce 28), (2095, .reduce 28), (2096, .reduce 28),
-    (2097, .reduce 28), (2098, .reduce 28), (2099, .reduce 28), (2100, .reduce 28), (2101, .reduce 28),
-    (2102, .reduce 28), (2103, .reduce 28), (2104, .reduce 28), (2117, .reduce 28), (2118, .reduce 28),
-    (2131, .reduce 28), (2170, .shift 77), (2211, .shift 78), (2214, .reduce 31), (2215, .reduce 31),
-    (2216, .reduce 31), (2217, .reduce 31), (2218, .reduce 31), (2219, .reduce 31), (2220, .reduce 31),
-    (2221, .reduce 31), (2222, .reduce 31), (2223, .reduce 31), (2224, .reduce 31), (2225, .reduce 31),
-    (2226, .reduce 31), (2227, .reduce 31), (2240, .reduce 31), (2241, .reduce 31), (2254, .reduce 31),
-    (2255, .reduce 85), (2256, .reduce 85), (2257, .reduce 85), (2258, .reduce 85), (2259, .reduce 85),
-    (2260, .reduce 85), (2261, .reduce 85), (2262, .reduce 85), (2263, .reduce 85), (2264, .reduce 85),
-    (2265, .reduce 85), (2266, .reduce 85), (2267, .reduce 85), (2268, .reduce 85), (2269, .reduce 85),
-    (2277, .reduce 85), (2279, .reduce 85), (2280, .reduce 85), (2281, .reduce 85), (2282, .reduce 85),
-    (2283, .shift 80), (2284, .reduce 85), (2285, .reduce 85), (2286, .reduce 85), (2287, .reduce 85),
-    (2288, .reduce 85), (2289, .reduce 85), (2290, .reduce 85), (2291, .reduce 85), (2293, .reduce 85),
-    (2295, .reduce 85), (2296, .reduce 4), (2297, .reduce 4), (2298, .reduce 4), (2299, .reduce 4),
-    (2300, .reduce 4), (2301, .reduce 4), (2302, .reduce 4), (2303, .reduce 4), (2304, .reduce 4),
-    (2305, .reduce 4), (2306, .reduce 4), (2307, .reduce 4), (2336, .reduce 4), (2365, .shift 81),
-    (2393, .reduce 57), (2403, .shift 31), (2419, .reduce 5), (2420, .reduce 5), (2421, .reduce 5),
-    (2422, .reduce 5), (2423, .reduce 5), (2424, .reduce 5), (2425, .reduce 5), (2426, .reduce 5),
-    (2427, .reduce 5), (2428, .reduce 5), (2429, .reduce 5), (2430, .reduce 5), (2459, .reduce 5),
-    (2460, .reduce 6), (2461, .reduce 6), (2462, .reduce 6), (2463, .reduce 6), (2464, .reduce 6),
-    (2465, .reduce 6), (2466, .reduce 6), (2467, .reduce 6), (2468, .reduce 6), (2469, .reduce 6),
-    (2470, .reduce 6), (2471, .reduce 6), (2500, .reduce 6), (2501, .reduce 7), (2502, .reduce 7),
-    (2503, .reduce 7), (2504, .reduce 7), (2505, .reduce 7), (2506, .reduce 7), (2507, .reduce 7),
-    (2508, .reduce 7), (2509, .reduce 7), (2510, .reduce 7), (2511, .reduce 7), (2512, .reduce 7),
-    (2541, .reduce 7), (2570, .shift 83), (2598, .reduce 60), (2608, .shift 36), (2624, .reduce 8),
-    (2625, .reduce 8), (2626, .reduce 8), (2627, .reduce 8), (2628, .reduce 8), (2629, .reduce 8),
-    (2630, .reduce 8), (2631, .reduce 8), (2632, .reduce 8), (2633, .reduce 8), (2634, .reduce 8),
-    (2635, .reduce 8), (2664, .reduce 8), (2681, .shift 85), (2721, .reduce 63), (2731, .shift 39),
-    (2747, .reduce 9), (2748, .reduce 9), (2749, .reduce 9), (2750, .reduce 9), (2751, .reduce 9),
-    (2752, .reduce 9), (2753, .reduce 9), (2754, .reduce 9), (2755, .reduce 9), (2756, .reduce 9),
-    (2757, .reduce 9), (2758, .reduce 9), (2787, .reduce 9), (2805, .shift 87), (2846, .reduce 76),
-    (2847, .shift 88), (2885, .reduce 66), (2886, .shift 42), (2887, .reduce 66), (2911, .reduce 10),
-    (2912, .reduce 10), (2913, .reduce 10), (2914, .reduce 10), (2915, .reduce 10), (2916, .reduce 10),
-    (2917, .reduce 10), (2918, .reduce 10), (2919, .reduce 10), (2920, .reduce 10), (2921, .reduce 10),
-    (2922, .reduce 10), (2951, .reduce 10), (2966, .shift 97), (2974, .shift 92), (2977, .shift 96),
-    (2986, .shift 93), (2988, .shift 94), (2989, .shift 95), (2990, .shift 91), (3008, .reduce 69),
-    (3018, .shift 45), (3034, .reduce 11), (3035, .reduce 11), (3036, .reduce 11), (3037, .reduce 11),
-    (3038, .reduce 11), (3039, .reduce 11), (3040, .reduce 11), (3041, .reduce 11), (3042, .reduce 11),
-    (3043, .reduce 11), (3044, .reduce 11), (3045, .reduce 11), (3074, .reduce 11), (3100, .shift 100),
-    (3131, .reduce 72), (3141, .shift 48), (3157, .reduce 29), (3158, .reduce 29), (3159, .reduce 29),
-    (3160, .reduce 29), (3161, .reduce 29), (3162, .reduce 29), (3163, .reduce 29), (3164, .reduce 29),
-    (3165, .reduce 29), (3166, .reduce 29), (3167, .reduce 29), (3168, .reduce 29), (3169, .reduce 29),
-    (3170, .reduce 29), (3183, .reduce 29), (3184, .reduce 29), (3197, .reduce 29), (3198, .reduce 30),
-    (3199, .reduce 30), (3200, .reduce 30), (3201, .reduce 30), (3202, .reduce 30), (3203, .reduce 30),
-    (3204, .reduce 30), (3205, .reduce 30), (3206, .reduce 30), (3207, .reduce 30), (3208, .reduce 30),
-    (3209, .reduce 30), (3210, .reduce 30), (3211, .reduce 30), (3224, .reduce 30), (3225, .reduce 30),
-    (3238, .reduce 30), (3239, .reduce 87), (3240, .reduce 87), (3241, .reduce 87), (3242, .reduce 87),
-    (3243, .reduce 87), (3244, .reduce 87), (3245, .reduce 87), (3246, .reduce 87), (3247, .reduce 87),
-    (3248, .reduce 87), (3249, .reduce 87), (3250, .reduce 87), (3251, .reduce 87), (3252, .reduce 87),
-    (3253, .shift 111), (3261, .shift 116), (3263, .shift 108), (3264, .shift 110), (3265, .reduce 87),
-    (3266, .reduce 87), (3268, .shift 103), (3269, .shift 104), (3270, .shift 105), (3271, .shift 106),
-    (3272, .shift 107), (3273, .shift 113), (3274, .shift 114), (3275, .shift 115), (3277, .shift 112),
-    (3279, .reduce 87), (3280, .reduce 86), (3281, .reduce 86), (3282, .reduce 86), (3283, .reduce 86),
-    (3284, .reduce 86), (3285, .reduce 86), (3286, .reduce 86), (3287, .reduce 86), (3288, .reduce 86),
-    (3289, .reduce 86), (3290, .reduce 86), (3291, .reduce 86), (3292, .reduce 86), (3293, .reduce 86),
-    (3294, .reduce 86), (3302, .reduce 86), (3304, .reduce 86), (3305, .reduce 86), (3306, .reduce 86),
-    (3307, .reduce 86), (3309, .reduce 86), (3310, .reduce 86), (3311, .reduce 86), (3312, .reduce 86),
-    (3313, .reduce 86), (3314, .reduce 86), (3315, .reduce 86), (3316, .reduce 86), (3318, .reduce 86),
-    (3320, .reduce 86), (3337, .shift 118), (3377, .reduce 59), (3419, .shift 119), (3459, .reduce 62),
-    (3501, .shift 42), (3502, .reduce 66), (3541, .reduce 65), (3582, .reduce 16), (3584, .reduce 16),
-    (3585, .reduce 16), (3625, .reduce 75), (3646, .shift 69), (3664, .reduce 68), (3666, .reduce 68),
-    (3705, .reduce 17), (3708, .reduce 17), (3746, .reduce 18), (3749, .reduce 18), (3810, .shift 122),
-    (3828, .reduce 20), (3831, .reduce 20), (3869, .reduce 21), (3872, .reduce 21), (3910, .reduce 22),
-    (3913, .reduce 22), (3951, .reduce 23), (3954, .reduce 23), (3991, .shift 97), (3992, .reduce 80),
-    (3999, .shift 92), (4002, .shift 96), (4011, .shift 93), (4013, .shift 94), (4014, .shift 95),
-    (4015, .shift 91), (4033, .reduce 71), (4074, .reduce 25), (4077, .reduce 25), (4115, .reduce 83),
-    (4118, .reduce 83), (4121, .shift 125), (4156, .reduce 74), (4182, .reduce 32), (4183, .reduce 32),
-    (4184, .reduce 32), (4185, .reduce 32), (4186, .reduce 32), (4187, .reduce 32), (4188, .reduce 32),
-    (4189, .reduce 32), (4190, .reduce 32), (4191, .reduce 32), (4192, .reduce 32), (4193, .reduce 32),
-    (4194, .reduce 32), (4195, .reduce 32), (4208, .reduce 32), (4209, .reduce 32), (4222, .reduce 32),
-    (4223, .reduce 33), (4224, .reduce 33), (4225, .reduce 33), (4226, .reduce 33), (4227, .reduce 33),
-    (4228, .reduce 33), (4229, .reduce 33), (4230, .reduce 33), (4231, .reduce 33), (4232, .reduce 33),
-    (4233, .reduce 33), (4234, .reduce 33), (4235, .reduce 33), (4236, .reduce 33), (4241, .reduce 33),
-    (4249, .reduce 33), (4250, .reduce 33), (4263, .reduce 33), (4264, .reduce 34), (4265, .reduce 34),
-    (4266, .reduce 34), (4267, .reduce 34), (4268, .reduce 34), (4269, .reduce 34), (4270, .reduce 34),
-    (4271, .reduce 34), (4272, .reduce 34), (4273, .reduce 34), (4274, .reduce 34), (4275, .reduce 34),
-    (4276, .reduce 34), (4277, .reduce 34), (4282, .reduce 34), (4290, .reduce 34), (4291, .reduce 34),
-    (4304, .reduce 34), (4305, .reduce 35), (4306, .reduce 35), (4307, .reduce 35), (4308, .reduce 35),
-    (4309, .reduce 35), (4310, .reduce 35), (4311, .reduce 35), (4312, .reduce 35), (4313, .reduce 35),
-    (4314, .reduce 35), (4315, .reduce 35), (4316, .reduce 35), (4317, .reduce 35), (4318, .reduce 35),
-    (4323, .reduce 35), (4331, .reduce 35), (4332, .reduce 35), (4345, .reduce 35), (4346, .reduce 36),
-    (4347, .reduce 36), (4348, .reduce 36), (4349, .reduce 36), (4350, .reduce 36), (4351, .reduce 36),
-    (4352, .reduce 36), (4353, .reduce 36), (4354, .reduce 36), (4355, .reduce 36), (4356, .reduce 36),
-    (4357, .reduce 36), (4358, .reduce 36), (4359, .reduce 36), (4364, .reduce 36), (4372, .reduce 36),
-    (4373, .reduce 36), (4386, .reduce 36), (4387, .reduce 37), (4388, .reduce 37), (4389, .reduce 37),
-    (4390, .reduce 37), (4391, .reduce 37), (4392, .reduce 37), (4393, .reduce 37), (4394, .reduce 37),
-    (4395, .reduce 37), (4396, .reduce 37), (4397, .reduce 37), (4398, .reduce 37), (4399, .reduce 37),
-    (4400, .reduce 37), (4405, .reduce 37), (4413, .reduce 37), (4414, .reduce 37), (4427, .reduce 37),
-    (4453, .shift 126), (4469, .reduce 40), (4470, .reduce 40), (4471, .reduce 40), (4472, .reduce 40),
-    (4473, .reduce 40), (4474, .reduce 40), (4475, .reduce 40), (4476, .reduce 40), (4477, .reduce 40),
-    (4478, .reduce 40), (4479, .reduce 40), (4480, .reduce 40), (4481, .reduce 40), (4482, .reduce 40),
-    (4487, .reduce 40), (4495, .reduce 40), (4496, .reduce 40), (4509, .reduce 40), (4510, .reduce 41),
-    (4511, .reduce 41), (4512, .reduce 41), (4513, .reduce 41), (4514, .reduce 41), (4515, .reduce 41),
-    (4516, .reduce 41), (4517, .reduce 41), (4518, .reduce 41), (4519, .reduce 41), (4520, .reduce 41),
-    (4521, .reduce 41), (4522, .reduce 41), (4523, .reduce 41), (4526, .shift 127), (4528, .reduce 41),
-    (4536, .reduce 41), (4537, .reduce 41), (4550, .reduce 41), (4581, .shift 129), (4592, .reduce 44),
-    (4593, .reduce 44), (4594, .reduce 44), (4595, .reduce 44), (4596, .reduce 44), (4597, .reduce 44),
-    (4598, .reduce 44), (4599, .reduce 44), (4600, .reduce 44), (4601, .reduce 44), (4602, .reduce 44),
-    (4603, .reduce 44), (4604, .reduce 44), (4605, .reduce 44), (4610, .reduce 44), (4618, .reduce 44),
-    (4619, .reduce 44), (4632, .reduce 44), (4633, .reduce 45), (4634, .reduce 45), (4635, .reduce 45),
-    (4636, .reduce 45), (4637, .reduce 45), (4638, .reduce 45), (4639, .reduce 45), (4640, .reduce 45),
-    (4641, .reduce 45), (4642, .reduce 45), (4643, .reduce 45), (4644, .reduce 45), (4645, .reduce 45),
-    (4646, .reduce 45), (4651, .reduce 45), (4659, .reduce 45), (4660, .reduce 45), (4673, .reduce 45),
-    (4674, .reduce 46), (4675, .reduce 46), (4676, .reduce 46), (4677, .reduce 46), (4678, .reduce 46),
-    (4679, .reduce 46), (4680, .reduce 46), (4681, .reduce 46), (4682, .reduce 46), (4683, .reduce 46),
-    (4684, .reduce 46), (4685, .reduce 46), (4686, .reduce 46), (4687, .reduce 46), (4692, .reduce 46),
-    (4700, .reduce 46), (4701, .reduce 46), (4714, .reduce 46), (4715, .reduce 47), (4716, .reduce 47),
-    (4717, .reduce 47), (4718, .reduce 47), (4719, .reduce 47), (4720, .reduce 47), (4721, .reduce 47),
-    (4722, .reduce 47), (4723, .reduce 47), (4724, .reduce 47), (4725, .reduce 47), (4726, .reduce 47),
-    (4727, .reduce 47), (4728, .reduce 47), (4733, .reduce 47), (4741, .reduce 47), (4742, .reduce 47),
-    (4755, .reduce 47), (4778, .shift 116), (4790, .shift 113), (4791, .shift 114), (4792, .shift 115),
-    (4794, .shift 112), (4797, .reduce 88), (4798, .reduce 88), (4799, .reduce 88), (4800, .reduce 88),
-    (4801, .reduce 88), (4802, .reduce 88), (4803, .reduce 88), (4804, .reduce 88), (4805, .reduce 88),
-    (4806, .reduce 88), (4807, .reduce 88), (4808, .reduce 88), (4809, .reduce 88), (4810, .reduce 88),
-    (4815, .shift 131), (4823, .reduce 88), (4824, .reduce 88), (4837, .reduce 88), (4855, .reduce 75),
-    (4876, .shift 69), (4896, .reduce 75), (4917, .shift 69), (4937, .shift 134), (4978, .reduce 77),
-    (5017, .reduce 19), (5020, .reduce 19), (5058, .shift 135), (5099, .reduce 81), (5102, .shift 136),
-    (5150, .shift 100), (5166, .reduce 38), (5167, .reduce 38), (5168, .reduce 38), (5169, .reduce 38),
-    (5170, .reduce 38), (5171, .reduce 38), (5172, .reduce 38), (5173, .reduce 38), (5174, .reduce 38),
-    (5175, .reduce 38), (5176, .reduce 38), (5177, .reduce 38), (5178, .reduce 38), (5179, .reduce 38),
-    (5184, .reduce 38), (5187, .shift 138), (5192, .reduce 38), (5193, .reduce 38), (5206, .reduce 38),
-    (5232, .shift 143), (5236, .shift 142), (5245, .shift 144), (5263, .shift 145), (5304, .reduce 92),
-    (5307, .shift 146), (5330, .reduce 48), (5331, .reduce 48), (5332, .reduce 48), (5333, .reduce 48),
-    (5334, .reduce 48), (5335, .reduce 48), (5336, .reduce 48), (5337, .reduce 48), (5338, .reduce 48),
-    (5339, .reduce 48), (5340, .reduce 48), (5341, .reduce 48), (5342, .reduce 48), (5343, .reduce 48),
-    (5348, .reduce 48), (5356, .reduce 48), (5357, .reduce 48), (5370, .reduce 48), (5371, .reduce 87),
-    (5372, .reduce 87), (5373, .reduce 87), (5374, .reduce 87), (5375, .reduce 87), (5376, .reduce 87),
-    (5377, .reduce 87), (5378, .reduce 87), (5379, .reduce 87), (5380, .reduce 87), (5381, .reduce 87),
-    (5382, .reduce 87), (5383, .reduce 87), (5384, .reduce 87), (5385, .shift 111), (5393, .shift 116),
-    (5395, .shift 108), (5396, .shift 110), (5397, .reduce 87), (5398, .reduce 87), (5400, .shift 103),
-    (5401, .shift 104), (5402, .shift 105), (5403, .shift 106), (5404, .shift 107), (5405, .shift 113),
-    (5406, .shift 114), (5407, .shift 115), (5409, .shift 112), (5411, .reduce 87), (5429, .shift 148),
-    (5470, .shift 149), (5509, .reduce 15), (5512, .reduce 15), (5550, .reduce 24), (5553, .reduce 24),
-    (5590, .shift 97), (5591, .reduce 80), (5598, .shift 92), (5601, .shift 96), (5610, .shift 93),
-    (5612, .shift 94), (5613, .shift 95), (5614, .shift 91), (5632, .reduce 84), (5635, .reduce 84),
-    (5696, .shift 151), (5716, .shift 152), (5757, .reduce 49), (5758, .reduce 49), (5761, .reduce 49),
-    (5763, .reduce 49), (5798, .reduce 90), (5799, .shift 155), (5802, .shift 153), (5804, .shift 154),
-    (5839, .reduce 52), (5840, .reduce 52), (5843, .reduce 52), (5845, .reduce 52), (5880, .reduce 53),
-    (5881, .reduce 53), (5884, .reduce 53), (5886, .reduce 53), (5921, .reduce 54), (5922, .reduce 54),
-    (5925, .reduce 54), (5927, .reduce 54), (5945, .reduce 43), (5946, .reduce 43), (5947, .reduce 43),
-    (5948, .reduce 43), (5949, .reduce 43), (5950, .reduce 43), (5951, .reduce 43), (5952, .reduce 43),
-    (5953, .reduce 43), (5954, .reduce 43), (5955, .reduce 43), (5956, .reduce 43), (5957, .reduce 43),
-    (5958, .reduce 43), (5963, .reduce 43), (5971, .reduce 43), (5972, .reduce 43), (5985, .reduce 43),
-    (6016, .shift 129), (6027, .reduce 89), (6028, .reduce 89), (6029, .reduce 89), (6030, .reduce 89),
-    (6031, .reduce 89), (6032, .reduce 89), (6033, .reduce 89), (6034, .reduce 89), (6035, .reduce 89),
-    (6036, .reduce 89), (6037, .reduce 89), (6038, .reduce 89), (6039, .reduce 89), (6040, .reduce 89),
-    (6053, .reduce 89), (6054, .reduce 89), (6067, .reduce 89), (6083, .reduce 78), (6086, .reduce 78),
-    (6101, .shift 158), (6129, .shift 159), (6165, .reduce 82), (6191, .reduce 39), (6192, .reduce 39),
-    (6193, .reduce 39), (6194, .reduce 39), (6195, .reduce 39), (6196, .reduce 39), (6197, .reduce 39),
-    (6198, .reduce 39), (6199, .reduce 39), (6200, .reduce 39), (6201, .reduce 39), (6202, .reduce 39),
-    (6203, .reduce 39), (6204, .reduce 39), (6209, .reduce 39), (6217, .reduce 39), (6218, .reduce 39),
-    (6231, .reduce 39), (6232, .reduce 42), (6233, .reduce 42), (6234, .reduce 42), (6235, .reduce 42),
-    (6236, .reduce 42), (6237, .reduce 42), (6238, .reduce 42), (6239, .reduce 42), (6240, .reduce 42),
-    (6241, .reduce 42), (6242, .reduce 42), (6243, .reduce 42), (6244, .reduce 42), (6245, .reduce 42),
-    (6250, .reduce 42), (6258, .reduce 42), (6259, .reduce 42), (6272, .reduce 42), (6298, .shift 143),
-    (6302, .shift 142), (6311, .shift 144), (6339, .shift 143), (6343, .shift 142), (6352, .shift 144),
-    (6380, .shift 143), (6384, .shift 142), (6393, .shift 144), (6411, .reduce 93), (6452, .reduce 13),
-    (6455, .reduce 13), (6493, .reduce 79), (6496, .reduce 79), (6533, .shift 97), (6541, .shift 92),
-    (6544, .shift 96), (6553, .shift 93), (6555, .shift 94), (6556, .shift 95), (6557, .shift 91),
-    (6577, .reduce 50), (6578, .reduce 50), (6581, .reduce 50), (6583, .reduce 50), (6618, .reduce 51),
-    (6619, .reduce 51), (6622, .reduce 51), (6624, .reduce 51), (6659, .reduce 91), (6698, .reduce 14),
-    (6701, .reduce 14)]
+  #[(0, .reduce 55), (1, .reduce 55), (2, .reduce 55), (3, .reduce 55), (4, .reduce 55), (5, .reduce 55),
+    (6, .reduce 55), (7, .reduce 55), (8, .reduce 55), (9, .reduce 55), (10, .reduce 55), (11, .reduce 55),
+    (40, .reduce 55), (41, .shift 3), (42, .shift 4), (43, .shift 6), (44, .shift 7), (45, .shift 8),
+    (46, .shift 10), (47, .shift 11), (48, .shift 12), (49, .shift 13), (50, .shift 9), (51, .shift 5),
+    (52, .shift 14), (81, .reduce 0), (122, .shift 16), (148, .shift 17), (202, .shift 18), (230, .shift 19),
+    (260, .shift 20), (301, .shift 21), (342, .shift 22), (383, .shift 23), (424, .shift 24), (465, .shift 25),
+    (506, .shift 26), (547, .shift 27), (574, .reduce 27), (575, .reduce 27), (576, .reduce 27), (577, .reduce 27),
+    (578, .reduce 27), (579, .reduce 27), (580, .reduce 27), (581, .reduce 27), (582, .reduce 27),
+    (583, .reduce 27), (584, .reduce 27), (585, .reduce 27), (586, .reduce 27), (587, .reduce 27),
+    (600, .reduce 27), (601, .reduce 27), (614, .reduce 27), (615, .reduce 56), (616, .reduce 56),
+    (617, .reduce 56), (618, .reduce 56), (619, .reduce 56), (620, .reduce 56), (621, .reduce 56),
+    (622, .reduce 56), (623, .reduce 56), (624, .reduce 56), (625, .reduce 56), (626, .reduce 56),
+    (655, .reduce 56), (656, .reduce 103), (657, .reduce 103), (658, .reduce 103), (659, .reduce 103),
+    (660, .reduce 103), (661, .reduce 103), (662, .reduce 103), (663, .reduce 103), (664, .reduce 103),
+    (665, .reduce 103), (666, .reduce 103), (667, .reduce 103), (668, .reduce 103), (669, .reduce 103),
+    (670, .reduce 103), (671, .reduce 103), (672, .reduce 103), (673, .reduce 103), (674, .reduce 103),
+    (675, .reduce 103), (676, .reduce 103), (677, .reduce 103), (678, .reduce 103), (679, .reduce 103),
+    (680, .reduce 103), (681, .reduce 103), (682, .reduce 103), (683, .reduce 103), (684, .reduce 103),
+    (685, .reduce 103), (686, .reduce 103), (687, .reduce 103), (688, .reduce 103), (689, .reduce 103),
+    (690, .reduce 103), (691, .reduce 103), (692, .reduce 103), (693, .reduce 103), (694, .reduce 103),
+    (695, .reduce 103), (696, .reduce 103), (697, .reduce 1), (698, .reduce 1), (699, .reduce 1), (700, .reduce 1),
+    (701, .reduce 1), (702, .reduce 1), (703, .reduce 1), (704, .reduce 1), (705, .reduce 1), (706, .reduce 1),
+    (707, .reduce 1), (708, .reduce 1), (737, .reduce 1), (738, .reduce 2), (739, .reduce 2), (740, .reduce 2),
+    (741, .reduce 2), (742, .reduce 2), (743, .reduce 2), (744, .reduce 2), (745, .reduce 2), (746, .reduce 2),
+    (747, .reduce 2), (748, .reduce 2), (749, .reduce 2), (778, .reduce 2), (779, .reduce 3), (780, .reduce 3),
+    (781, .reduce 3), (782, .reduce 3), (783, .reduce 3), (784, .reduce 3), (785, .reduce 3), (786, .reduce 3),
+    (787, .reduce 3), (788, .reduce 3), (789, .reduce 3), (790, .reduce 3), (819, .reduce 3), (835, .reduce 57),
+    (845, .shift 30), (876, .reduce 57), (886, .shift 30), (917, .reduce 57), (927, .shift 30), (958, .reduce 61),
+    (968, .shift 36), (999, .reduce 65), (1009, .shift 40), (1040, .reduce 69), (1041, .shift 44),
+    (1081, .reduce 73), (1091, .shift 48), (1122, .reduce 77), (1132, .shift 52), (1148, .reduce 12),
+    (1149, .reduce 12), (1150, .reduce 12), (1151, .reduce 12), (1152, .reduce 12), (1153, .reduce 12),
+    (1154, .reduce 12), (1155, .reduce 12), (1156, .reduce 12), (1157, .reduce 12), (1158, .reduce 12),
+    (1159, .reduce 12), (1160, .shift 57), (1161, .shift 58), (1174, .shift 60), (1175, .shift 56),
+    (1188, .reduce 12), (1204, .shift 61), (1249, .shift 62), (1286, .reduce 58), (1289, .shift 63),
+    (1327, .reduce 59), (1330, .reduce 59), (1368, .shift 64), (1409, .shift 65), (1450, .shift 66),
+    (1495, .shift 67), (1532, .reduce 62), (1535, .shift 68), (1573, .reduce 63), (1576, .reduce 63),
+    (1614, .shift 69), (1660, .shift 70), (1696, .reduce 66), (1699, .shift 71), (1737, .reduce 67),
+    (1740, .reduce 67), (1778, .shift 72), (1821, .reduce 81), (1842, .shift 75), (1860, .reduce 70),
+    (1862, .reduce 70), (1863, .shift 76), (1901, .reduce 71), (1903, .reduce 71), (1904, .reduce 71),
+    (1942, .shift 77), (1988, .shift 78), (2024, .reduce 74), (2027, .shift 79), (2065, .reduce 75),
+    (2068, .reduce 75), (2106, .shift 80), (2151, .shift 81), (2188, .reduce 78), (2191, .shift 82),
+    (2229, .reduce 79), (2232, .reduce 79), (2255, .reduce 26), (2256, .reduce 26), (2257, .reduce 26),
+    (2258, .reduce 26), (2259, .reduce 26), (2260, .reduce 26), (2261, .reduce 26), (2262, .reduce 26),
+    (2263, .reduce 26), (2264, .reduce 26), (2265, .reduce 26), (2266, .reduce 26), (2267, .reduce 26),
+    (2268, .reduce 26), (2281, .reduce 26), (2282, .reduce 26), (2295, .reduce 26), (2296, .reduce 28),
+    (2297, .reduce 28), (2298, .reduce 28), (2299, .reduce 28), (2300, .reduce 28), (2301, .reduce 28),
+    (2302, .reduce 28), (2303, .reduce 28), (2304, .reduce 28), (2305, .reduce 28), (2306, .reduce 28),
+    (2307, .reduce 28), (2308, .reduce 28), (2309, .reduce 28), (2322, .reduce 28), (2323, .reduce 28),
+    (2336, .reduce 28), (2375, .shift 83), (2416, .shift 84), (2419, .reduce 31), (2420, .reduce 31),
+    (2421, .reduce 31), (2422, .reduce 31), (2423, .reduce 31), (2424, .reduce 31), (2425, .reduce 31),
+    (2426, .reduce 31), (2427, .reduce 31), (2428, .reduce 31), (2429, .reduce 31), (2430, .reduce 31),
+    (2431, .reduce 31), (2432, .reduce 31), (2445, .reduce 31), (2446, .reduce 31), (2459, .reduce 31),
+    (2460, .reduce 93), (2461, .reduce 93), (2462, .reduce 93), (2463, .reduce 93), (2464, .reduce 93),
+    (2465, .reduce 93), (2466, .reduce 93), (2467, .reduce 93), (2468, .reduce 93), (2469, .reduce 93),
+    (2470, .reduce 93), (2471, .reduce 93), (2472, .reduce 93), (2473, .reduce 93), (2474, .reduce 93),
+    (2482, .reduce 93), (2484, .reduce 93), (2485, .reduce 93), (2486, .reduce 93), (2487, .reduce 93),
+    (2488, .shift 86), (2489, .reduce 93), (2490, .reduce 93), (2491, .reduce 93), (2492, .reduce 93),
+    (2493, .reduce 93), (2494, .reduce 93), (2495, .reduce 93), (2496, .reduce 93), (2498, .reduce 93),
+    (2500, .reduce 93), (2501, .reduce 4), (2502, .reduce 4), (2503, .reduce 4), (2504, .reduce 4),
+    (2505, .reduce 4), (2506, .reduce 4), (2507, .reduce 4), (2508, .reduce 4), (2509, .reduce 4),
+    (2510, .reduce 4), (2511, .reduce 4), (2512, .reduce 4), (2541, .reduce 4), (2570, .shift 87),
+    (2608, .shift 30), (2624, .reduce 5), (2625, .reduce 5), (2626, .reduce 5), (2627, .reduce 5),
+    (2628, .reduce 5), (2629, .reduce 5), (2630, .reduce 5), (2631, .reduce 5), (2632, .reduce 5),
+    (2633, .reduce 5), (2634, .reduce 5), (2635, .reduce 5), (2664, .reduce 5), (2665, .reduce 6),
+    (2666, .reduce 6), (2667, .reduce 6), (2668, .reduce 6), (2669, .reduce 6), (2670, .reduce 6),
+    (2671, .reduce 6), (2672, .reduce 6), (2673, .reduce 6), (2674, .reduce 6), (2675, .reduce 6),
+    (2676, .reduce 6), (2705, .reduce 6), (2706, .reduce 7), (2707, .reduce 7), (2708, .reduce 7),
+    (2709, .reduce 7), (2710, .reduce 7), (2711, .reduce 7), (2712, .reduce 7), (2713, .reduce 7),
+    (2714, .reduce 7), (2715, .reduce 7), (2716, .reduce 7), (2717, .reduce 7), (2746, .reduce 7),
+    (2775, .shift 89), (2813, .shift 36), (2829, .reduce 8), (2830, .reduce 8), (2831, .reduce 8),
+    (2832, .reduce 8), (2833, .reduce 8), (2834, .reduce 8), (2835, .reduce 8), (2836, .reduce 8),
+    (2837, .reduce 8), (2838, .reduce 8), (2839, .reduce 8), (2840, .reduce 8), (2869, .reduce 8),
+    (2886, .shift 91), (2936, .shift 40), (2952, .reduce 9), (2953, .reduce 9), (2954, .reduce 9),
+    (2955, .reduce 9), (2956, .reduce 9), (2957, .reduce 9), (2958, .reduce 9), (2959, .reduce 9),
+    (2960, .reduce 9), (2961, .reduce 9), (2962, .reduce 9), (2963, .reduce 9), (2992, .reduce 9),
+    (3010, .shift 93), (3051, .reduce 82), (3052, .shift 94), (3092, .reduce 83), (3093, .reduce 83),
+    (3132, .shift 44), (3157, .reduce 10), (3158, .reduce 10), (3159, .reduce 10), (3160, .reduce 10),
+    (3161, .reduce 10), (3162, .reduce 10), (3163, .reduce 10), (3164, .reduce 10), (3165, .reduce 10),
+    (3166, .reduce 10), (3167, .reduce 10), (3168, .reduce 10), (3197, .reduce 10), (3212, .shift 103),
+    (3220, .shift 98), (3223, .shift 102), (3232, .shift 99), (3234, .shift 100), (3235, .shift 101),
+    (3236, .shift 97), (3264, .shift 48), (3280, .reduce 11), (3281, .reduce 11), (3282, .reduce 11),
+    (3283, .reduce 11), (3284, .reduce 11), (3285, .reduce 11), (3286, .reduce 11), (3287, .reduce 11),
+    (3288, .reduce 11), (3289, .reduce 11), (3290, .reduce 11), (3291, .reduce 11), (3320, .reduce 11),
+    (3346, .shift 106), (3387, .shift 52), (3403, .reduce 29), (3404, .reduce 29), (3405, .reduce 29),
+    (3406, .reduce 29), (3407, .reduce 29), (3408, .reduce 29), (3409, .reduce 29), (3410, .reduce 29),
+    (3411, .reduce 29), (3412, .reduce 29), (3413, .reduce 29), (3414, .reduce 29), (3415, .reduce 29),
+    (3416, .reduce 29), (3429, .reduce 29), (3430, .reduce 29), (3443, .reduce 29), (3444, .reduce 30),
+    (3445, .reduce 30), (3446, .reduce 30), (3447, .reduce 30), (3448, .reduce 30), (3449, .reduce 30),
+    (3450, .reduce 30), (3451, .reduce 30), (3452, .reduce 30), (3453, .reduce 30), (3454, .reduce 30),
+    (3455, .reduce 30), (3456, .reduce 30), (3457, .reduce 30), (3470, .reduce 30), (3471, .reduce 30),
+    (3484, .reduce 30), (3485, .reduce 95), (3486, .reduce 95), (3487, .reduce 95), (3488, .reduce 95),
+    (3489, .reduce 95), (3490, .reduce 95), (3491, .reduce 95), (3492, .reduce 95), (3493, .reduce 95),
+    (3494, .reduce 95), (3495, .reduce 95), (3496, .reduce 95), (3497, .reduce 95), (3498, .reduce 95),
+    (3499, .shift 117), (3507, .shift 122), (3509, .shift 114), (3510, .shift 116), (3511, .reduce 95),
+    (3512, .reduce 95), (3514, .shift 109), (3515, .shift 110), (3516, .shift 111), (3517, .shift 112),
+    (3518, .shift 113), (3519, .shift 119), (3520, .shift 120), (3521, .shift 121), (3523, .shift 118),
+    (3525, .reduce 95), (3526, .reduce 94), (3527, .reduce 94), (3528, .reduce 94), (3529, .reduce 94),
+    (3530, .reduce 94), (3531, .reduce 94), (3532, .reduce 94), (3533, .reduce 94), (3534, .reduce 94),
+    (3535, .reduce 94), (3536, .reduce 94), (3537, .reduce 94), (3538, .reduce 94), (3539, .reduce 94),
+    (3540, .reduce 94), (3548, .reduce 94), (3550, .reduce 94), (3551, .reduce 94), (3552, .reduce 94),
+    (3553, .reduce 94), (3555, .reduce 94), (3556, .reduce 94), (3557, .reduce 94), (3558, .reduce 94),
+    (3559, .reduce 94), (3560, .reduce 94), (3561, .reduce 94), (3562, .reduce 94), (3564, .reduce 94),
+    (3566, .reduce 94), (3583, .shift 125), (3623, .reduce 60), (3626, .reduce 60), (3665, .shift 126),
+    (3705, .reduce 64), (3708, .reduce 64), (3747, .shift 44), (3748, .reduce 69), (3787, .reduce 68),
+    (3790, .reduce 68), (3828, .reduce 16), (3830, .reduce 16), (3831, .reduce 16), (3892, .shift 128),
+    (3910, .reduce 72), (3912, .reduce 72), (3913, .reduce 72), (3951, .reduce 17), (3954, .reduce 17),
+    (3992, .reduce 18), (3995, .reduce 18), (4056, .shift 129), (4074, .reduce 20), (4077, .reduce 20),
+    (4115, .reduce 21), (4118, .reduce 21), (4156, .reduce 22), (4159, .reduce 22), (4197, .reduce 23),
+    (4200, .reduce 23), (4237, .shift 103), (4238, .reduce 87), (4245, .shift 98), (4248, .shift 102),
+    (4257, .shift 99), (4259, .shift 100), (4260, .shift 101), (4261, .shift 97), (4279, .reduce 76),
+    (4282, .reduce 76), (4320, .reduce 25), (4323, .reduce 25), (4326, .shift 133), (4361, .reduce 91),
+    (4364, .reduce 91), (4367, .reduce 91), (4402, .reduce 80), (4405, .reduce 80), (4428, .reduce 32),
+    (4429, .reduce 32), (4430, .reduce 32), (4431, .reduce 32), (4432, .reduce 32), (4433, .reduce 32),
+    (4434, .reduce 32), (4435, .reduce 32), (4436, .reduce 32), (4437, .reduce 32), (4438, .reduce 32),
+    (4439, .reduce 32), (4440, .reduce 32), (4441, .reduce 32), (4454, .reduce 32), (4455, .reduce 32),
+    (4468, .reduce 32), (4469, .reduce 33), (4470, .reduce 33), (4471, .reduce 33), (4472, .reduce 33),
+    (4473, .reduce 33), (4474, .reduce 33), (4475, .reduce 33), (4476, .reduce 33), (4477, .reduce 33),
+    (4478, .reduce 33), (4479, .reduce 33), (4480, .reduce 33), (4481, .reduce 33), (4482, .reduce 33),
+    (4487, .reduce 33), (4495, .reduce 33), (4496, .reduce 33), (4509, .reduce 33), (4510, .reduce 34),
+    (4511, .reduce 34), (4512, .reduce 34), (4513, .reduce 34), (4514, .reduce 34), (4515, .reduce 34),
+    (4516, .reduce 34), (4517, .reduce 34), (4518, .reduce 34), (4519, .reduce 34), (4520, .reduce 34),
+    (4521, .reduce 34), (4522, .reduce 34), (4523, .reduce 34), (4528, .reduce 34), (4536, .reduce 34),
+    (4537, .reduce 34), (4550, .reduce 34), (4551, .reduce 35), (4552, .reduce 35), (4553, .reduce 35),
+    (4554, .reduce 35), (4555, .reduce 35), (4556, .reduce 35), (4557, .reduce 35), (4558, .reduce 35),
+    (4559, .reduce 35), (4560, .reduce 35), (4561, .reduce 35), (4562, .reduce 35), (4563, .reduce 35),
+    (4564, .reduce 35), (4569, .reduce 35), (4577, .reduce 35), (4578, .reduce 35), (4591, .reduce 35),
+    (4592, .reduce 36), (4593, .reduce 36), (4594, .reduce 36), (4595, .reduce 36), (4596, .reduce 36),
+    (4597, .reduce 36), (4598, .reduce 36), (4599, .reduce 36), (4600, .reduce 36), (4601, .reduce 36),
+    (4602, .reduce 36), (4603, .reduce 36), (4604, .reduce 36), (4605, .reduce 36), (4610, .reduce 36),
+    (4618, .reduce 36), (4619, .reduce 36), (4632, .reduce 36), (4633, .reduce 37), (4634, .reduce 37),
+    (4635, .reduce 37), (4636, .reduce 37), (4637, .reduce 37), (4638, .reduce 37), (4639, .reduce 37),
+    (4640, .reduce 37), (4641, .reduce 37), (4642, .reduce 37), (4643, .reduce 37), (4644, .reduce 37),
+    (4645, .reduce 37), (4646, .reduce 37), (4651, .reduce 37), (4659, .reduce 37), (4660, .reduce 37),
+    (4673, .reduce 37), (4699, .shift 134), (4715, .reduce 40), (4716, .reduce 40), (4717, .reduce 40),
+    (4718, .reduce 40), (4719, .reduce 40), (4720, .reduce 40), (4721, .reduce 40), (4722, .reduce 40),
+    (4723, .reduce 40), (4724, .reduce 40), (4725, .reduce 40), (4726, .reduce 40), (4727, .reduce 40),
+    (4728, .reduce 40), (4733, .reduce 40), (4741, .reduce 40), (4742, .reduce 40), (4755, .reduce 40),
+    (4756, .reduce 41), (4757, .reduce 41), (4758, .reduce 41), (4759, .reduce 41), (4760, .reduce 41),
+    (4761, .reduce 41), (4762, .reduce 41), (4763, .reduce 41), (4764, .reduce 41), (4765, .reduce 41),
+    (4766, .reduce 41), (4767, .reduce 41), (4768, .reduce 41), (4769, .reduce 41), (4772, .shift 135),
+    (4774, .reduce 41), (4782, .reduce 41), (4783, .reduce 41), (4796, .reduce 41), (4827, .shift 137),
+    (4838, .reduce 44), (4839, .reduce 44), (4840, .reduce 44), (4841, .reduce 44), (4842, .reduce 44),
+    (4843, .reduce 44), (4844, .reduce 44), (4845, .reduce 44), (4846, .reduce 44), (4847, .reduce 44),
+    (4848, .reduce 44), (4849, .reduce 44), (4850, .reduce 44), (4851, .reduce 44), (4856, .reduce 44),
+    (4864, .reduce 44), (4865, .reduce 44), (4878, .reduce 44), (4879, .reduce 45), (4880, .reduce 45),
+    (4881, .reduce 45), (4882, .reduce 45), (4883, .reduce 45), (4884, .reduce 45), (4885, .reduce 45),
+    (4886, .reduce 45), (4887, .reduce 45), (4888, .reduce 45), (4889, .reduce 45), (4890, .reduce 45),
+    (4891, .reduce 45), (4892, .reduce 45), (4897, .reduce 45), (4905, .reduce 45), (4906, .reduce 45),
+    (4919, .reduce 45), (4920, .reduce 46), (4921, .reduce 46), (4922, .reduce 46), (4923, .reduce 46),
+    (4924, .reduce 46), (4925, .reduce 46), (4926, .reduce 46), (4927, .reduce 46), (4928, .reduce 46),
+    (4929, .reduce 46), (4930, .reduce 46), (4931, .reduce 46), (4932, .reduce 46), (4933, .reduce 46),
+    (4938, .reduce 46), (4946, .reduce 46), (4947, .reduce 46), (4960, .reduce 46), (4961, .reduce 47),
+    (4962, .reduce 47), (4963, .reduce 47), (4964, .reduce 47), (4965, .reduce 47), (4966, .reduce 47),
+    (4967, .reduce 47), (4968, .reduce 47), (4969, .reduce 47), (4970, .reduce 47), (4971, .reduce 47),
+    (4972, .reduce 47), (4973, .reduce 47), (4974, .reduce 47), (4979, .reduce 47), (4987, .reduce 47),
+    (4988, .reduce 47), (5001, .reduce 47), (5024, .shift 122), (5036, .shift 119), (5037, .shift 120),
+    (5038, .shift 121), (5040, .shift 118), (5043, .reduce 96), (5044, .reduce 96), (5045, .reduce 96),
+    (5046, .reduce 96), (5047, .reduce 96), (5048, .reduce 96), (5049, .reduce 96), (5050, .reduce 96),
+    (5051, .reduce 96), (5052, .reduce 96), (5053, .reduce 96), (5054, .reduce 96), (5055, .reduce 96),
+    (5056, .reduce 96), (5061, .shift 139), (5069, .reduce 96), (5070, .reduce 96), (5083, .reduce 96),
+    (5084, .reduce 97), (5085, .reduce 97), (5086, .reduce 97), (5087, .reduce 97), (5088, .reduce 97),
+    (5089, .reduce 97), (5090, .reduce 97), (5091, .reduce 97), (5092, .reduce 97), (5093, .reduce 97),
+    (5094, .reduce 97), (5095, .reduce 97), (5096, .reduce 97), (5097, .reduce 97), (5102, .reduce 97),
+    (5110, .reduce 97), (5111, .reduce 97), (5124, .reduce 97), (5142, .reduce 81), (5163, .shift 75),
+    (5183, .reduce 81), (5204, .shift 75), (5224, .shift 142), (5265, .reduce 84), (5266, .reduce 84),
+    (5304, .reduce 19), (5307, .reduce 19), (5345, .shift 143), (5386, .reduce 88), (5389, .shift 144),
+    (5427, .reduce 89), (5430, .reduce 89), (5478, .shift 145), (5494, .reduce 38), (5495, .reduce 38),
+    (5496, .reduce 38), (5497, .reduce 38), (5498, .reduce 38), (5499, .reduce 38), (5500, .reduce 38),
+    (5501, .reduce 38), (5502, .reduce 38), (5503, .reduce 38), (5504, .reduce 38), (5505, .reduce 38),
+    (5506, .reduce 38), (5507, .reduce 38), (5512, .reduce 38), (5515, .shift 146), (5520, .reduce 38),
+    (5521, .reduce 38), (5534, .reduce 38), (5560, .shift 151), (5564, .shift 150), (5573, .shift 152),
+    (5591, .shift 153), (5594, .shift 154), (5632, .reduce 101), (5635, .reduce 101), (5658, .reduce 48),
+    (5659, .reduce 48), (5660, .reduce 48), (5661, .reduce 48), (5662, .reduce 48), (5663, .reduce 48),
+    (5664, .reduce 48), (5665, .reduce 48), (5666, .reduce 48), (5667, .reduce 48), (5668, .reduce 48),
+    (5669, .reduce 48), (5670, .reduce 48), (5671, .reduce 48), (5676, .reduce 48), (5684, .reduce 48),
+    (5685, .reduce 48), (5698, .reduce 48), (5713, .shift 117), (5721, .shift 122), (5723, .shift 114),
+    (5724, .shift 116), (5728, .shift 109), (5729, .shift 110), (5730, .shift 111), (5731, .shift 112),
+    (5732, .shift 113), (5733, .shift 119), (5734, .shift 120), (5735, .shift 121), (5737, .shift 118),
+    (5757, .shift 156), (5798, .shift 157), (5837, .reduce 15), (5840, .reduce 15), (5878, .reduce 24),
+    (5881, .reduce 24), (5918, .shift 103), (5926, .shift 98), (5929, .shift 102), (5938, .shift 99),
+    (5940, .shift 100), (5941, .shift 101), (5942, .shift 97), (5960, .reduce 92), (5963, .reduce 92),
+    (5966, .reduce 92), (6024, .shift 159), (6044, .shift 160), (6045, .shift 161), (6085, .reduce 49),
+    (6086, .reduce 49), (6089, .reduce 49), (6091, .reduce 49), (6126, .reduce 99), (6127, .reduce 99),
+    (6130, .shift 162), (6132, .shift 163), (6167, .reduce 52), (6168, .reduce 52), (6171, .reduce 52),
+    (6173, .reduce 52), (6208, .reduce 53), (6209, .reduce 53), (6212, .reduce 53), (6214, .reduce 53),
+    (6249, .reduce 54), (6250, .reduce 54), (6253, .reduce 54), (6255, .reduce 54), (6273, .reduce 43),
+    (6274, .reduce 43), (6275, .reduce 43), (6276, .reduce 43), (6277, .reduce 43), (6278, .reduce 43),
+    (6279, .reduce 43), (6280, .reduce 43), (6281, .reduce 43), (6282, .reduce 43), (6283, .reduce 43),
+    (6284, .reduce 43), (6285, .reduce 43), (6286, .reduce 43), (6291, .reduce 43), (6299, .reduce 43),
+    (6300, .reduce 43), (6313, .reduce 43), (6344, .shift 164), (6355, .reduce 98), (6356, .reduce 98),
+    (6357, .reduce 98), (6358, .reduce 98), (6359, .reduce 98), (6360, .reduce 98), (6361, .reduce 98),
+    (6362, .reduce 98), (6363, .reduce 98), (6364, .reduce 98), (6365, .reduce 98), (6366, .reduce 98),
+    (6367, .reduce 98), (6368, .reduce 98), (6373, .reduce 98), (6381, .reduce 98), (6382, .reduce 98),
+    (6395, .reduce 98), (6411, .reduce 85), (6414, .reduce 85), (6429, .shift 166), (6457, .shift 167),
+    (6493, .reduce 90), (6496, .reduce 90), (6519, .reduce 39), (6520, .reduce 39), (6521, .reduce 39),
+    (6522, .reduce 39), (6523, .reduce 39), (6524, .reduce 39), (6525, .reduce 39), (6526, .reduce 39),
+    (6527, .reduce 39), (6528, .reduce 39), (6529, .reduce 39), (6530, .reduce 39), (6531, .reduce 39),
+    (6532, .reduce 39), (6537, .reduce 39), (6545, .reduce 39), (6546, .reduce 39), (6559, .reduce 39),
+    (6560, .reduce 42), (6561, .reduce 42), (6562, .reduce 42), (6563, .reduce 42), (6564, .reduce 42),
+    (6565, .reduce 42), (6566, .reduce 42), (6567, .reduce 42), (6568, .reduce 42), (6569, .reduce 42),
+    (6570, .reduce 42), (6571, .reduce 42), (6572, .reduce 42), (6573, .reduce 42), (6578, .reduce 42),
+    (6586, .reduce 42), (6587, .reduce 42), (6600, .reduce 42), (6626, .shift 151), (6630, .shift 150),
+    (6639, .shift 152), (6667, .shift 151), (6671, .shift 150), (6680, .shift 152), (6708, .shift 151),
+    (6712, .shift 150), (6721, .shift 152), (6739, .reduce 102), (6742, .reduce 102), (6780, .reduce 13),
+    (6783, .reduce 13), (6821, .reduce 86), (6824, .reduce 86), (6861, .shift 103), (6869, .shift 98),
+    (6872, .shift 102), (6881, .shift 99), (6883, .shift 100), (6884, .shift 101), (6885, .shift 97),
+    (6905, .reduce 100), (6906, .reduce 100), (6909, .shift 162), (6911, .shift 163), (6946, .reduce 50),
+    (6947, .reduce 50), (6950, .reduce 50), (6952, .reduce 50), (6987, .reduce 51), (6988, .reduce 51),
+    (6991, .reduce 51), (6993, .reduce 51), (7026, .reduce 14), (7029, .reduce 14)]
 
 def actionData : Array Runtime.Exec.Act :=
-  buildDense 6724 .error actionCells
+  buildDense 7052 .error actionCells
 
 def gotoCells : Array (Nat × Option Nat) :=
-  #[(0, some 15), (1, some 14), (16, some 1), (425, some 27), (449, some 14), (464, some 28), (610, some 32),
-    (625, some 30), (642, some 32), (657, some 33), (674, some 32), (689, some 34), (707, some 37), (722, some 35),
-    (740, some 40), (755, some 38), (773, some 43), (788, some 41), (806, some 46), (821, some 44), (840, some 49),
-    (854, some 47), (874, some 50), (875, some 54), (1367, some 68), (1787, some 79), (1858, some 32),
-    (1873, some 82), (2019, some 37), (2034, some 84), (2116, some 40), (2131, some 86), (2245, some 43),
-    (2260, some 89), (2311, some 90), (2342, some 46), (2357, some 98), (2426, some 99), (2440, some 49),
-    (2454, some 101), (2540, some 117), (2541, some 109), (2556, some 102), (2725, some 43), (2740, some 120),
-    (2839, some 121), (3111, some 124), (3129, some 123), (3582, some 128), (3725, some 130), (3799, some 132),
-    (3831, some 133), (4026, some 137), (4078, some 141), (4079, some 140), (4093, some 139), (4204, some 117),
-    (4205, some 109), (4220, some 147), (4359, some 124), (4377, some 150), (4702, some 156), (4760, some 157),
-    (4911, some 160), (4943, some 161), (4974, some 141), (4975, some 140), (4989, some 162), (5095, some 163)]
+  #[(0, some 2), (16, some 1), (42, some 15), (583, some 28), (822, some 32), (837, some 29), (838, some 31),
+    (863, some 32), (878, some 33), (879, some 31), (904, some 32), (919, some 34), (920, some 31), (946, some 38),
+    (962, some 35), (963, some 37), (988, some 42), (1005, some 39), (1006, some 41), (1030, some 46),
+    (1048, some 43), (1049, some 45), (1072, some 50), (1091, some 47), (1092, some 49), (1115, some 54),
+    (1134, some 51), (1135, some 53), (1158, some 55), (1159, some 59), (1833, some 73), (1834, some 74),
+    (2495, some 85), (2585, some 88), (2791, some 90), (2915, some 92), (3121, some 95), (3205, some 96),
+    (3245, some 104), (3355, some 105), (3370, some 107), (3497, some 124), (3498, some 115), (3521, some 108),
+    (3522, some 123), (3736, some 46), (3754, some 127), (3755, some 45), (4230, some 132), (4255, some 130),
+    (4256, some 131), (4836, some 136), (5015, some 138), (5154, some 140), (5155, some 74), (5195, some 141),
+    (5196, some 74), (5549, some 149), (5550, some 148), (5573, some 147), (5711, some 155), (5712, some 115),
+    (5911, some 158), (6427, some 165), (6615, some 168), (6616, some 148), (6657, some 169), (6698, some 170),
+    (6854, some 171)]
 
 def gotoData : Array (Option Nat) :=
-  buildDense 5248 none gotoCells
+  buildDense 7052 none gotoCells
 
 def defRedData : Array (Option Nat) :=
-  #[none, some 0, none, none, none, none, none, none, none, none, none, none, none, some 27, none, none, some 1,
-    some 2, some 3, none, none, none, none, none, none, none, none, none, some 56, some 94, none, none, none, none,
-    none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, some 26,
-    some 28, none, none, some 31, none, some 4, none, none, some 5, some 6, some 7, none, none, some 8, none, none,
-    some 9, none, none, none, some 10, none, none, some 11, none, none, some 29, some 30, none, some 86, none,
-    some 59, none, some 62, none, some 65, some 16, none, some 68, some 17, some 18, none, some 20, some 21,
-    some 22, some 23, none, some 71, some 25, none, some 74, some 32, some 33, some 34, some 35, some 36, some 37,
-    none, some 40, none, none, some 44, some 45, some 46, some 47, none, none, none, none, none, some 77, some 19,
-    none, none, none, none, none, none, none, some 48, none, none, none, some 15, some 24, none, some 84, none,
-    none, some 49, none, some 52, some 53, some 54, some 43, none, some 89, none, none, some 82, some 39, some 42,
-    none, none, none, some 93, some 13, some 79, none, some 50, some 51, some 91, some 14]
+  #[some 55, none, none, none, none, none, none, none, none, none, none, none, none, none, some 27, some 56,
+    some 103, some 1, some 2, some 3, none, none, none, none, none, none, none, none, none, none, none, none,
+    some 59, none, none, none, none, none, some 63, none, none, none, some 67, none, none, none, some 71, none,
+    none, none, some 75, none, none, none, some 79, some 26, some 28, none, none, some 31, none, some 4, none, none,
+    some 5, some 6, some 7, none, none, some 8, none, none, some 9, none, none, some 83, none, some 10, none, none,
+    some 11, none, none, some 29, some 30, none, some 94, none, some 60, none, some 64, none, some 68, some 16,
+    none, some 72, some 17, some 18, none, some 20, some 21, some 22, some 23, none, some 76, none, some 91,
+    some 80, some 32, some 33, some 34, some 35, some 36, some 37, none, some 40, none, none, some 44, some 45,
+    some 46, some 47, none, none, some 97, none, none, none, some 84, some 19, none, none, some 89, none, none,
+    none, none, some 101, some 48, none, none, none, some 15, some 24, none, some 92, none, none, some 49, none,
+    some 52, some 53, some 54, some 43, none, some 98, none, none, some 90, some 39, some 42, none, none, none,
+    some 102, some 13, some 86, none, none, some 50, some 51, some 14]
 
 def lhsData : Array Nat :=
   #[0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 7, 7, 7, 7, 7, 7, 7, 8, 9, 9, 10, 10, 10, 10, 11, 12, 12,
-    12, 12, 12, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 14, 14, 14, 15, 15, 15, 16, 16, 17, 17, 17, 18, 18, 18,
-    19, 19, 19, 20, 20, 20, 21, 21, 21, 22, 22, 22, 23, 23, 23, 24, 24, 25, 25, 25, 26, 26, 27, 27, 28, 28, 28, 29,
-    29, 30, 30, 31]
+    12, 12, 12, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13, 13, 14, 14, 14, 15, 15, 15, 16, 16, 17, 17, 18, 18, 19, 19,
+    20, 20, 21, 21, 22, 22, 23, 23, 24, 24, 25, 25, 26, 26, 27, 27, 28, 28, 29, 29, 30, 30, 31, 31, 32, 32, 33, 33,
+    34, 34, 35, 35, 36, 36, 37, 37, 38, 38, 39, 39, 40]
 
 def lenData : Array Nat :=
   #[1, 2, 2, 2, 4, 4, 4, 4, 4, 4, 4, 4, 2, 7, 8, 5, 3, 3, 1, 2, 1, 1, 1, 1, 3, 3, 2, 0, 1, 2, 2, 1, 3, 1, 1, 1, 1,
-    1, 2, 4, 1, 1, 4, 3, 1, 1, 1, 1, 2, 1, 3, 3, 1, 1, 1, 0, 2, 0, 1, 3, 0, 1, 3, 0, 1, 3, 0, 1, 3, 0, 1, 3, 0, 1,
-    3, 0, 1, 3, 0, 1, 0, 1, 3, 1, 3, 0, 1, 0, 1, 3, 1, 3, 1, 3, 2]
+    1, 2, 4, 1, 1, 4, 3, 1, 1, 1, 1, 2, 1, 3, 3, 1, 1, 1, 0, 2, 0, 1, 1, 3, 0, 1, 1, 3, 0, 1, 1, 3, 0, 1, 1, 3, 0,
+    1, 1, 3, 0, 1, 1, 3, 0, 1, 1, 3, 0, 1, 0, 1, 1, 3, 1, 3, 0, 1, 0, 1, 1, 3, 1, 3, 1, 3, 2]
 
 def fuse0 : Stk → Stk :=
   fun stk => match stk with
-    | .c15 _ ss_span__b ss_span__e ss (__tail) => let ss_span : Runtime.Span := ⟨ss_span__b, ss_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 0 (Stk.top 0 __tail) (fun __st => .c0 __st ss_span__b ss_span__e (ss) __tail) (fun _ => .fail stk)
+    | .c15 _ ss_span__b ss_span__e ss (__tail) => let ss_span : Runtime.Span := ⟨ss_span__b, ss_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 0 (Stk.top 0 __tail) (fun __st => .c0 __st ss_span__b ss_span__e (ss) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse1 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b n_span__e (Section.arch n) __tail) (fun _ => .fail stk)
+    | .c28 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b n_span__e (Section.arch n) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse2 : Stk → Stk :=
   fun stk => match stk with
-    | .c29 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b n_span__e (Section.unit n) __tail) (fun _ => .fail stk)
+    | .c29 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b n_span__e (Section.unit n) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse3 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b n_span__e (Section.entry n) __tail) (fun _ => .fail stk)
+    | .c28 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b n_span__e (Section.entry n) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse4 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s3__b __s3__e (.c16 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.buffers xs) __tail) (fun _ => .fail stk)
+    | .cUnit _ __s3__b __s3__e (.c16 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.buffers xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse5 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s3__b __s3__e (.c16 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.params xs) __tail) (fun _ => .fail stk)
+    | .cUnit _ __s3__b __s3__e (.c16 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.params xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse6 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s3__b __s3__e (.c16 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.temps xs) __tail) (fun _ => .fail stk)
+    | .cUnit _ __s3__b __s3__e (.c16 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.temps xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse7 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s3__b __s3__e (.c17 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.consts xs) __tail) (fun _ => .fail stk)
+    | .cUnit _ __s3__b __s3__e (.c17 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.consts xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse8 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s3__b __s3__e (.c18 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.layout xs) __tail) (fun _ => .fail stk)
+    | .cUnit _ __s3__b __s3__e (.c18 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.layout xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse9 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s3__b __s3__e (.c19 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.groups xs) __tail) (fun _ => .fail stk)
+    | .cUnit _ __s3__b __s3__e (.c19 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.groups xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse10 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s3__b __s3__e (.c20 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.settings xs) __tail) (fun _ => .fail stk)
+    | .cUnit _ __s3__b __s3__e (.c20 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.settings xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse11 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s3__b __s3__e (.c21 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.links xs) __tail) (fun _ => .fail stk)
+    | .cUnit _ __s3__b __s3__e (.c21 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.cUnit _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b __s3__e (Section.links xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse12 : Stk → Stk :=
   fun stk => match stk with
-    | .c9 _ es_span__b es_span__e es (.cUnit _ __s0__b __s0__e (__tail)) => let es_span : Runtime.Span := ⟨es_span__b, es_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b es_span__e (Section.code es) __tail) (fun _ => .fail stk)
+    | .c9 _ es_span__b es_span__e es (.cUnit _ __s0__b __s0__e (__tail)) => let es_span : Runtime.Span := ⟨es_span__b, es_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1 __st __s0__b es_span__e (Section.code es) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse13 : Stk → Stk :=
   fun stk => match stk with
-    | .c23 _ p_span__b p_span__e p (.cUnit _ __s5__b __s5__e (.c22 _ ds_span__b ds_span__e ds (.cUnit _ __s3__b __s3__e (.c28 _ t_span__b t_span__e t (.cUnit _ __s1__b __s1__e (.c28 _ n_span__b n_span__e n (__tail))))))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let t_span : Runtime.Span := ⟨t_span__b, t_span__e⟩; let ds_span : Runtime.Span := ⟨ds_span__b, ds_span__e⟩; let p_span : Runtime.Span := ⟨p_span__b, p_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 2 (Stk.top 0 __tail) (fun __st => .c2 __st n_span__b p_span__e ({ name := n, ty := t, dims := ds, place := p }) __tail) (fun _ => .fail stk)
+    | .c23 _ p_span__b p_span__e p (.cUnit _ __s5__b __s5__e (.c22 _ ds_span__b ds_span__e ds (.cUnit _ __s3__b __s3__e (.c28 _ t_span__b t_span__e t (.cUnit _ __s1__b __s1__e (.c28 _ n_span__b n_span__e n (__tail))))))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let t_span : Runtime.Span := ⟨t_span__b, t_span__e⟩; let ds_span : Runtime.Span := ⟨ds_span__b, ds_span__e⟩; let p_span : Runtime.Span := ⟨p_span__b, p_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 2 (Stk.top 0 __tail) (fun __st => .c2 __st n_span__b p_span__e ({ name := n, ty := t, dims := ds, place := p }) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse14 : Stk → Stk :=
   fun stk => match stk with
-    | .c7 _ v_span__b v_span__e v (.cUnit _ __s6__b __s6__e (.cUnit _ __s5__b __s5__e (.c22 _ ds_span__b ds_span__e ds (.cUnit _ __s3__b __s3__e (.c28 _ t_span__b t_span__e t (.cUnit _ __s1__b __s1__e (.c28 _ n_span__b n_span__e n (__tail)))))))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let t_span : Runtime.Span := ⟨t_span__b, t_span__e⟩; let ds_span : Runtime.Span := ⟨ds_span__b, ds_span__e⟩; let v_span : Runtime.Span := ⟨v_span__b, v_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 3 (Stk.top 0 __tail) (fun __st => .c3 __st n_span__b v_span__e ({ name := n, ty := t, dims := ds, init := v }) __tail) (fun _ => .fail stk)
+    | .c7 _ v_span__b v_span__e v (.cUnit _ __s6__b __s6__e (.cUnit _ __s5__b __s5__e (.c22 _ ds_span__b ds_span__e ds (.cUnit _ __s3__b __s3__e (.c28 _ t_span__b t_span__e t (.cUnit _ __s1__b __s1__e (.c28 _ n_span__b n_span__e n (__tail)))))))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let t_span : Runtime.Span := ⟨t_span__b, t_span__e⟩; let ds_span : Runtime.Span := ⟨ds_span__b, ds_span__e⟩; let v_span : Runtime.Span := ⟨v_span__b, v_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 3 (Stk.top 0 __tail) (fun __st => .c3 __st n_span__b v_span__e ({ name := n, ty := t, dims := ds, init := v }) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse15 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s4__b __s4__e (.c19 _ rs_span__b rs_span__e rs (.cUnit _ __s2__b __s2__e (.cUnit _ __s1__b __s1__e (.c28 _ n_span__b n_span__e n (__tail))))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let rs_span : Runtime.Span := ⟨rs_span__b, rs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 4 (Stk.top 0 __tail) (fun __st => .c4 __st n_span__b __s4__e ({ name := n, rows := rs }) __tail) (fun _ => .fail stk)
+    | .cUnit _ __s4__b __s4__e (.c19 _ rs_span__b rs_span__e rs (.cUnit _ __s2__b __s2__e (.cUnit _ __s1__b __s1__e (.c28 _ n_span__b n_span__e n (__tail))))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let rs_span : Runtime.Span := ⟨rs_span__b, rs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 4 (Stk.top 0 __tail) (fun __st => .c4 __st n_span__b __s4__e ({ name := n, rows := rs }) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse16 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s2__b __s2__e (.c22 _ xs_span__b xs_span__e xs (.cUnit _ __s0__b __s0__e (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 5 (Stk.top 0 __tail) (fun __st => .c5 __st __s0__b __s2__e (xs) __tail) (fun _ => .fail stk)
+    | .cUnit _ __s2__b __s2__e (.c22 _ xs_span__b xs_span__e xs (.cUnit _ __s0__b __s0__e (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 5 (Stk.top 0 __tail) (fun __st => .c5 __st __s0__b __s2__e (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse17 : Stk → Stk :=
   fun stk => match stk with
-    | .c7 _ v_span__b v_span__e v (.cUnit _ __s1__b __s1__e (.c28 _ k_span__b k_span__e k (__tail))) => let k_span : Runtime.Span := ⟨k_span__b, k_span__e⟩; let v_span : Runtime.Span := ⟨v_span__b, v_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 6 (Stk.top 0 __tail) (fun __st => .c6 __st k_span__b v_span__e ({ key := k, value := v }) __tail) (fun _ => .fail stk)
+    | .c7 _ v_span__b v_span__e v (.cUnit _ __s1__b __s1__e (.c28 _ k_span__b k_span__e k (__tail))) => let k_span : Runtime.Span := ⟨k_span__b, k_span__e⟩; let v_span : Runtime.Span := ⟨v_span__b, v_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 6 (Stk.top 0 __tail) (fun __st => .c6 __st k_span__b v_span__e ({ key := k, value := v }) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse18 : Stk → Stk :=
   fun stk => match stk with
-    | .c29 _ n_span__b n_span__e n (__tail) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 7 (Stk.top 0 __tail) (fun __st => .c7 __st n_span__b n_span__e (Value.num n) __tail) (fun _ => .fail stk)
+    | .c29 _ n_span__b n_span__e n (__tail) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7 __st n_span__b n_span__e (Value.num n) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse19 : Stk → Stk :=
   fun stk => match stk with
-    | .c29 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 7 (Stk.top 0 __tail) (fun __st => .c7 __st __s0__b n_span__e (Value.neg n) __tail) (fun _ => .fail stk)
+    | .c29 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7 __st __s0__b n_span__e (Value.neg n) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse20 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ h_span__b h_span__e h (__tail) => let h_span : Runtime.Span := ⟨h_span__b, h_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 7 (Stk.top 0 __tail) (fun __st => .c7 __st h_span__b h_span__e (Value.hex h) __tail) (fun _ => .fail stk)
+    | .c28 _ h_span__b h_span__e h (__tail) => let h_span : Runtime.Span := ⟨h_span__b, h_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7 __st h_span__b h_span__e (Value.hex h) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse21 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ f_span__b f_span__e f (__tail) => let f_span : Runtime.Span := ⟨f_span__b, f_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 7 (Stk.top 0 __tail) (fun __st => .c7 __st f_span__b f_span__e (Value.real f) __tail) (fun _ => .fail stk)
+    | .c28 _ f_span__b f_span__e f (__tail) => let f_span : Runtime.Span := ⟨f_span__b, f_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7 __st f_span__b f_span__e (Value.real f) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse22 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ s_span__b s_span__e s (__tail) => let s_span : Runtime.Span := ⟨s_span__b, s_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 7 (Stk.top 0 __tail) (fun __st => .c7 __st s_span__b s_span__e (Value.str s) __tail) (fun _ => .fail stk)
+    | .c28 _ s_span__b s_span__e s (__tail) => let s_span : Runtime.Span := ⟨s_span__b, s_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7 __st s_span__b s_span__e (Value.str s) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse23 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 7 (Stk.top 0 __tail) (fun __st => .c7 __st x_span__b x_span__e (Value.id x) __tail) (fun _ => .fail stk)
+    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7 __st x_span__b x_span__e (Value.id x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse24 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s2__b __s2__e (.c24 _ vs_span__b vs_span__e vs (.cUnit _ __s0__b __s0__e (__tail))) => let vs_span : Runtime.Span := ⟨vs_span__b, vs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 7 (Stk.top 0 __tail) (fun __st => .c7 __st __s0__b __s2__e (Value.list vs) __tail) (fun _ => .fail stk)
+    | .cUnit _ __s2__b __s2__e (.c24 _ vs_span__b vs_span__e vs (.cUnit _ __s0__b __s0__e (__tail))) => let vs_span : Runtime.Span := ⟨vs_span__b, vs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7 __st __s0__b __s2__e (Value.list vs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse25 : Stk → Stk :=
   fun stk => match stk with
-    | .c25 _ ms_span__b ms_span__e ms (.cUnit _ __s1__b __s1__e (.c28 _ n_span__b n_span__e n (__tail))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let ms_span : Runtime.Span := ⟨ms_span__b, ms_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 8 (Stk.top 0 __tail) (fun __st => .c8 __st n_span__b ms_span__e ({ name := n, members := ms }) __tail) (fun _ => .fail stk)
+    | .c25 _ ms_span__b ms_span__e ms (.cUnit _ __s1__b __s1__e (.c28 _ n_span__b n_span__e n (__tail))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let ms_span : Runtime.Span := ⟨ms_span__b, ms_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 8 (Stk.top 0 __tail) (fun __st => .c8 __st n_span__b ms_span__e ({ name := n, members := ms }) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse26 : Stk → Stk :=
   fun stk => match stk with
-    | .c10 _ e_span__b e_span__e e (.c9 _ xs_span__b xs_span__e xs (__tail)) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let e_span : Runtime.Span := ⟨e_span__b, e_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 9 (Stk.top 0 __tail) (fun __st => .c9 __st xs_span__b e_span__e (xs.push e) __tail) (fun _ => .fail stk)
+    | .c10 _ e_span__b e_span__e e (.c9 _ xs_span__b xs_span__e xs (__tail)) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let e_span : Runtime.Span := ⟨e_span__b, e_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 9 (Stk.top 0 __tail) (fun __st => .c9 __st xs_span__b e_span__e (xs.push e) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse27 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 32 9 (Stk.top 0 __tail) (fun __st => .c9 __st ⟨0⟩ ⟨0⟩ (#[]) __tail) (fun _ => .fail __tail)
+  fun __tail => Runtime.Exec.pushGotoWith gotoData 41 9 (Stk.top 0 __tail) (fun __st => .c9 __st ⟨0⟩ ⟨0⟩ (#[]) __tail) (fun _ => .fail __tail)
 
 def fuse28 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ l_span__b l_span__e l (__tail) => let l_span : Runtime.Span := ⟨l_span__b, l_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 10 (Stk.top 0 __tail) (fun __st => .c10 __st l_span__b l_span__e (Entry.label l) __tail) (fun _ => .fail stk)
+    | .c28 _ l_span__b l_span__e l (__tail) => let l_span : Runtime.Span := ⟨l_span__b, l_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 10 (Stk.top 0 __tail) (fun __st => .c10 __st l_span__b l_span__e (Entry.label l) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse29 : Stk → Stk :=
   fun stk => match stk with
-    | .c29 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 10 (Stk.top 0 __tail) (fun __st => .c10 __st __s0__b n_span__e (Entry.mark n) __tail) (fun _ => .fail stk)
+    | .c29 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 10 (Stk.top 0 __tail) (fun __st => .c10 __st __s0__b n_span__e (Entry.mark n) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse30 : Stk → Stk :=
   fun stk => match stk with
-    | .c29 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 10 (Stk.top 0 __tail) (fun __st => .c10 __st __s0__b n_span__e (Entry.align n) __tail) (fun _ => .fail stk)
+    | .c29 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 10 (Stk.top 0 __tail) (fun __st => .c10 __st __s0__b n_span__e (Entry.align n) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse31 : Stk → Stk :=
   fun stk => match stk with
-    | .c11 _ i_span__b i_span__e i (__tail) => let i_span : Runtime.Span := ⟨i_span__b, i_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 10 (Stk.top 0 __tail) (fun __st => .c10 __st i_span__b i_span__e (Entry.instr i) __tail) (fun _ => .fail stk)
+    | .c11 _ i_span__b i_span__e i (__tail) => let i_span : Runtime.Span := ⟨i_span__b, i_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 10 (Stk.top 0 __tail) (fun __st => .c10 __st i_span__b i_span__e (Entry.instr i) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse32 : Stk → Stk :=
   fun stk => match stk with
-    | .c26 _ os_span__b os_span__e os (.c23 _ ty_span__b ty_span__e ty (.c28 _ op_span__b op_span__e op (__tail))) => let op_span : Runtime.Span := ⟨op_span__b, op_span__e⟩; let ty_span : Runtime.Span := ⟨ty_span__b, ty_span__e⟩; let os_span : Runtime.Span := ⟨os_span__b, os_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 11 (Stk.top 0 __tail) (fun __st => .c11 __st op_span__b os_span__e ({ op := op, ty := ty, args := os }) __tail) (fun _ => .fail stk)
+    | .c26 _ os_span__b os_span__e os (.c23 _ ty_span__b ty_span__e ty (.c28 _ op_span__b op_span__e op (__tail))) => let op_span : Runtime.Span := ⟨op_span__b, op_span__e⟩; let ty_span : Runtime.Span := ⟨ty_span__b, ty_span__e⟩; let os_span : Runtime.Span := ⟨os_span__b, os_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 11 (Stk.top 0 __tail) (fun __st => .c11 __st op_span__b os_span__e ({ op := op, ty := ty, args := os }) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse33 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 12 (Stk.top 0 __tail) (fun __st => .c12 __st r_span__b r_span__e (Operand.greg r) __tail) (fun _ => .fail stk)
+    | .c28 _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12 __st r_span__b r_span__e (Operand.greg r) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse34 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 12 (Stk.top 0 __tail) (fun __st => .c12 __st r_span__b r_span__e (Operand.vreg r) __tail) (fun _ => .fail stk)
+    | .c28 _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12 __st r_span__b r_span__e (Operand.vreg r) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse35 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 12 (Stk.top 0 __tail) (fun __st => .c12 __st r_span__b r_span__e (Operand.vpair r) __tail) (fun _ => .fail stk)
+    | .c28 _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12 __st r_span__b r_span__e (Operand.vpair r) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse36 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 12 (Stk.top 0 __tail) (fun __st => .c12 __st r_span__b r_span__e (Operand.preg r) __tail) (fun _ => .fail stk)
+    | .c28 _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12 __st r_span__b r_span__e (Operand.preg r) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse37 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ a_span__b a_span__e a (__tail) => let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 12 (Stk.top 0 __tail) (fun __st => .c12 __st a_span__b a_span__e (Operand.addr a) __tail) (fun _ => .fail stk)
+    | .c28 _ a_span__b a_span__e a (__tail) => let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12 __st a_span__b a_span__e (Operand.addr a) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse38 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 12 (Stk.top 0 __tail) (fun __st => .c12 __st __s0__b n_span__e (Operand.symAddr n 0) __tail) (fun _ => .fail stk)
+    | .c28 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12 __st __s0__b n_span__e (Operand.symAddr n 0) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse39 : Stk → Stk :=
   fun stk => match stk with
-    | .c29 _ k_span__b k_span__e k (.cUnit _ __s2__b __s2__e (.c28 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let k_span : Runtime.Span := ⟨k_span__b, k_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 12 (Stk.top 0 __tail) (fun __st => .c12 __st __s0__b k_span__e (Operand.symAddr n k) __tail) (fun _ => .fail stk)
+    | .c29 _ k_span__b k_span__e k (.cUnit _ __s2__b __s2__e (.c28 _ n_span__b n_span__e n (.cUnit _ __s0__b __s0__e (__tail)))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let k_span : Runtime.Span := ⟨k_span__b, k_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12 __st __s0__b k_span__e (Operand.symAddr n k) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse40 : Stk → Stk :=
   fun stk => match stk with
-    | .c13 _ l_span__b l_span__e l (__tail) => let l_span : Runtime.Span := ⟨l_span__b, l_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 12 (Stk.top 0 __tail) (fun __st => .c12 __st l_span__b l_span__e (Operand.imm l) __tail) (fun _ => .fail stk)
+    | .c13 _ l_span__b l_span__e l (__tail) => let l_span : Runtime.Span := ⟨l_span__b, l_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12 __st l_span__b l_span__e (Operand.imm l) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse41 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 12 (Stk.top 0 __tail) (fun __st => .c12 __st x_span__b x_span__e (Operand.sym x) __tail) (fun _ => .fail stk)
+    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12 __st x_span__b x_span__e (Operand.sym x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse42 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s3__b __s3__e (.c27 _ ixs_span__b ixs_span__e ixs (.cUnit _ __s1__b __s1__e (.c28 _ x_span__b x_span__e x (__tail)))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let ixs_span : Runtime.Span := ⟨ixs_span__b, ixs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 12 (Stk.top 0 __tail) (fun __st => .c12 __st x_span__b __s3__e (Operand.tensor x ixs) __tail) (fun _ => .fail stk)
+    | .cUnit _ __s3__b __s3__e (.c27 _ ixs_span__b ixs_span__e ixs (.cUnit _ __s1__b __s1__e (.c28 _ x_span__b x_span__e x (__tail)))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let ixs_span : Runtime.Span := ⟨ixs_span__b, ixs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12 __st x_span__b __s3__e (Operand.tensor x ixs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse43 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s2__b __s2__e (.c25 _ rs_span__b rs_span__e rs (.cUnit _ __s0__b __s0__e (__tail))) => let rs_span : Runtime.Span := ⟨rs_span__b, rs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 12 (Stk.top 0 __tail) (fun __st => .c12 __st __s0__b __s2__e (Operand.regSet rs) __tail) (fun _ => .fail stk)
+    | .cUnit _ __s2__b __s2__e (.c25 _ rs_span__b rs_span__e rs (.cUnit _ __s0__b __s0__e (__tail))) => let rs_span : Runtime.Span := ⟨rs_span__b, rs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12 __st __s0__b __s2__e (Operand.regSet rs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse44 : Stk → Stk :=
   fun stk => match stk with
-    | .c29 _ n_span__b n_span__e n (__tail) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 13 (Stk.top 0 __tail) (fun __st => .c13 __st n_span__b n_span__e (Lit.dec n) __tail) (fun _ => .fail stk)
+    | .c29 _ n_span__b n_span__e n (__tail) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13 __st n_span__b n_span__e (Lit.dec n) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse45 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ h_span__b h_span__e h (__tail) => let h_span : Runtime.Span := ⟨h_span__b, h_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 13 (Stk.top 0 __tail) (fun __st => .c13 __st h_span__b h_span__e (Lit.hex h) __tail) (fun _ => .fail stk)
+    | .c28 _ h_span__b h_span__e h (__tail) => let h_span : Runtime.Span := ⟨h_span__b, h_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13 __st h_span__b h_span__e (Lit.hex h) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse46 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ b_span__b b_span__e b (__tail) => let b_span : Runtime.Span := ⟨b_span__b, b_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 13 (Stk.top 0 __tail) (fun __st => .c13 __st b_span__b b_span__e (Lit.bin b) __tail) (fun _ => .fail stk)
+    | .c28 _ b_span__b b_span__e b (__tail) => let b_span : Runtime.Span := ⟨b_span__b, b_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13 __st b_span__b b_span__e (Lit.bin b) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse47 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ f_span__b f_span__e f (__tail) => let f_span : Runtime.Span := ⟨f_span__b, f_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 13 (Stk.top 0 __tail) (fun __st => .c13 __st f_span__b f_span__e (Lit.real f) __tail) (fun _ => .fail stk)
+    | .c28 _ f_span__b f_span__e f (__tail) => let f_span : Runtime.Span := ⟨f_span__b, f_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13 __st f_span__b f_span__e (Lit.real f) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse48 : Stk → Stk :=
   fun stk => match stk with
-    | .c13 _ l_span__b l_span__e l (.cUnit _ __s0__b __s0__e (__tail)) => let l_span : Runtime.Span := ⟨l_span__b, l_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 13 (Stk.top 0 __tail) (fun __st => .c13 __st __s0__b l_span__e (Lit.neg l) __tail) (fun _ => .fail stk)
+    | .c13 _ l_span__b l_span__e l (.cUnit _ __s0__b __s0__e (__tail)) => let l_span : Runtime.Span := ⟨l_span__b, l_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13 __st __s0__b l_span__e (Lit.neg l) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse49 : Stk → Stk :=
   fun stk => match stk with
-    | .c14 _ a_span__b a_span__e a (__tail) => let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 14 (Stk.top 0 __tail) (fun __st => .c14 __st a_span__b a_span__e (a) __tail) (fun _ => .fail stk)
+    | .c14 _ a_span__b a_span__e a (__tail) => let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 14 (Stk.top 0 __tail) (fun __st => .c14 __st a_span__b a_span__e (a) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse50 : Stk → Stk :=
   fun stk => match stk with
-    | .c14 _ a_span__b a_span__e a (.cUnit _ __s1__b __s1__e (.c14 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 14 (Stk.top 0 __tail) (fun __st => .c14 __st x_span__b a_span__e (Ix.add x a) __tail) (fun _ => .fail stk)
+    | .c14 _ a_span__b a_span__e a (.cUnit _ __s1__b __s1__e (.c14 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 14 (Stk.top 0 __tail) (fun __st => .c14 __st x_span__b a_span__e (Ix.add x a) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse51 : Stk → Stk :=
   fun stk => match stk with
-    | .c14 _ a_span__b a_span__e a (.cUnit _ __s1__b __s1__e (.c14 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 14 (Stk.top 0 __tail) (fun __st => .c14 __st x_span__b a_span__e (Ix.mul x a) __tail) (fun _ => .fail stk)
+    | .c14 _ a_span__b a_span__e a (.cUnit _ __s1__b __s1__e (.c14 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 14 (Stk.top 0 __tail) (fun __st => .c14 __st x_span__b a_span__e (Ix.mul x a) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse52 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 15 (Stk.top 0 __tail) (fun __st => .c14 __st r_span__b r_span__e (Ix.reg r) __tail) (fun _ => .fail stk)
+    | .c28 _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 15 (Stk.top 0 __tail) (fun __st => .c14 __st r_span__b r_span__e (Ix.reg r) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse53 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 15 (Stk.top 0 __tail) (fun __st => .c14 __st x_span__b x_span__e (Ix.var x) __tail) (fun _ => .fail stk)
+    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 15 (Stk.top 0 __tail) (fun __st => .c14 __st x_span__b x_span__e (Ix.var x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse54 : Stk → Stk :=
   fun stk => match stk with
-    | .c29 _ n_span__b n_span__e n (__tail) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 15 (Stk.top 0 __tail) (fun __st => .c14 __st n_span__b n_span__e (Ix.lit n) __tail) (fun _ => .fail stk)
+    | .c29 _ n_span__b n_span__e n (__tail) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 15 (Stk.top 0 __tail) (fun __st => .c14 __st n_span__b n_span__e (Ix.lit n) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse55 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 32 16 (Stk.top 0 __tail) (fun __st => .c15 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Runtime.Exec.pushGotoWith gotoData 41 16 (Stk.top 0 __tail) (fun __st => .c15 __st ⟨0⟩ ⟨0⟩ (#[]) __tail) (fun _ => .fail __tail)
 
 def fuse56 : Stk → Stk :=
   fun stk => match stk with
-    | .c15 _ xs_span__b xs_span__e xs (.c1 _ x_span__b x_span__e x (__tail)) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 16 (Stk.top 0 __tail) (fun __st => .c15 __st x_span__b xs_span__e (x :: xs) __tail) (fun _ => .fail stk)
+    | .c1 _ x_span__b x_span__e x (.c15 _ xs_span__b xs_span__e xs (__tail)) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 16 (Stk.top 0 __tail) (fun __st => .c15 __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse57 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 32 17 (Stk.top 0 __tail) (fun __st => .c16 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Runtime.Exec.pushGotoWith gotoData 41 17 (Stk.top 0 __tail) (fun __st => .c16 __st ⟨0⟩ ⟨0⟩ (#[]) __tail) (fun _ => .fail __tail)
 
 def fuse58 : Stk → Stk :=
   fun stk => match stk with
-    | .c2 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 17 (Stk.top 0 __tail) (fun __st => .c16 __st x_span__b x_span__e ([x]) __tail) (fun _ => .fail stk)
+    | .c16 _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 17 (Stk.top 0 __tail) (fun __st => .c16 __st xs_span__b xs_span__e (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse59 : Stk → Stk :=
   fun stk => match stk with
-    | .c16 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.c2 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 17 (Stk.top 0 __tail) (fun __st => .c16 __st x_span__b xs_span__e (x :: xs) __tail) (fun _ => .fail stk)
+    | .c2 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 18 (Stk.top 0 __tail) (fun __st => .c16 __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse60 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 32 18 (Stk.top 0 __tail) (fun __st => .c17 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun stk => match stk with
+    | .c2 _ x_span__b x_span__e x (.cUnit _ __s1__b __s1__e (.c16 _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 18 (Stk.top 0 __tail) (fun __st => .c16 __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
 
 def fuse61 : Stk → Stk :=
-  fun stk => match stk with
-    | .c3 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 18 (Stk.top 0 __tail) (fun __st => .c17 __st x_span__b x_span__e ([x]) __tail) (fun _ => .fail stk)
-    | _ => .fail stk
+  fun __tail => Runtime.Exec.pushGotoWith gotoData 41 19 (Stk.top 0 __tail) (fun __st => .c17 __st ⟨0⟩ ⟨0⟩ (#[]) __tail) (fun _ => .fail __tail)
 
 def fuse62 : Stk → Stk :=
   fun stk => match stk with
-    | .c17 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.c3 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 18 (Stk.top 0 __tail) (fun __st => .c17 __st x_span__b xs_span__e (x :: xs) __tail) (fun _ => .fail stk)
+    | .c17 _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 19 (Stk.top 0 __tail) (fun __st => .c17 __st xs_span__b xs_span__e (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse63 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 32 19 (Stk.top 0 __tail) (fun __st => .c18 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun stk => match stk with
+    | .c3 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 20 (Stk.top 0 __tail) (fun __st => .c17 __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
 
 def fuse64 : Stk → Stk :=
   fun stk => match stk with
-    | .c4 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 19 (Stk.top 0 __tail) (fun __st => .c18 __st x_span__b x_span__e ([x]) __tail) (fun _ => .fail stk)
+    | .c3 _ x_span__b x_span__e x (.cUnit _ __s1__b __s1__e (.c17 _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 20 (Stk.top 0 __tail) (fun __st => .c17 __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse65 : Stk → Stk :=
-  fun stk => match stk with
-    | .c18 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.c4 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 19 (Stk.top 0 __tail) (fun __st => .c18 __st x_span__b xs_span__e (x :: xs) __tail) (fun _ => .fail stk)
-    | _ => .fail stk
+  fun __tail => Runtime.Exec.pushGotoWith gotoData 41 21 (Stk.top 0 __tail) (fun __st => .c18 __st ⟨0⟩ ⟨0⟩ (#[]) __tail) (fun _ => .fail __tail)
 
 def fuse66 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 32 20 (Stk.top 0 __tail) (fun __st => .c19 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun stk => match stk with
+    | .c18 _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 21 (Stk.top 0 __tail) (fun __st => .c18 __st xs_span__b xs_span__e (xs) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
 
 def fuse67 : Stk → Stk :=
   fun stk => match stk with
-    | .c5 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 20 (Stk.top 0 __tail) (fun __st => .c19 __st x_span__b x_span__e ([x]) __tail) (fun _ => .fail stk)
+    | .c4 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 22 (Stk.top 0 __tail) (fun __st => .c18 __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse68 : Stk → Stk :=
   fun stk => match stk with
-    | .c19 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.c5 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 20 (Stk.top 0 __tail) (fun __st => .c19 __st x_span__b xs_span__e (x :: xs) __tail) (fun _ => .fail stk)
+    | .c4 _ x_span__b x_span__e x (.cUnit _ __s1__b __s1__e (.c18 _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 22 (Stk.top 0 __tail) (fun __st => .c18 __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse69 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 32 21 (Stk.top 0 __tail) (fun __st => .c20 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Runtime.Exec.pushGotoWith gotoData 41 23 (Stk.top 0 __tail) (fun __st => .c19 __st ⟨0⟩ ⟨0⟩ (#[]) __tail) (fun _ => .fail __tail)
 
 def fuse70 : Stk → Stk :=
   fun stk => match stk with
-    | .c6 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 21 (Stk.top 0 __tail) (fun __st => .c20 __st x_span__b x_span__e ([x]) __tail) (fun _ => .fail stk)
+    | .c19 _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 23 (Stk.top 0 __tail) (fun __st => .c19 __st xs_span__b xs_span__e (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse71 : Stk → Stk :=
   fun stk => match stk with
-    | .c20 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.c6 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 21 (Stk.top 0 __tail) (fun __st => .c20 __st x_span__b xs_span__e (x :: xs) __tail) (fun _ => .fail stk)
+    | .c5 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 24 (Stk.top 0 __tail) (fun __st => .c19 __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse72 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 32 22 (Stk.top 0 __tail) (fun __st => .c21 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun stk => match stk with
+    | .c5 _ x_span__b x_span__e x (.cUnit _ __s1__b __s1__e (.c19 _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 24 (Stk.top 0 __tail) (fun __st => .c19 __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
 
 def fuse73 : Stk → Stk :=
-  fun stk => match stk with
-    | .c8 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 22 (Stk.top 0 __tail) (fun __st => .c21 __st x_span__b x_span__e ([x]) __tail) (fun _ => .fail stk)
-    | _ => .fail stk
+  fun __tail => Runtime.Exec.pushGotoWith gotoData 41 25 (Stk.top 0 __tail) (fun __st => .c20 __st ⟨0⟩ ⟨0⟩ (#[]) __tail) (fun _ => .fail __tail)
 
 def fuse74 : Stk → Stk :=
   fun stk => match stk with
-    | .c21 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.c8 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 22 (Stk.top 0 __tail) (fun __st => .c21 __st x_span__b xs_span__e (x :: xs) __tail) (fun _ => .fail stk)
+    | .c20 _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 25 (Stk.top 0 __tail) (fun __st => .c20 __st xs_span__b xs_span__e (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse75 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 32 23 (Stk.top 0 __tail) (fun __st => .c22 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun stk => match stk with
+    | .c6 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 26 (Stk.top 0 __tail) (fun __st => .c20 __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
 
 def fuse76 : Stk → Stk :=
   fun stk => match stk with
-    | .c29 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 23 (Stk.top 0 __tail) (fun __st => .c22 __st x_span__b x_span__e ([x]) __tail) (fun _ => .fail stk)
+    | .c6 _ x_span__b x_span__e x (.cUnit _ __s1__b __s1__e (.c20 _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 26 (Stk.top 0 __tail) (fun __st => .c20 __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse77 : Stk → Stk :=
-  fun stk => match stk with
-    | .c22 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.c29 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 23 (Stk.top 0 __tail) (fun __st => .c22 __st x_span__b xs_span__e (x :: xs) __tail) (fun _ => .fail stk)
-    | _ => .fail stk
+  fun __tail => Runtime.Exec.pushGotoWith gotoData 41 27 (Stk.top 0 __tail) (fun __st => .c21 __st ⟨0⟩ ⟨0⟩ (#[]) __tail) (fun _ => .fail __tail)
 
 def fuse78 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 32 24 (Stk.top 0 __tail) (fun __st => .c23 __st ⟨0⟩ ⟨0⟩ (none) __tail) (fun _ => .fail __tail)
+  fun stk => match stk with
+    | .c21 _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 27 (Stk.top 0 __tail) (fun __st => .c21 __st xs_span__b xs_span__e (xs) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
 
 def fuse79 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 24 (Stk.top 0 __tail) (fun __st => .c23 __st x_span__b x_span__e (some x) __tail) (fun _ => .fail stk)
+    | .c8 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 28 (Stk.top 0 __tail) (fun __st => .c21 __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse80 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 32 25 (Stk.top 0 __tail) (fun __st => .c24 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun stk => match stk with
+    | .c8 _ x_span__b x_span__e x (.cUnit _ __s1__b __s1__e (.c21 _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 28 (Stk.top 0 __tail) (fun __st => .c21 __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
 
 def fuse81 : Stk → Stk :=
-  fun stk => match stk with
-    | .c7 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 25 (Stk.top 0 __tail) (fun __st => .c24 __st x_span__b x_span__e ([x]) __tail) (fun _ => .fail stk)
-    | _ => .fail stk
+  fun __tail => Runtime.Exec.pushGotoWith gotoData 41 29 (Stk.top 0 __tail) (fun __st => .c22 __st ⟨0⟩ ⟨0⟩ (#[]) __tail) (fun _ => .fail __tail)
 
 def fuse82 : Stk → Stk :=
   fun stk => match stk with
-    | .c24 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.c7 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 25 (Stk.top 0 __tail) (fun __st => .c24 __st x_span__b xs_span__e (x :: xs) __tail) (fun _ => .fail stk)
+    | .c22 _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 29 (Stk.top 0 __tail) (fun __st => .c22 __st xs_span__b xs_span__e (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse83 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 26 (Stk.top 0 __tail) (fun __st => .c25 __st x_span__b x_span__e ([x]) __tail) (fun _ => .fail stk)
+    | .c29 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 30 (Stk.top 0 __tail) (fun __st => .c22 __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse84 : Stk → Stk :=
   fun stk => match stk with
-    | .c25 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.c28 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 26 (Stk.top 0 __tail) (fun __st => .c25 __st x_span__b xs_span__e (x :: xs) __tail) (fun _ => .fail stk)
+    | .c29 _ x_span__b x_span__e x (.cUnit _ __s1__b __s1__e (.c22 _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 30 (Stk.top 0 __tail) (fun __st => .c22 __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse85 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 32 27 (Stk.top 0 __tail) (fun __st => .c23 __st ⟨0⟩ ⟨0⟩ (none) __tail) (fun _ => .fail __tail)
+  fun __tail => Runtime.Exec.pushGotoWith gotoData 41 31 (Stk.top 0 __tail) (fun __st => .c23 __st ⟨0⟩ ⟨0⟩ (none) __tail) (fun _ => .fail __tail)
 
 def fuse86 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 27 (Stk.top 0 __tail) (fun __st => .c23 __st x_span__b x_span__e (some x) __tail) (fun _ => .fail stk)
+    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 31 (Stk.top 0 __tail) (fun __st => .c23 __st x_span__b x_span__e (some x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse87 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 32 28 (Stk.top 0 __tail) (fun __st => .c26 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Runtime.Exec.pushGotoWith gotoData 41 32 (Stk.top 0 __tail) (fun __st => .c24 __st ⟨0⟩ ⟨0⟩ (#[]) __tail) (fun _ => .fail __tail)
 
 def fuse88 : Stk → Stk :=
   fun stk => match stk with
-    | .c12 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 28 (Stk.top 0 __tail) (fun __st => .c26 __st x_span__b x_span__e ([x]) __tail) (fun _ => .fail stk)
+    | .c24 _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 32 (Stk.top 0 __tail) (fun __st => .c24 __st xs_span__b xs_span__e (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse89 : Stk → Stk :=
   fun stk => match stk with
-    | .c26 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.c12 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 28 (Stk.top 0 __tail) (fun __st => .c26 __st x_span__b xs_span__e (x :: xs) __tail) (fun _ => .fail stk)
+    | .c7 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 33 (Stk.top 0 __tail) (fun __st => .c24 __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse90 : Stk → Stk :=
   fun stk => match stk with
-    | .c14 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 29 (Stk.top 0 __tail) (fun __st => .c27 __st x_span__b x_span__e ([x]) __tail) (fun _ => .fail stk)
+    | .c7 _ x_span__b x_span__e x (.cUnit _ __s1__b __s1__e (.c24 _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 33 (Stk.top 0 __tail) (fun __st => .c24 __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse91 : Stk → Stk :=
   fun stk => match stk with
-    | .c27 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.c14 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 29 (Stk.top 0 __tail) (fun __st => .c27 __st x_span__b xs_span__e (x :: xs) __tail) (fun _ => .fail stk)
+    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 34 (Stk.top 0 __tail) (fun __st => .c25 __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse92 : Stk → Stk :=
   fun stk => match stk with
-    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 30 (Stk.top 0 __tail) (fun __st => .c25 __st x_span__b x_span__e ([x]) __tail) (fun _ => .fail stk)
+    | .c28 _ x_span__b x_span__e x (.cUnit _ __s1__b __s1__e (.c25 _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 34 (Stk.top 0 __tail) (fun __st => .c25 __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse93 : Stk → Stk :=
+  fun __tail => Runtime.Exec.pushGotoWith gotoData 41 35 (Stk.top 0 __tail) (fun __st => .c23 __st ⟨0⟩ ⟨0⟩ (none) __tail) (fun _ => .fail __tail)
+
+def fuse94 : Stk → Stk :=
   fun stk => match stk with
-    | .c25 _ xs_span__b xs_span__e xs (.cUnit _ __s1__b __s1__e (.c28 _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 32 30 (Stk.top 0 __tail) (fun __st => .c25 __st x_span__b xs_span__e (x :: xs) __tail) (fun _ => .fail stk)
+    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 35 (Stk.top 0 __tail) (fun __st => .c23 __st x_span__b x_span__e (some x) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
+
+def fuse95 : Stk → Stk :=
+  fun __tail => Runtime.Exec.pushGotoWith gotoData 41 36 (Stk.top 0 __tail) (fun __st => .c26 __st ⟨0⟩ ⟨0⟩ (#[]) __tail) (fun _ => .fail __tail)
+
+def fuse96 : Stk → Stk :=
+  fun stk => match stk with
+    | .c26 _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 36 (Stk.top 0 __tail) (fun __st => .c26 __st xs_span__b xs_span__e (xs) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
+
+def fuse97 : Stk → Stk :=
+  fun stk => match stk with
+    | .c12 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 37 (Stk.top 0 __tail) (fun __st => .c26 __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
+
+def fuse98 : Stk → Stk :=
+  fun stk => match stk with
+    | .c12 _ x_span__b x_span__e x (.cUnit _ __s1__b __s1__e (.c26 _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 37 (Stk.top 0 __tail) (fun __st => .c26 __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
+
+def fuse99 : Stk → Stk :=
+  fun stk => match stk with
+    | .c14 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 38 (Stk.top 0 __tail) (fun __st => .c27 __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
+
+def fuse100 : Stk → Stk :=
+  fun stk => match stk with
+    | .c14 _ x_span__b x_span__e x (.cUnit _ __s1__b __s1__e (.c27 _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 38 (Stk.top 0 __tail) (fun __st => .c27 __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
+
+def fuse101 : Stk → Stk :=
+  fun stk => match stk with
+    | .c28 _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 39 (Stk.top 0 __tail) (fun __st => .c25 __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | _ => .fail stk
+
+def fuse102 : Stk → Stk :=
+  fun stk => match stk with
+    | .c28 _ x_span__b x_span__e x (.cUnit _ __s1__b __s1__e (.c25 _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 39 (Stk.top 0 __tail) (fun __st => .c25 __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse : Nat → Stk → Stk :=
-  (Runtime.Exec.fuseIf 47 (Runtime.Exec.fuseIf 23 (Runtime.Exec.fuseIf 11 (Runtime.Exec.fuseIf 5 (Runtime.Exec.fuseIf 2 (Runtime.Exec.fuseIf 1 (Runtime.Exec.fuseLeaf stackOps 0 fuse0) (Runtime.Exec.fuseLeaf stackOps 1 fuse1)) (Runtime.Exec.fuseIf 3 (Runtime.Exec.fuseLeaf stackOps 2 fuse2) (Runtime.Exec.fuseIf 4 (Runtime.Exec.fuseLeaf stackOps 3 fuse3) (Runtime.Exec.fuseLeaf stackOps 4 fuse4)))) (Runtime.Exec.fuseIf 8 (Runtime.Exec.fuseIf 6 (Runtime.Exec.fuseLeaf stackOps 5 fuse5) (Runtime.Exec.fuseIf 7 (Runtime.Exec.fuseLeaf stackOps 6 fuse6) (Runtime.Exec.fuseLeaf stackOps 7 fuse7))) (Runtime.Exec.fuseIf 9 (Runtime.Exec.fuseLeaf stackOps 8 fuse8) (Runtime.Exec.fuseIf 10 (Runtime.Exec.fuseLeaf stackOps 9 fuse9) (Runtime.Exec.fuseLeaf stackOps 10 fuse10))))) (Runtime.Exec.fuseIf 17 (Runtime.Exec.fuseIf 14 (Runtime.Exec.fuseIf 12 (Runtime.Exec.fuseLeaf stackOps 11 fuse11) (Runtime.Exec.fuseIf 13 (Runtime.Exec.fuseLeaf stackOps 12 fuse12) (Runtime.Exec.fuseLeaf stackOps 13 fuse13))) (Runtime.Exec.fuseIf 15 (Runtime.Exec.fuseLeaf stackOps 14 fuse14) (Runtime.Exec.fuseIf 16 (Runtime.Exec.fuseLeaf stackOps 15 fuse15) (Runtime.Exec.fuseLeaf stackOps 16 fuse16)))) (Runtime.Exec.fuseIf 20 (Runtime.Exec.fuseIf 18 (Runtime.Exec.fuseLeaf stackOps 17 fuse17) (Runtime.Exec.fuseIf 19 (Runtime.Exec.fuseLeaf stackOps 18 fuse18) (Runtime.Exec.fuseLeaf stackOps 19 fuse19))) (Runtime.Exec.fuseIf 21 (Runtime.Exec.fuseLeaf stackOps 20 fuse20) (Runtime.Exec.fuseIf 22 (Runtime.Exec.fuseLeaf stackOps 21 fuse21) (Runtime.Exec.fuseLeaf stackOps 22 fuse22)))))) (Runtime.Exec.fuseIf 35 (Runtime.Exec.fuseIf 29 (Runtime.Exec.fuseIf 26 (Runtime.Exec.fuseIf 24 (Runtime.Exec.fuseLeaf stackOps 23 fuse23) (Runtime.Exec.fuseIf 25 (Runtime.Exec.fuseLeaf stackOps 24 fuse24) (Runtime.Exec.fuseLeaf stackOps 25 fuse25))) (Runtime.Exec.fuseIf 27 (Runtime.Exec.fuseLeaf stackOps 26 fuse26) (Runtime.Exec.fuseIf 28 (Runtime.Exec.fuseLeaf stackOps 27 fuse27) (Runtime.Exec.fuseLeaf stackOps 28 fuse28)))) (Runtime.Exec.fuseIf 32 (Runtime.Exec.fuseIf 30 (Runtime.Exec.fuseLeaf stackOps 29 fuse29) (Runtime.Exec.fuseIf 31 (Runtime.Exec.fuseLeaf stackOps 30 fuse30) (Runtime.Exec.fuseLeaf stackOps 31 fuse31))) (Runtime.Exec.fuseIf 33 (Runtime.Exec.fuseLeaf stackOps 32 fuse32) (Runtime.Exec.fuseIf 34 (Runtime.Exec.fuseLeaf stackOps 33 fuse33) (Runtime.Exec.fuseLeaf stackOps 34 fuse34))))) (Runtime.Exec.fuseIf 41 (Runtime.Exec.fuseIf 38 (Runtime.Exec.fuseIf 36 (Runtime.Exec.fuseLeaf stackOps 35 fuse35) (Runtime.Exec.fuseIf 37 (Runtime.Exec.fuseLeaf stackOps 36 fuse36) (Runtime.Exec.fuseLeaf stackOps 37 fuse37))) (Runtime.Exec.fuseIf 39 (Runtime.Exec.fuseLeaf stackOps 38 fuse38) (Runtime.Exec.fuseIf 40 (Runtime.Exec.fuseLeaf stackOps 39 fuse39) (Runtime.Exec.fuseLeaf stackOps 40 fuse40)))) (Runtime.Exec.fuseIf 44 (Runtime.Exec.fuseIf 42 (Runtime.Exec.fuseLeaf stackOps 41 fuse41) (Runtime.Exec.fuseIf 43 (Runtime.Exec.fuseLeaf stackOps 42 fuse42) (Runtime.Exec.fuseLeaf stackOps 43 fuse43))) (Runtime.Exec.fuseIf 45 (Runtime.Exec.fuseLeaf stackOps 44 fuse44) (Runtime.Exec.fuseIf 46 (Runtime.Exec.fuseLeaf stackOps 45 fuse45) (Runtime.Exec.fuseLeaf stackOps 46 fuse46))))))) (Runtime.Exec.fuseIf 70 (Runtime.Exec.fuseIf 58 (Runtime.Exec.fuseIf 52 (Runtime.Exec.fuseIf 49 (Runtime.Exec.fuseIf 48 (Runtime.Exec.fuseLeaf stackOps 47 fuse47) (Runtime.Exec.fuseLeaf stackOps 48 fuse48)) (Runtime.Exec.fuseIf 50 (Runtime.Exec.fuseLeaf stackOps 49 fuse49) (Runtime.Exec.fuseIf 51 (Runtime.Exec.fuseLeaf stackOps 50 fuse50) (Runtime.Exec.fuseLeaf stackOps 51 fuse51)))) (Runtime.Exec.fuseIf 55 (Runtime.Exec.fuseIf 53 (Runtime.Exec.fuseLeaf stackOps 52 fuse52) (Runtime.Exec.fuseIf 54 (Runtime.Exec.fuseLeaf stackOps 53 fuse53) (Runtime.Exec.fuseLeaf stackOps 54 fuse54))) (Runtime.Exec.fuseIf 56 (Runtime.Exec.fuseLeaf stackOps 55 fuse55) (Runtime.Exec.fuseIf 57 (Runtime.Exec.fuseLeaf stackOps 56 fuse56) (Runtime.Exec.fuseLeaf stackOps 57 fuse57))))) (Runtime.Exec.fuseIf 64 (Runtime.Exec.fuseIf 61 (Runtime.Exec.fuseIf 59 (Runtime.Exec.fuseLeaf stackOps 58 fuse58) (Runtime.Exec.fuseIf 60 (Runtime.Exec.fuseLeaf stackOps 59 fuse59) (Runtime.Exec.fuseLeaf stackOps 60 fuse60))) (Runtime.Exec.fuseIf 62 (Runtime.Exec.fuseLeaf stackOps 61 fuse61) (Runtime.Exec.fuseIf 63 (Runtime.Exec.fuseLeaf stackOps 62 fuse62) (Runtime.Exec.fuseLeaf stackOps 63 fuse63)))) (Runtime.Exec.fuseIf 67 (Runtime.Exec.fuseIf 65 (Runtime.Exec.fuseLeaf stackOps 64 fuse64) (Runtime.Exec.fuseIf 66 (Runtime.Exec.fuseLeaf stackOps 65 fuse65) (Runtime.Exec.fuseLeaf stackOps 66 fuse66))) (Runtime.Exec.fuseIf 68 (Runtime.Exec.fuseLeaf stackOps 67 fuse67) (Runtime.Exec.fuseIf 69 (Runtime.Exec.fuseLeaf stackOps 68 fuse68) (Runtime.Exec.fuseLeaf stackOps 69 fuse69)))))) (Runtime.Exec.fuseIf 82 (Runtime.Exec.fuseIf 76 (Runtime.Exec.fuseIf 73 (Runtime.Exec.fuseIf 71 (Runtime.Exec.fuseLeaf stackOps 70 fuse70) (Runtime.Exec.fuseIf 72 (Runtime.Exec.fuseLeaf stackOps 71 fuse71) (Runtime.Exec.fuseLeaf stackOps 72 fuse72))) (Runtime.Exec.fuseIf 74 (Runtime.Exec.fuseLeaf stackOps 73 fuse73) (Runtime.Exec.fuseIf 75 (Runtime.Exec.fuseLeaf stackOps 74 fuse74) (Runtime.Exec.fuseLeaf stackOps 75 fuse75)))) (Runtime.Exec.fuseIf 79 (Runtime.Exec.fuseIf 77 (Runtime.Exec.fuseLeaf stackOps 76 fuse76) (Runtime.Exec.fuseIf 78 (Runtime.Exec.fuseLeaf stackOps 77 fuse77) (Runtime.Exec.fuseLeaf stackOps 78 fuse78))) (Runtime.Exec.fuseIf 80 (Runtime.Exec.fuseLeaf stackOps 79 fuse79) (Runtime.Exec.fuseIf 81 (Runtime.Exec.fuseLeaf stackOps 80 fuse80) (Runtime.Exec.fuseLeaf stackOps 81 fuse81))))) (Runtime.Exec.fuseIf 88 (Runtime.Exec.fuseIf 85 (Runtime.Exec.fuseIf 83 (Runtime.Exec.fuseLeaf stackOps 82 fuse82) (Runtime.Exec.fuseIf 84 (Runtime.Exec.fuseLeaf stackOps 83 fuse83) (Runtime.Exec.fuseLeaf stackOps 84 fuse84))) (Runtime.Exec.fuseIf 86 (Runtime.Exec.fuseLeaf stackOps 85 fuse85) (Runtime.Exec.fuseIf 87 (Runtime.Exec.fuseLeaf stackOps 86 fuse86) (Runtime.Exec.fuseLeaf stackOps 87 fuse87)))) (Runtime.Exec.fuseIf 91 (Runtime.Exec.fuseIf 89 (Runtime.Exec.fuseLeaf stackOps 88 fuse88) (Runtime.Exec.fuseIf 90 (Runtime.Exec.fuseLeaf stackOps 89 fuse89) (Runtime.Exec.fuseLeaf stackOps 90 fuse90))) (Runtime.Exec.fuseIf 92 (Runtime.Exec.fuseLeaf stackOps 91 fuse91) (Runtime.Exec.fuseIf 93 (Runtime.Exec.fuseLeaf stackOps 92 fuse92) (Runtime.Exec.fuseLeaf stackOps 93 fuse93))))))))
+  (Runtime.Exec.fuseIf 51 (Runtime.Exec.fuseIf 25 (Runtime.Exec.fuseIf 12 (Runtime.Exec.fuseIf 6 (Runtime.Exec.fuseIf 3 (Runtime.Exec.fuseIf 1 (Runtime.Exec.fuseLeaf stackOps 0 fuse0) (Runtime.Exec.fuseIf 2 (Runtime.Exec.fuseLeaf stackOps 1 fuse1) (Runtime.Exec.fuseLeaf stackOps 2 fuse2))) (Runtime.Exec.fuseIf 4 (Runtime.Exec.fuseLeaf stackOps 3 fuse3) (Runtime.Exec.fuseIf 5 (Runtime.Exec.fuseLeaf stackOps 4 fuse4) (Runtime.Exec.fuseLeaf stackOps 5 fuse5)))) (Runtime.Exec.fuseIf 9 (Runtime.Exec.fuseIf 7 (Runtime.Exec.fuseLeaf stackOps 6 fuse6) (Runtime.Exec.fuseIf 8 (Runtime.Exec.fuseLeaf stackOps 7 fuse7) (Runtime.Exec.fuseLeaf stackOps 8 fuse8))) (Runtime.Exec.fuseIf 10 (Runtime.Exec.fuseLeaf stackOps 9 fuse9) (Runtime.Exec.fuseIf 11 (Runtime.Exec.fuseLeaf stackOps 10 fuse10) (Runtime.Exec.fuseLeaf stackOps 11 fuse11))))) (Runtime.Exec.fuseIf 18 (Runtime.Exec.fuseIf 15 (Runtime.Exec.fuseIf 13 (Runtime.Exec.fuseLeaf stackOps 12 fuse12) (Runtime.Exec.fuseIf 14 (Runtime.Exec.fuseLeaf stackOps 13 fuse13) (Runtime.Exec.fuseLeaf stackOps 14 fuse14))) (Runtime.Exec.fuseIf 16 (Runtime.Exec.fuseLeaf stackOps 15 fuse15) (Runtime.Exec.fuseIf 17 (Runtime.Exec.fuseLeaf stackOps 16 fuse16) (Runtime.Exec.fuseLeaf stackOps 17 fuse17)))) (Runtime.Exec.fuseIf 21 (Runtime.Exec.fuseIf 19 (Runtime.Exec.fuseLeaf stackOps 18 fuse18) (Runtime.Exec.fuseIf 20 (Runtime.Exec.fuseLeaf stackOps 19 fuse19) (Runtime.Exec.fuseLeaf stackOps 20 fuse20))) (Runtime.Exec.fuseIf 23 (Runtime.Exec.fuseIf 22 (Runtime.Exec.fuseLeaf stackOps 21 fuse21) (Runtime.Exec.fuseLeaf stackOps 22 fuse22)) (Runtime.Exec.fuseIf 24 (Runtime.Exec.fuseLeaf stackOps 23 fuse23) (Runtime.Exec.fuseLeaf stackOps 24 fuse24)))))) (Runtime.Exec.fuseIf 38 (Runtime.Exec.fuseIf 31 (Runtime.Exec.fuseIf 28 (Runtime.Exec.fuseIf 26 (Runtime.Exec.fuseLeaf stackOps 25 fuse25) (Runtime.Exec.fuseIf 27 (Runtime.Exec.fuseLeaf stackOps 26 fuse26) (Runtime.Exec.fuseLeaf stackOps 27 fuse27))) (Runtime.Exec.fuseIf 29 (Runtime.Exec.fuseLeaf stackOps 28 fuse28) (Runtime.Exec.fuseIf 30 (Runtime.Exec.fuseLeaf stackOps 29 fuse29) (Runtime.Exec.fuseLeaf stackOps 30 fuse30)))) (Runtime.Exec.fuseIf 34 (Runtime.Exec.fuseIf 32 (Runtime.Exec.fuseLeaf stackOps 31 fuse31) (Runtime.Exec.fuseIf 33 (Runtime.Exec.fuseLeaf stackOps 32 fuse32) (Runtime.Exec.fuseLeaf stackOps 33 fuse33))) (Runtime.Exec.fuseIf 36 (Runtime.Exec.fuseIf 35 (Runtime.Exec.fuseLeaf stackOps 34 fuse34) (Runtime.Exec.fuseLeaf stackOps 35 fuse35)) (Runtime.Exec.fuseIf 37 (Runtime.Exec.fuseLeaf stackOps 36 fuse36) (Runtime.Exec.fuseLeaf stackOps 37 fuse37))))) (Runtime.Exec.fuseIf 44 (Runtime.Exec.fuseIf 41 (Runtime.Exec.fuseIf 39 (Runtime.Exec.fuseLeaf stackOps 38 fuse38) (Runtime.Exec.fuseIf 40 (Runtime.Exec.fuseLeaf stackOps 39 fuse39) (Runtime.Exec.fuseLeaf stackOps 40 fuse40))) (Runtime.Exec.fuseIf 42 (Runtime.Exec.fuseLeaf stackOps 41 fuse41) (Runtime.Exec.fuseIf 43 (Runtime.Exec.fuseLeaf stackOps 42 fuse42) (Runtime.Exec.fuseLeaf stackOps 43 fuse43)))) (Runtime.Exec.fuseIf 47 (Runtime.Exec.fuseIf 45 (Runtime.Exec.fuseLeaf stackOps 44 fuse44) (Runtime.Exec.fuseIf 46 (Runtime.Exec.fuseLeaf stackOps 45 fuse45) (Runtime.Exec.fuseLeaf stackOps 46 fuse46))) (Runtime.Exec.fuseIf 49 (Runtime.Exec.fuseIf 48 (Runtime.Exec.fuseLeaf stackOps 47 fuse47) (Runtime.Exec.fuseLeaf stackOps 48 fuse48)) (Runtime.Exec.fuseIf 50 (Runtime.Exec.fuseLeaf stackOps 49 fuse49) (Runtime.Exec.fuseLeaf stackOps 50 fuse50))))))) (Runtime.Exec.fuseIf 77 (Runtime.Exec.fuseIf 64 (Runtime.Exec.fuseIf 57 (Runtime.Exec.fuseIf 54 (Runtime.Exec.fuseIf 52 (Runtime.Exec.fuseLeaf stackOps 51 fuse51) (Runtime.Exec.fuseIf 53 (Runtime.Exec.fuseLeaf stackOps 52 fuse52) (Runtime.Exec.fuseLeaf stackOps 53 fuse53))) (Runtime.Exec.fuseIf 55 (Runtime.Exec.fuseLeaf stackOps 54 fuse54) (Runtime.Exec.fuseIf 56 (Runtime.Exec.fuseLeaf stackOps 55 fuse55) (Runtime.Exec.fuseLeaf stackOps 56 fuse56)))) (Runtime.Exec.fuseIf 60 (Runtime.Exec.fuseIf 58 (Runtime.Exec.fuseLeaf stackOps 57 fuse57) (Runtime.Exec.fuseIf 59 (Runtime.Exec.fuseLeaf stackOps 58 fuse58) (Runtime.Exec.fuseLeaf stackOps 59 fuse59))) (Runtime.Exec.fuseIf 62 (Runtime.Exec.fuseIf 61 (Runtime.Exec.fuseLeaf stackOps 60 fuse60) (Runtime.Exec.fuseLeaf stackOps 61 fuse61)) (Runtime.Exec.fuseIf 63 (Runtime.Exec.fuseLeaf stackOps 62 fuse62) (Runtime.Exec.fuseLeaf stackOps 63 fuse63))))) (Runtime.Exec.fuseIf 70 (Runtime.Exec.fuseIf 67 (Runtime.Exec.fuseIf 65 (Runtime.Exec.fuseLeaf stackOps 64 fuse64) (Runtime.Exec.fuseIf 66 (Runtime.Exec.fuseLeaf stackOps 65 fuse65) (Runtime.Exec.fuseLeaf stackOps 66 fuse66))) (Runtime.Exec.fuseIf 68 (Runtime.Exec.fuseLeaf stackOps 67 fuse67) (Runtime.Exec.fuseIf 69 (Runtime.Exec.fuseLeaf stackOps 68 fuse68) (Runtime.Exec.fuseLeaf stackOps 69 fuse69)))) (Runtime.Exec.fuseIf 73 (Runtime.Exec.fuseIf 71 (Runtime.Exec.fuseLeaf stackOps 70 fuse70) (Runtime.Exec.fuseIf 72 (Runtime.Exec.fuseLeaf stackOps 71 fuse71) (Runtime.Exec.fuseLeaf stackOps 72 fuse72))) (Runtime.Exec.fuseIf 75 (Runtime.Exec.fuseIf 74 (Runtime.Exec.fuseLeaf stackOps 73 fuse73) (Runtime.Exec.fuseLeaf stackOps 74 fuse74)) (Runtime.Exec.fuseIf 76 (Runtime.Exec.fuseLeaf stackOps 75 fuse75) (Runtime.Exec.fuseLeaf stackOps 76 fuse76)))))) (Runtime.Exec.fuseIf 90 (Runtime.Exec.fuseIf 83 (Runtime.Exec.fuseIf 80 (Runtime.Exec.fuseIf 78 (Runtime.Exec.fuseLeaf stackOps 77 fuse77) (Runtime.Exec.fuseIf 79 (Runtime.Exec.fuseLeaf stackOps 78 fuse78) (Runtime.Exec.fuseLeaf stackOps 79 fuse79))) (Runtime.Exec.fuseIf 81 (Runtime.Exec.fuseLeaf stackOps 80 fuse80) (Runtime.Exec.fuseIf 82 (Runtime.Exec.fuseLeaf stackOps 81 fuse81) (Runtime.Exec.fuseLeaf stackOps 82 fuse82)))) (Runtime.Exec.fuseIf 86 (Runtime.Exec.fuseIf 84 (Runtime.Exec.fuseLeaf stackOps 83 fuse83) (Runtime.Exec.fuseIf 85 (Runtime.Exec.fuseLeaf stackOps 84 fuse84) (Runtime.Exec.fuseLeaf stackOps 85 fuse85))) (Runtime.Exec.fuseIf 88 (Runtime.Exec.fuseIf 87 (Runtime.Exec.fuseLeaf stackOps 86 fuse86) (Runtime.Exec.fuseLeaf stackOps 87 fuse87)) (Runtime.Exec.fuseIf 89 (Runtime.Exec.fuseLeaf stackOps 88 fuse88) (Runtime.Exec.fuseLeaf stackOps 89 fuse89))))) (Runtime.Exec.fuseIf 96 (Runtime.Exec.fuseIf 93 (Runtime.Exec.fuseIf 91 (Runtime.Exec.fuseLeaf stackOps 90 fuse90) (Runtime.Exec.fuseIf 92 (Runtime.Exec.fuseLeaf stackOps 91 fuse91) (Runtime.Exec.fuseLeaf stackOps 92 fuse92))) (Runtime.Exec.fuseIf 94 (Runtime.Exec.fuseLeaf stackOps 93 fuse93) (Runtime.Exec.fuseIf 95 (Runtime.Exec.fuseLeaf stackOps 94 fuse94) (Runtime.Exec.fuseLeaf stackOps 95 fuse95)))) (Runtime.Exec.fuseIf 99 (Runtime.Exec.fuseIf 97 (Runtime.Exec.fuseLeaf stackOps 96 fuse96) (Runtime.Exec.fuseIf 98 (Runtime.Exec.fuseLeaf stackOps 97 fuse97) (Runtime.Exec.fuseLeaf stackOps 98 fuse98))) (Runtime.Exec.fuseIf 101 (Runtime.Exec.fuseIf 100 (Runtime.Exec.fuseLeaf stackOps 99 fuse99) (Runtime.Exec.fuseLeaf stackOps 100 fuse100)) (Runtime.Exec.fuseIf 102 (Runtime.Exec.fuseLeaf stackOps 101 fuse101) (Runtime.Exec.fuseLeaf stackOps 102 fuse102))))))))
 
 def flat : Runtime.Exec.FlatTable VP := {
-  numStates := 164
+  numStates := 172
   startState := 0
   eof := decode ⟨.EOF, Runtime.Span.dummy⟩
   actWidth := 41
-  gotoWidth := 32
+  gotoWidth := 41
   actionData := actionData
   gotoData := gotoData
   defRedData := defRedData
@@ -1861,18 +1933,18 @@ theorem fuseOK59 : Runtime.Exec.FuseOKAt stackOps flat 59 fuse59 := by
 theorem fuseOK60 : Runtime.Exec.FuseOKAt stackOps flat 60 fuse60 := by
   intro stk
   unfold fuse60
+  split
   · try dsimp only
     apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 60
     all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK61 : Runtime.Exec.FuseOKAt stackOps flat 61 fuse61 := by
   intro stk
   unfold fuse61
-  split
   · try dsimp only
     apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 61
     all_goals first | exact fun _ => rfl | rfl
-  · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK62 : Runtime.Exec.FuseOKAt stackOps flat 62 fuse62 := by
   intro stk
@@ -1886,9 +1958,11 @@ theorem fuseOK62 : Runtime.Exec.FuseOKAt stackOps flat 62 fuse62 := by
 theorem fuseOK63 : Runtime.Exec.FuseOKAt stackOps flat 63 fuse63 := by
   intro stk
   unfold fuse63
+  split
   · try dsimp only
     apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 63
     all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK64 : Runtime.Exec.FuseOKAt stackOps flat 64 fuse64 := by
   intro stk
@@ -1902,18 +1976,18 @@ theorem fuseOK64 : Runtime.Exec.FuseOKAt stackOps flat 64 fuse64 := by
 theorem fuseOK65 : Runtime.Exec.FuseOKAt stackOps flat 65 fuse65 := by
   intro stk
   unfold fuse65
-  split
   · try dsimp only
     apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 65
     all_goals first | exact fun _ => rfl | rfl
-  · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK66 : Runtime.Exec.FuseOKAt stackOps flat 66 fuse66 := by
   intro stk
   unfold fuse66
+  split
   · try dsimp only
     apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 66
     all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK67 : Runtime.Exec.FuseOKAt stackOps flat 67 fuse67 := by
   intro stk
@@ -1961,18 +2035,18 @@ theorem fuseOK71 : Runtime.Exec.FuseOKAt stackOps flat 71 fuse71 := by
 theorem fuseOK72 : Runtime.Exec.FuseOKAt stackOps flat 72 fuse72 := by
   intro stk
   unfold fuse72
+  split
   · try dsimp only
     apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 72
     all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK73 : Runtime.Exec.FuseOKAt stackOps flat 73 fuse73 := by
   intro stk
   unfold fuse73
-  split
   · try dsimp only
     apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 73
     all_goals first | exact fun _ => rfl | rfl
-  · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK74 : Runtime.Exec.FuseOKAt stackOps flat 74 fuse74 := by
   intro stk
@@ -1986,9 +2060,11 @@ theorem fuseOK74 : Runtime.Exec.FuseOKAt stackOps flat 74 fuse74 := by
 theorem fuseOK75 : Runtime.Exec.FuseOKAt stackOps flat 75 fuse75 := by
   intro stk
   unfold fuse75
+  split
   · try dsimp only
     apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 75
     all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK76 : Runtime.Exec.FuseOKAt stackOps flat 76 fuse76 := by
   intro stk
@@ -2002,18 +2078,18 @@ theorem fuseOK76 : Runtime.Exec.FuseOKAt stackOps flat 76 fuse76 := by
 theorem fuseOK77 : Runtime.Exec.FuseOKAt stackOps flat 77 fuse77 := by
   intro stk
   unfold fuse77
-  split
   · try dsimp only
     apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 77
     all_goals first | exact fun _ => rfl | rfl
-  · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK78 : Runtime.Exec.FuseOKAt stackOps flat 78 fuse78 := by
   intro stk
   unfold fuse78
+  split
   · try dsimp only
     apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 78
     all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK79 : Runtime.Exec.FuseOKAt stackOps flat 79 fuse79 := by
   intro stk
@@ -2027,18 +2103,18 @@ theorem fuseOK79 : Runtime.Exec.FuseOKAt stackOps flat 79 fuse79 := by
 theorem fuseOK80 : Runtime.Exec.FuseOKAt stackOps flat 80 fuse80 := by
   intro stk
   unfold fuse80
+  split
   · try dsimp only
     apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 80
     all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK81 : Runtime.Exec.FuseOKAt stackOps flat 81 fuse81 := by
   intro stk
   unfold fuse81
-  split
   · try dsimp only
     apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 81
     all_goals first | exact fun _ => rfl | rfl
-  · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK82 : Runtime.Exec.FuseOKAt stackOps flat 82 fuse82 := by
   intro stk
@@ -2138,14 +2214,91 @@ theorem fuseOK92 : Runtime.Exec.FuseOKAt stackOps flat 92 fuse92 := by
 theorem fuseOK93 : Runtime.Exec.FuseOKAt stackOps flat 93 fuse93 := by
   intro stk
   unfold fuse93
-  split
   · try dsimp only
     apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 93
+    all_goals first | exact fun _ => rfl | rfl
+
+theorem fuseOK94 : Runtime.Exec.FuseOKAt stackOps flat 94 fuse94 := by
+  intro stk
+  unfold fuse94
+  split
+  · try dsimp only
+    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 94
+    all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
+
+theorem fuseOK95 : Runtime.Exec.FuseOKAt stackOps flat 95 fuse95 := by
+  intro stk
+  unfold fuse95
+  · try dsimp only
+    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 95
+    all_goals first | exact fun _ => rfl | rfl
+
+theorem fuseOK96 : Runtime.Exec.FuseOKAt stackOps flat 96 fuse96 := by
+  intro stk
+  unfold fuse96
+  split
+  · try dsimp only
+    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 96
+    all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
+
+theorem fuseOK97 : Runtime.Exec.FuseOKAt stackOps flat 97 fuse97 := by
+  intro stk
+  unfold fuse97
+  split
+  · try dsimp only
+    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 97
+    all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
+
+theorem fuseOK98 : Runtime.Exec.FuseOKAt stackOps flat 98 fuse98 := by
+  intro stk
+  unfold fuse98
+  split
+  · try dsimp only
+    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 98
+    all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
+
+theorem fuseOK99 : Runtime.Exec.FuseOKAt stackOps flat 99 fuse99 := by
+  intro stk
+  unfold fuse99
+  split
+  · try dsimp only
+    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 99
+    all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
+
+theorem fuseOK100 : Runtime.Exec.FuseOKAt stackOps flat 100 fuse100 := by
+  intro stk
+  unfold fuse100
+  split
+  · try dsimp only
+    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 100
+    all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
+
+theorem fuseOK101 : Runtime.Exec.FuseOKAt stackOps flat 101 fuse101 := by
+  intro stk
+  unfold fuse101
+  split
+  · try dsimp only
+    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 101
+    all_goals first | exact fun _ => rfl | rfl
+  · exact ⟨fun _ => rfl, fun h => by cases h⟩
+
+theorem fuseOK102 : Runtime.Exec.FuseOKAt stackOps flat 102 fuse102 := by
+  intro stk
+  unfold fuse102
+  split
+  · try dsimp only
+    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 102
     all_goals first | exact fun _ => rfl | rfl
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK : Runtime.Exec.FuseOK stackOps flat fuse :=
-  (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK0) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK1)) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK2) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK3) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK4)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK5) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK6) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK7))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK8) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK9) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK10))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK11) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK12) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK13))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK14) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK15) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK16)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK17) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK18) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK19))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK20) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK21) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK22)))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK23) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK24) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK25))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK26) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK27) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK28)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK29) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK30) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK31))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK32) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK33) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK34))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK35) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK36) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK37))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK38) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK39) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK40)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK41) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK42) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK43))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK44) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK45) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK46))))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK47) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK48)) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK49) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK50) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK51)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK52) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK53) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK54))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK55) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK56) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK57))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK58) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK59) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK60))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK61) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK62) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK63)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK64) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK65) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK66))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK67) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK68) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK69)))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK70) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK71) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK72))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK73) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK74) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK75)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK76) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK77) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK78))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK79) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK80) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK81))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK82) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK83) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK84))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK85) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK86) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK87)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK88) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK89) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK90))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK91) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK92) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK93))))))))
+  (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK0) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK1) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK2))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK3) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK4) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK5)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK6) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK7) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK8))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK9) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK10) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK11))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK12) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK13) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK14))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK15) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK16) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK17)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK18) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK19) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK20))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK21) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK22)) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK23) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK24)))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK25) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK26) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK27))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK28) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK29) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK30)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK31) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK32) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK33))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK34) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK35)) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK36) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK37))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK38) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK39) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK40))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK41) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK42) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK43)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK44) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK45) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK46))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK47) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK48)) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK49) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK50))))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK51) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK52) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK53))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK54) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK55) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK56)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK57) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK58) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK59))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK60) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK61)) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK62) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK63))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK64) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK65) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK66))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK67) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK68) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK69)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK70) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK71) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK72))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK73) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK74)) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK75) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK76)))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK77) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK78) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK79))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK80) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK81) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK82)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK83) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK84) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK85))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK86) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK87)) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK88) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK89))))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK90) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK91) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK92))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK93) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK94) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK95)))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK96) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK97) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK98))) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK99) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK100)) (Runtime.Exec.fuseOK_if (Runtime.Exec.fuseOK_leaf stackLawful fuseOK101) (Runtime.Exec.fuseOK_leaf stackLawful fuseOK102))))))))
 
 @[export asmparser_run]
 def run (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) : Runtime.Exec.Result VP :=
