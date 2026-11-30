@@ -73,9 +73,8 @@ and is rejected. The output line ends with `api=stream`, or `api=slice` without
 
 `BENCH_STREAM=1` makes the Lean driver call `AsmParser.parseStream` (from
 `%option streaming` in `asm.lig`) on the file contents for `--dump` and lex+parse, so no
-token list is built. The token and record counts on the output line still come from
-one `tokenize` call outside the timer, so the reported peak RSS (`VmHWM`) also covers
-that token list. `BENCH_LEX_ONLY` and `BENCH_PARSE_ONLY` are
+token list is built. The token and record counts on the output line come from a loop over
+the pull lexer `Lexer.pullAuxF` outside the timer. `BENCH_LEX_ONLY` and `BENCH_PARSE_ONLY` are
 rejected with `BENCH_STREAM`. The output line ends with `api=stream`, or `api=list`
 without `BENCH_STREAM`. `BENCH_STREAM=1 lake exe asm-bench --dump test/asm/samples/*.asm`
 prints the same dump as the list-based driver.
@@ -214,10 +213,8 @@ HEAD" within 5%.
 | 100 MB | lex+parse | list, now | 241.1 | 0.6% | 15.2 | 0.72 M | 2919 |
 | 100 MB | lex+parse | stream | 222.3 | 0.5% | 16.4 | 0.78 M | 1541 |
 
-The peak RSS of the stream rows is not the one `asm-bench` prints, which includes the
-token list of its counting `tokenize` call (2867 MiB at 100 MB). It is from a separate
-process that reads the file and calls `parseStream` `BENCH_ITERS` times and nothing
-else; its ns/token is within 1.1% of `asm-bench`'s at every size.
+With `BENCH_STREAM=1`, `asm-bench` counts the tokens and records with the pull lexer,
+so no token list raises its peak RSS.
 
 The action table makes lexing 12–13% faster at every size (137.8 → 121.3, 158.8 → 138.0
 and 163.2 → 142.7 ns/token). Parsing is unchanged within the spread. Lex+parse is 6.5%,

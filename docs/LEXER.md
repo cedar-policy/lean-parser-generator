@@ -8,9 +8,10 @@ The CLI builds the DFAs and validation certificates at generation time and write
 - `FooLexer.tokenize : String → Except Lexer.LexError (List (Runtime.Positioned Tok))`;
 - `FooLexer.tokenizeBare : String → Except Lexer.LexError (List Tok)`;
 - one `validatedN` and `scanSoundN` theorem per lexer mode;
-- the flat runtime tables and `flatValidatedN` agreement theorems.
+- the flat runtime tables and `flatValidatedN` agreement theorems;
+- `fastActs`, the rule actions as a table, with `fastActs_agree` and `fastActs_agree_byte` proving it agrees with the rule list, and `tokenize_eq_flat : tokenize input = Lexer.tokenizeFlatStrPos cflat input`.
 
-`tokenize` returns byte spans. `tokenizeBare` runs the same flat scanner without positions and is used by the byte runtime and roundtrip proofs. `Lexer.tokenizeFlatStrPos_val` proves that erasing positions from `tokenize` gives the `tokenizeBare` result.
+`tokenize` returns byte spans and runs `Lexer.tokenizeFlatStrPosF` over `fastActs`. `tokenizeBare` runs the same flat scanner without positions and is used by the byte runtime and roundtrip proofs. `Lexer.tokenizeFlatStrPos_val` proves that erasing positions from `tokenize` gives the `tokenizeBare` result.
 
 The generated tables are untrusted output. Lean checks the emitted validator certificates. `Lexer.scan_sound` connects each validated DFA to the regular-expression specification, and `Lexer.tokenizeFlatStr_eq_tokenize` connects the flat string runtime to the specification tokenizer for eligible single-mode lexers.
 

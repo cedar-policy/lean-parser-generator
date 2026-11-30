@@ -400,12 +400,10 @@ factor :: Int
   semantic value of type `T`.
 - `%eof` names the token mapped to generated `$`.
 - `%start` names the entry nonterminal.
-- `%option <name>` sets a code-generation option (§below). The three accepted
-  names are `compress_tables` (compact table literals, §10.`%option compress_tables`),
-  `roundtrip_lexer` (also emit the lexer roundtrip module, §16.4), and the
-  value-carrying `module_prefix <path>` (the dotted prefix the generated modules
-  live under, e.g. `%option module_prefix calc` so the parser imports
-  `calc.CalcLexer`). Options affect only how the modules are emitted and which
+- `%option <name>` sets a code-generation option. The accepted names and their
+  values are listed in the README's `%option` table; for example
+  `%option module_prefix calc` makes the parser import `calc.CalcLexer`, and
+  `%option streaming` adds the stream engines (§13). Options affect only how the modules are emitted and which
   ones, never the grammar the proofs are about; an unknown name is rejected.
 - `name=symbol` binds an RHS value for the Lean semantic action.
 - Rule and token constructors must agree with the declarations.
@@ -470,7 +468,9 @@ validation theorem `FooLexer.validated⟨m⟩`, the maximal-munch soundness coro
 their `native_decide` agreement theorem `FooLexer.flatValidated⟨m⟩`, and a
 `FooLexer.tokenize` entry point that runs the fast flat scanner and returns
 `List (Runtime.Positioned Tok)` — each token wrapped with its source `Span`
-(`Lexer.tokenizeFlatStrPos`, §9.7 step 1, §9.8) (`Emit/CodegenLexer.lean`). The
+(`Lexer.tokenizeFlatStrPosF` over the action table `fastActs`, proved equal to
+`Lexer.tokenizeFlatStrPos` by the emitted `tokenize_eq_flat`; §9.7 step 1, §9.8)
+(`Emit/CodegenLexer.lean`). The
 bare `List Tok` path stays available as `FooLexer.tokenizeBare`
 (`Lexer.tokenizeFlatStr`), used by the roundtrip theorems and the byte path;
 `tokenizeFlatStrPos_val` proves the positioned tokens' values are exactly the bare
@@ -889,8 +889,8 @@ actions). Parser-side candidates are recorded separately in §13.
    per token. Every generated lexer now also emits `fastActs : Lexer.FastActs Tok`,
    one `FastAct` per mode and rule with `emit : Bool`, `trans : Trans` and
    `tok : String → Tok`, and the new loops read the fields directly (§9.8, "Action
-   table and pull step"). The throughput effect is measured in the asm benchmark
-   (`test/asm/README.md`).
+   table and pull step"). It makes lexing 12–13% faster on the asm inputs
+   (`test/asm/README.md`) and about 11% on the Cedar corpus.
 
 ### 9.6.5 Where lex+parse stands
 
@@ -1620,9 +1620,9 @@ L.fastActs input (2 ^ logNSteps)`, so the specializer compiles one copy of the l
 grammar, and each emitted theorem is one application of a library lemma.
 
 The generated parser runs `goStream`, not `goSrc` over `pullSource`, because the
-generic version was slower when we measured both: `goSrc` builds a `Step`, a `PullSt`
-and a `some (t, sp)` per token, which `goStream` avoids. The two are proved equal, so
-the choice does not affect the theorems.
+generic version was slower when we measured both; the cause was not established.
+`goStream` avoids the per-token `Step`, `PullSt` and lookahead pair by construction.
+The two are proved equal, so the choice does not affect the theorems.
 
 **Error order.** `runStream` stops at the first error in input order, which is the
 order `goSrc_err_or_eq` describes, and lexes nothing past it. The parser looks one token

@@ -67,8 +67,8 @@ def peakRssKB : IO Nat := do
     `BENCH_STREAM` makes `--dump` and lex+parse call `parseStream` on the file contents. -/
 def run {T} (tokenize : String → Except Lexer.LexError (List (Runtime.Positioned T)))
     (parse : List (Runtime.Positioned T) → Option Program)
-    (parseStream : String → Option Program) (isRecord : T → Bool)
-    (args : List String) : IO UInt32 := do
+    (parseStream : String → Option Program) (countStream : String → Option (Nat × Nat))
+    (isRecord : T → Bool) (args : List String) : IO UInt32 := do
   let stream := (← IO.getEnv "BENCH_STREAM").isSome
   let api := if stream then "stream" else "list"
   if args.head? == some "--dump" then
@@ -94,7 +94,9 @@ def run {T} (tokenize : String → Except Lexer.LexError (List (Runtime.Position
   let phase := if lexOnly then "lex" else if parseOnly then "parse" else "lex+parse"
   for p in args do
     let s ← IO.FS.readFile p
-    let (ntoks, nrec) := match tokenize s with
+    -- In stream mode the counts come from the pull lexer, so no token list raises the peak RSS.
+    let (ntoks, nrec) := if stream then (countStream s).getD (0, 0) else
+      match tokenize s with
       | .ok ts => (ts.length, ts.foldl (fun n t => if isRecord t.val then n + 1 else n) 0)
       | .error _ => (0, 0)
     if ntoks == 0 then
@@ -133,5 +135,19 @@ def isRecord : Tok → Bool
   | .OPCODE _ | .LBL _ | .D_MARK | .D_ALIGN => true
   | _ => false
 
+/-- Tokens and records of `s`, pulled one at a time; `none` on a lex error. -/
+def countStream (s : String) : Option (Nat × Nat) :=
+  let bytes := s.toUTF8
+  let rec go : Nat → Nat → List Nat → Nat → Nat → Nat → Option (Nat × Nat)
+    | 0, _, _, _, _, _ => none
+    | n + 1, fuel, stack, i, nt, nr =>
+      match Lexer.pullAuxF AsmLexer.cbyte AsmLexer.fastActs s bytes fuel i stack with
+      | .tok t _ e fuel' stack' => go n fuel' stack' e (nt + 1) (if isRecord t then nr + 1 else nr)
+      | .eofTok _ _ => some (nt + 1, nr)
+      | .done => some (nt, nr)
+      | .err _ => none
+  go (bytes.size + 2) (bytes.size + 1) [AsmLexer.cbyte.flat.base.start] 0 0 0
+
 def main (args : List String) : IO UInt32 :=
-  AsmBench.run AsmLexer.tokenize (AsmParser.parse · 40) (AsmParser.parseStream · 40) isRecord args
+  AsmBench.run AsmLexer.tokenize (AsmParser.parse · 40) (AsmParser.parseStream · 40) countStream
+    isRecord args
