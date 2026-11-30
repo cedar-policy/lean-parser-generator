@@ -65,7 +65,7 @@ production. A rule's Rust type goes after its Lean type:
 
 The Lean side is unchanged, so a user's Lean AST is used as before and the Rust side is
 free to use another representation: `Box`, an arena, borrowed strings, a `VecDeque` for a
-right-recursive list. The generator never reads the Rust text. It uses the Rust type of
+hand-written right-recursive list. The generator never reads the Rust text. It uses the Rust type of
 each rule only to decide which stack the rule's values live on. If the text does not
 compile, the user changes it; the rustc error is in `generated.rs`, and each arm carries a
 comment with the rule name and alternative number. How a user writes and calls them is in
@@ -311,7 +311,7 @@ classifier or report does it today.
 | D17 | A parser action has a Rust counterpart written by the grammar author, `!!rust{ … }` after the Lean action, pasted verbatim into the reduction. The Rust type of a rule is `!!rust{type}` after its Lean type. The generator does not parse, translate or check the Rust. The parse-tree correspondence is independent of the values. | Implemented |
 | D18 | Values live on one `Vec` per distinct Rust type; the production being reduced pops from the stacks of its right-hand side symbols. Rejected: one enum of all value types, which has the size of the largest AST node and was copied on every shift and reduction. With an AST whose nodes were up to 500 bytes, two thirds of the time went to `memmove`; per-type stacks and nodes of at most 64 bytes (larger fields behind a `Box`) cut the cost of building the AST per token by more than half. The trace parser, which builds nothing, is several times faster still. | Implemented |
 | D19 | Rust actions are all or nothing: every rule needs a type and every alternative an action, or none has any. | Implemented |
-| D21 | Macro-generated rules get Rust text from the expansion when the grammar has Rust actions: lists are `VecDeque<T>` (the expansion is right-recursive, so `push_front` keeps it O(1)), options `Option<T>`, `T` the Rust type of the element, the payload type for a token (`&'a str` for a `String`). A user who wants another representation writes the list rule by hand. | Implemented |
+| D21 | Macro-generated rules get Rust text from the expansion when the grammar has Rust actions: lists are `Vec<T>` (the expansion is left-recursive, so `push` appends; before, it was right-recursive and the lists were `VecDeque<T>` with `push_front`), options `Option<T>`, `T` the Rust type of the element, the payload type for a token (`&'a str` for a `String`). A user who wants another representation writes the list rule by hand. | Implemented |
 | D22 | A reduction whose action is just the name of its only binder, with the symbol and the rule of the same Rust type, generates no code. | Implemented |
 | D20 | The `.lig` frontend reads `!!rust{…}` without a change to `lig.lig`: the bootstrap lexer keeps the Rust text inside the type or action token, and `assembleSurface` splits it off. The committed bootstrap parser is unchanged. | Implemented |
 | D15 | A numeral that does not fit `u64`/`i64`, or a string `toNat!` is not defined on, makes the Rust lexer fail (`Unrepresentable`) instead of saturating or returning 0. Rust counterparts of lexer functions return `Option`. | Implemented |

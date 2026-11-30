@@ -441,8 +441,27 @@ The built-ins are `list(X)`, `nonempty_list(X)`, `option(X)`,
 `separated_list(sep, X)`, and `separated_nonempty_list(sep, X)`. Each distinct
 application becomes one auto-named nonterminal (`separated_list_COMMA_item`) with the
 usual alternatives and a result type derived from `X`'s declared type
-(`List (…)` / `Option (…)`); `sep` is a terminal that carries no value. Repeated
+(`Array (…)` / `Option (…)`); `sep` is a terminal that carries no value. Repeated
 identical applications share one generated nonterminal.
+
+The list rules are left-recursive and push onto an `Array` (a `Vec` in Rust):
+`list(X)` is `L ::= ε { #[] } | xs=L x=X { xs.push x }`, `nonempty_list(X)` starts from
+`x=X { (Array.emptyWithCapacity 4).push x }`, and `separated_nonempty_list(sep, X)` has
+`xs=L sep x=X`. The first element allocates room for four (`Vec::with_capacity(4)` in
+Rust), because most lists in the fixtures are short and growing from capacity 1 cost a
+reallocation per list: on the asm fixture's 10 MB input, Lean parse-only went from 95 to
+86 ns/token and Rust from 60 to 56, for 7% (Lean) and 9% (Rust) more peak RSS. On the
+Cedar corpus (28 files, 49,670 bytes, `cedar-bench`, median of 3 interleaved runs) Lean
+lex+parse went from 47.1 to 48.2 ns/byte (+2.5%) and parse only from 24.6 to 25.4
+(+3.5%); lex only, which this change does not touch, moved by +1.0%. The Rust
+`parse_values` of the Cedar crate went from 17.6 to 18.1 ns/byte (+2.7%); its trace parser
+did not change (6.49 ns/byte both). `test/asm/README.md` has the asm measurements.
+`separated_list(sep, X)` is `ε { #[] }` or `xs=separated_nonempty_list(sep, X) { xs }`,
+so the helper rule is generated too, and a trailing separator is a syntax error. With left
+recursion the LR stack stays at a constant depth over a list, and the `Array` is updated in
+place, because the accumulator is not shared. Measured on the asm fixture
+(`test/asm/README.md`), this is 6–8% faster in Lean and 21–24% faster in Rust than the
+earlier right-recursive `x :: xs` / `push_front` expansion on a list of 4.76 M entries.
 
 These are pure surface sugar: the expansion runs before `irOfSurface`, so the IR,
 Pager tables, and proofs see only ordinary rules — the trust boundary is unchanged.
@@ -1449,11 +1468,11 @@ Abandoned, for the stated reason:
 - An `Array` LR stack and `Array` input cursor measured no faster than `List` (the
   `List Char` lexer lever does not transfer), so the stack and input stay `List`.
 - Rewriting the grammars' right-recursive list rules to left recursion (the classic
-  Bison advice) was measured and rejected: it was ~3% *slower* on the corpus and only
-  ~2% faster on a synthetic 2000-element list. The "left recursion saves stack" rule
-  concerns fixed-size parser stacks that overflow; this runtime's stack is a heap
-  `List`, so deep right-recursion costs proportional memory, not time, and the
-  reverse-once wrapper offsets it.
+  Bison advice) was measured and rejected at the time: it was ~3% *slower* on the corpus
+  and only ~2% faster on a synthetic 2000-element list, with a `List` built in reverse
+  and a reverse-once wrapper. The list macros have since become left-recursive with an
+  `Array` accumulator and no wrapper (§8, "Parameterized-rule macros"), after the asm
+  fixture showed that on long lists right recursion costs time as well as memory.
 
 ### The fused-reduce engine (`runFast`; implemented and sound)
 

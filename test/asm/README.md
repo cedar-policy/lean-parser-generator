@@ -226,14 +226,83 @@ did not find the reason for the change of sign. It uses less memory at every siz
 the slope of peak RSS between 10 and 100 MB, 57 B per token against 111 B for the list
 pipeline.
 
+### Left-recursive list macros
+
+The list macros now expand to left-recursive rules that build an `Array` (Lean) and a
+`Vec` (Rust), with room for four elements at the first one; before, they were
+right-recursive and built a `List` and a `VecDeque`. On this grammar that changes the
+`list(section)` and `separated_list` rules; the `.code` list was already the hand-written
+left-recursive `code`. "Before" is commit fc356f7 built in its own worktree, "after" the
+working tree with the new macros. Same host and inputs as above, every phase of both
+drivers, `BENCH_ITERS` = 10 at 1 MB and 3 at 10 and 100 MB, all processes on core 20, 3
+rounds run interleaved (before, after, before, …); each row is the median of 3 processes,
+in ns/token, and "ranges overlap" marks the rows where the before and after ranges of the 3
+processes overlap. API `list`/`slice` is `tokenize` then `parse` (Lean) or `parse_values`
+/ the trace `parse` (Rust); `stream` is `parseStr` (Lean) or the pull-based API (Rust).
+
+| backend | input | phase | API | before | after | change | RSS before (MiB) | RSS after (MiB) |
+|---|---|---|---|---|---|---|---|---|
+| Lean | 1 MB | lex | list | 122.97 | 122.97 | +0.0% (ranges overlap) | 63 | 63 |
+| Lean | 1 MB | lex+parse | list | 191.82 | 193.34 | +0.8% | 65 | 65 |
+| Lean | 1 MB | lex+parse | stream | 199.27 | 198.35 | −0.5% (ranges overlap) | 31 | 31 |
+| Lean | 1 MB | parse | list | 71.21 | 72.49 | +1.8% | 67 | 67 |
+| Rust | 1 MB | lex | slice | 16.83 | 16.78 | −0.3% (ranges overlap) | 12 | 12 |
+| Rust | 1 MB | lex | stream | 14.87 | 14.35 | −3.5% | 3 | 3 |
+| Rust | 1 MB | lex+parse | slice | 65.34 | 58.85 | −9.9% | 23 | 23 |
+| Rust | 1 MB | lex+parse | stream | 56.39 | 49.45 | −12.3% | 14 | 15 |
+| Rust | 1 MB | parse | slice | 48.08 | 41.83 | −13.0% | 23 | 23 |
+| Rust | 1 MB | trace | slice | 21.12 | 21.83 | +3.3% | 26 | 21 |
+| Rust | 1 MB | trace | stream | 28.49 | 27.94 | −1.9% | 3 | 3 |
+| Lean | 10 MB | lex | list | 140.61 | 140.83 | +0.2% (ranges overlap) | 323 | 323 |
+| Lean | 10 MB | lex+parse | list | 207.86 | 210.73 | +1.4% | 323 | 323 |
+| Lean | 10 MB | lex+parse | stream | 220.64 | 217.75 | −1.3% | 195 | 195 |
+| Lean | 10 MB | parse | list | 84.45 | 85.96 | +1.8% | 389 | 419 |
+| Rust | 10 MB | lex | slice | 17.00 | 16.78 | −1.3% | 96 | 96 |
+| Rust | 10 MB | lex | stream | 14.77 | 14.40 | −2.5% | 12 | 12 |
+| Rust | 10 MB | lex+parse | slice | 85.09 | 73.12 | −14.1% | 208 | 211 |
+| Rust | 10 MB | lex+parse | stream | 75.60 | 64.49 | −14.7% | 124 | 127 |
+| Rust | 10 MB | parse | slice | 67.43 | 56.20 | −16.7% | 208 | 211 |
+| Rust | 10 MB | trace | slice | 26.97 | 27.17 | +0.8% (ranges overlap) | 225 | 206 |
+| Rust | 10 MB | trace | stream | 28.40 | 28.11 | −1.0% | 12 | 12 |
+| Lean | 100 MB | lex | list | 144.83 | 144.22 | −0.4% (ranges overlap) | 2867 | 2867 |
+| Lean | 100 MB | lex+parse | list | 245.37 | 248.71 | +1.4% | 2919 | 2919 |
+| Lean | 100 MB | lex+parse | stream | 225.63 | 221.59 | −1.8% | 1541 | 1593 |
+| Lean | 100 MB | parse | list | 84.35 | 87.36 | +3.6% | 3621 | 3657 |
+| Rust | 100 MB | lex | slice | 17.02 | 16.95 | −0.4% (ranges overlap) | 933 | 933 |
+| Rust | 100 MB | lex | stream | 14.77 | 14.40 | −2.5% | 98 | 98 |
+| Rust | 100 MB | lex+parse | slice | 84.89 | 81.87 | −3.5% | 2182 | 2199 |
+| Rust | 100 MB | lex+parse | stream | 77.64 | 73.25 | −5.7% | 1346 | 1364 |
+| Rust | 100 MB | parse | slice | 68.54 | 65.01 | −5.2% (ranges overlap) | 2182 | 2199 |
+| Rust | 100 MB | trace | slice | 29.06 | 25.56 | −12.0% | 2519 | 1796 |
+| Rust | 100 MB | trace | stream | 28.90 | 28.01 | −3.1% | 98 | 98 |
+
+- The lexers did not change. The Lean lexer and the Rust slice lexer are within 1.3%
+  (the ranges overlap except Rust at 10 MB). The Rust streaming lexer is 2.5–3.5% faster;
+  I did not find why.
+- Rust parsing with values is 10–17% faster at 1 and 10 MB and 3.5–5.7% faster at 100 MB.
+  I did not find why the gain is smaller at 100 MB.
+- Lean `parseStr` is 1.3–1.8% faster at 10 and 100 MB; the list pipeline is 0.8–1.4%
+  slower in lex+parse and 1.8–3.6% slower in parse only.
+- The Rust trace parser builds no values. It does 5.5% more steps at 100 MB (75.4 M
+  against 71.5 M nodes, one more reduction per `separated_list`) and its maximum LR stack
+  depth falls from 26 to 16. Over a token slice it is 12% faster at 100 MB and its peak
+  RSS falls by 723 MiB, but it is 3.3% slower at 1 MB. The RSS drop is larger than the
+  node vector it builds, so I think it comes from how that vector was reallocated, not
+  from the grammar; I did not check.
+- Growing the arrays from capacity 1 instead of 4 was slower: in a separate run, Lean parse
+  only at 10 MB was 95.1 ns/token and Rust 60.1. Peak RSS is within 3% except Lean parse
+  only at 10 MB (+8%), Lean `parseStr` at 100 MB (+3%), and the Rust trace parser over a
+  slice, whose peak falls (above).
+
 ## Semantic actions for long lists
 
-Three versions of this grammar were measured. They differ only in the rule for the
-`.code` entries; every other list (`list(section)`, the `separated_list`s, `option`)
-uses the built-in macros in all three.
+Three versions of this grammar were measured, when the list macros were still
+right-recursive. They differ only in the rule for the `.code` entries; every other list
+(`list(section)`, the `separated_list`s, `option`) used the macros of that time in all
+three.
 
-- (a) the built-in `list(entry)`, which is right-recursive and builds `x :: xs` in Lean
-  and a `VecDeque` with `push_front` in Rust;
+- (a) the then built-in `list(entry)`, which was right-recursive and built `x :: xs` in
+  Lean and a `VecDeque` with `push_front` in Rust;
 - (b) a left-recursive rule that builds a reversed `List` and reverses it once in the
   section action (`{ e :: xs }`, then `Section.code es.reverse`); in Rust a `Vec` with
   `push`;
@@ -271,8 +340,11 @@ and it says deep right recursion costs memory, not time. On this fixture's list 
 4.76 M entries, right recursion costs both: 6–8% of the Lean time and 21–24% of the Rust time
 (lex+parse and parse only), on top of the memory.
 
-Recommendation: for a list that can be long (thousands of elements or more), write a
-left-recursive rule that pushes onto an `Array` in Lean and a `Vec` in Rust:
+Following this measurement, the list macros (`list`, `nonempty_list`,
+`separated_list`, `separated_nonempty_list`) now expand to version (c): a left-recursive
+rule that pushes onto an `Array` in Lean and a `Vec` in Rust. `asm.lig` keeps the
+hand-written `code` rule, which is the same expansion as `list(entry)`, so that the list
+has a name of its own:
 
 ```
 code :: Array Entry !!rust{Vec<crate::ast::Entry<'a>>}
@@ -285,17 +357,19 @@ code :: Array Entry !!rust{Vec<crate::ast::Entry<'a>>}
 `Array.push` updates the array in place, because the accumulator is not shared: Lean
 parse-only cost of (c) is within 5% at 10 and 100 MB (85.0 and 88.8 ns/token). A reversed
 `List` (b) gives the same Rust code and Lean throughput within the noise, but needs the
-`reverse` in the parent action and gives a `List`. For short lists (the declaration
-sections here), `list(X)` and `separated_list(SEP, X)` are fine: at 1 MB the versions do
-not differ.
+`reverse` in the parent action and gives a `List`.
 
 To get (a) back, for example to measure a change that affects deep LR stacks, replace
-the `.code` alternative of `section` in `asm.lig` with:
+the `code` rule in `asm.lig` with a right-recursive one:
 
 ```
-  | D_CODE es=list(entry)   { Section.code es.toArray }
-                            !!rust{ crate::ast::Section::CodeVec(es.into()) }
+code :: Array Entry !!rust{Vec<crate::ast::Entry<'a>>}
+  | e=entry xs=code         { #[e] ++ xs }
+                            !!rust{ let mut xs = xs; xs.insert(0, e); xs }
+  |                         { #[] }
+                            !!rust{ Vec::new() }
 ```
 
-This parses with the right-recursive macro; unlike the measured (a), it then converts
-the list to an `Array` (Lean) and the `VecDeque` to a `Vec` (Rust) once at the end.
+This keeps every entry on the LR stack until the section ends, like (a), but its
+actions are quadratic; to measure (a) itself, build a `List` with `e :: xs` (Lean) and a
+`VecDeque` with `push_front` (Rust) and convert once in the `section` action.

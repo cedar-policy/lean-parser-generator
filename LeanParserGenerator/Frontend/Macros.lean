@@ -23,11 +23,15 @@ public import LeanParserGenerator.Frontend.File
 The `.lig` surface allows a handful of built-in parameterized rules, written as
 `macro(arg, …)` in any right-hand-side symbol position:
 
-* `list(X)`                          — zero or more `X`, producing `List <ty X>`
-* `nonempty_list(X)`                 — one or more `X`, producing `List <ty X>`
+* `list(X)`                          — zero or more `X`, producing `Array <ty X>`
+* `nonempty_list(X)`                 — one or more `X`, producing `Array <ty X>`
 * `separated_list(sep, X)`           — zero or more `X` separated by terminal `sep`
 * `separated_nonempty_list(sep, X)`  — one or more, separated by `sep`
 * `option(X)`                        — zero or one `X`, producing `Option <ty X>`
+
+The list rules are left-recursive and push onto an `Array` (a `Vec` in Rust), so the LR
+stack does not grow with the length of a list. `separated_list(sep, X)` is `ε` or
+`separated_nonempty_list(sep, X)`, which it adds as a second rule.
 
 They are pure sugar: `expandMacros` rewrites each distinct application into a fresh
 concrete nonterminal with ordinary alternatives, then replaces the invocation with
@@ -106,35 +110,44 @@ def tyOf (s : Surface) (nm : String) : Option String :=
     | some t => some (if t.hasVal then t.ty else "Unit")
     | none => none
 
+/-- The application `separated_list(sep, X)` expands through:
+    `separated_nonempty_list(sep, X)`. -/
+def helperOf? (app : App) : Option String :=
+  match app.name, app.args.toList with
+  | "separated_list", [sep, x] => some s!"separated_nonempty_list({sep}, {x})"
+  | _, _ => none
+
 /-- Build the alternatives for a macro application, given the mangled self name and
-    resolved element type. Returns the rule type and its alternatives, or an error. -/
+    resolved element type. Returns the rule type and its alternatives, or an error.
+    Lists are left-recursive (`xs x`) and push onto an `Array`. -/
 def synth (self : String) (app : App) (elemTy : String)
     : Except String (String × Array Alt) := do
   let mk (elems : Array (Option String × String)) (action : String) : Alt :=
     { elems := elems.map (fun (b, sy) => { binder := b, sym := sy }), action := action }
   match app.name, app.args.toList with
   | "list", [x] =>
-    .ok (s!"List ({elemTy})", #[
-      mk #[] "[]",
-      mk #[(some "x", x), (some "xs", self)] "x :: xs"])
+    .ok (s!"Array ({elemTy})", #[
+      mk #[] "#[]",
+      mk #[(some "xs", self), (some "x", x)] "xs.push x"])
   | "nonempty_list", [x] =>
-    .ok (s!"List ({elemTy})", #[
-      mk #[(some "x", x)] "[x]",
-      mk #[(some "x", x), (some "xs", self)] "x :: xs"])
+    .ok (s!"Array ({elemTy})", #[
+      mk #[(some "x", x)] "(Array.emptyWithCapacity 4).push x",
+      mk #[(some "xs", self), (some "x", x)] "xs.push x"])
   | "option", [x] =>
     .ok (s!"Option ({elemTy})", #[
       mk #[] "none",
       mk #[(some "x", x)] "some x"])
   | "separated_nonempty_list", [sep, x] =>
-    .ok (s!"List ({elemTy})", #[
-      mk #[(some "x", x)] "[x]",
-      mk #[(some "x", x), (none, sep), (some "xs", self)] "x :: xs"])
-  | "separated_list", [sep, x] =>
-    -- zero or more: empty, or a nonempty separated list (reuses the -nonempty- form)
-    .ok (s!"List ({elemTy})", #[
-      mk #[] "[]",
-      mk #[(some "x", x)] "[x]",
-      mk #[(some "x", x), (none, sep), (some "xs", self)] "x :: xs"])
+    .ok (s!"Array ({elemTy})", #[
+      mk #[(some "x", x)] "(Array.emptyWithCapacity 4).push x",
+      mk #[(some "xs", self), (none, sep), (some "x", x)] "xs.push x"])
+  | "separated_list", [_, _] =>
+    match helperOf? app with
+    | some h =>
+      .ok (s!"Array ({elemTy})", #[
+        mk #[] "#[]",
+        mk #[(some "xs", mangle h)] "xs"])
+    | none => .error s!"unsupported macro application `separated_list` in `{self}`"
   | n, _ => .error s!"unsupported macro application `{n}` in `{self}`"
 
 /-- The Rust type of a token's payload, for the Rust defaults of macro rules. -/
@@ -155,7 +168,7 @@ partial def rustOfElem (s : Surface) (arg : String) : Option String :=
   | some inner =>
     if isMacroName inner.name then
       (rustOfElem s inner.args.back!).map fun r =>
-        if inner.name == "option" then s!"Option<{r}>" else s!"std::collections::VecDeque<{r}>"
+        if inner.name == "option" then s!"Option<{r}>" else s!"Vec<{r}>"
     else none
   | none =>
     match s.rules.find? (·.lhs == arg) with
@@ -164,32 +177,34 @@ partial def rustOfElem (s : Surface) (arg : String) : Option String :=
         tokenRustTy (if t.hasVal then t.ty else "Unit")
 
 /-- The Rust type and actions of a macro rule, matching the alternatives of `synth`. Lists
-    are `VecDeque`s: the expansion is right-recursive (`x :: xs`), and `push_front` is O(1). -/
+    are `Vec`s: the expansion is left-recursive (`xs x`), and `push` is amortized O(1). -/
 def synthRust (app : App) (elemRust : String) : Option (String × Array String) :=
-  let dq := "std::collections::VecDeque"
-  let x := "x"
-  let cons := s!"\{ let mut xs = xs; xs.push_front({x}); xs }"
+  let push := "{ let mut xs = xs; xs.push(x); xs }"
+  let one := "{ let mut xs = Vec::with_capacity(4); xs.push(x); xs }"
   match app.name, app.args.toList with
-  | "list", [_] => some (s!"{dq}<{elemRust}>", #[s!"{dq}::new()", cons])
-  | "nonempty_list", [_] => some (s!"{dq}<{elemRust}>", #[s!"{dq}::from([{x}])", cons])
-  | "option", [_] => some (s!"Option<{elemRust}>", #["None", s!"Some({x})"])
-  | "separated_nonempty_list", [_, _] =>
-    some (s!"{dq}<{elemRust}>", #[s!"{dq}::from([{x}])", cons])
-  | "separated_list", [_, _] =>
-    some (s!"{dq}<{elemRust}>", #[s!"{dq}::new()", s!"{dq}::from([{x}])", cons])
+  | "list", [_] => some (s!"Vec<{elemRust}>", #["Vec::new()", push])
+  | "nonempty_list", [_] => some (s!"Vec<{elemRust}>", #[one, push])
+  | "option", [_] => some (s!"Option<{elemRust}>", #["None", "Some(x)"])
+  | "separated_nonempty_list", [_, _] => some (s!"Vec<{elemRust}>", #[one, push])
+  | "separated_list", [_, _] => some (s!"Vec<{elemRust}>", #["Vec::new()", "xs"])
   | _, _ => none
 
 /-- Expand all parameterized-rule applications in a surface grammar into concrete
     nonterminals. Idempotent on macro-free grammars. -/
 def expandMacros (s : Surface) : Except String Surface := do
-  -- 1. Collect every distinct macro application appearing in any rule element.
+  -- 1. Collect every distinct macro application appearing in any rule element, keyed by
+  --    its mangled name (`list(x)` and `list( x )` are one rule), plus the helper rules
+  --    that some expansions refer to (`separated_list` uses `separated_nonempty_list`).
   let mut apps : Array (String × App) := #[]   -- (originalSym, parsed)
   for r in s.rules do
     for a in r.alts do
       for e in a.elems do
         if let some app := parseApp? e.sym then
-          if isMacroName app.name && !(apps.any (·.1 == e.sym)) then
+          if isMacroName app.name && !(apps.any (mangle ·.1 == mangle e.sym)) then
             apps := apps.push (e.sym, app)
+            if let some h := helperOf? app then
+              if !(apps.any (mangle ·.1 == mangle h)) then
+                if let some happ := parseApp? h then apps := apps.push (h, happ)
   if apps.isEmpty then return s
   -- 2. Synthesize a fresh rule for each application.
   let mut newRules : Array Rule := #[]
@@ -205,7 +220,7 @@ def expandMacros (s : Surface) : Except String Surface := do
           | some t => .ok t
           | none => .error s!"macro element `{inner.args.back!}` has no rule type"
         if inner.name == "option" then .ok s!"Option ({innerElemTy})"
-        else .ok s!"List ({innerElemTy})"
+        else .ok s!"Array ({innerElemTy})"
       | none =>
         match tyOf s elemArg with
         | some t => .ok t

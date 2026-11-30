@@ -1,7 +1,7 @@
 //! The hand-written AST of the Rust actions in the `asm` grammar. It borrows its strings
 //! from the source text.
 
-use std::collections::VecDeque;
+
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Lit<'a> {
@@ -31,15 +31,15 @@ pub enum Operand<'a> {
     SymAddr(&'a str, u64),
     Imm(Lit<'a>),
     Sym(&'a str),
-    Tensor(&'a str, VecDeque<Ix<'a>>),
-    RegSet(VecDeque<&'a str>),
+    Tensor(&'a str, Vec<Ix<'a>>),
+    RegSet(Vec<&'a str>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Instr<'a> {
     pub op: &'a str,
     pub ty: Option<&'a str>,
-    pub args: VecDeque<Operand<'a>>,
+    pub args: Vec<Operand<'a>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -58,14 +58,14 @@ pub enum Value<'a> {
     Real(&'a str),
     Str(&'a str),
     Id(&'a str),
-    List(VecDeque<Value<'a>>),
+    List(Vec<Value<'a>>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BufDecl<'a> {
     pub name: &'a str,
     pub ty: &'a str,
-    pub dims: VecDeque<u64>,
+    pub dims: Vec<u64>,
     pub place: Option<&'a str>,
 }
 
@@ -73,14 +73,14 @@ pub struct BufDecl<'a> {
 pub struct ConstDecl<'a> {
     pub name: &'a str,
     pub ty: &'a str,
-    pub dims: VecDeque<u64>,
+    pub dims: Vec<u64>,
     pub init: Value<'a>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Grid<'a> {
     pub name: &'a str,
-    pub rows: VecDeque<VecDeque<u64>>,
+    pub rows: Vec<Vec<u64>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -92,7 +92,7 @@ pub struct Setting<'a> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Link<'a> {
     pub name: &'a str,
-    pub members: VecDeque<&'a str>,
+    pub members: Vec<&'a str>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -100,15 +100,15 @@ pub enum Section<'a> {
     Arch(&'a str),
     Unit(u64),
     Entry(&'a str),
-    Buffers(VecDeque<BufDecl<'a>>),
-    Params(VecDeque<BufDecl<'a>>),
-    Temps(VecDeque<BufDecl<'a>>),
-    Consts(VecDeque<ConstDecl<'a>>),
-    Layout(VecDeque<Grid<'a>>),
-    Groups(VecDeque<VecDeque<u64>>),
-    Settings(VecDeque<Setting<'a>>),
-    Links(VecDeque<Link<'a>>),
+    Buffers(Vec<BufDecl<'a>>),
+    Params(Vec<BufDecl<'a>>),
+    Temps(Vec<BufDecl<'a>>),
+    Consts(Vec<ConstDecl<'a>>),
+    Layout(Vec<Grid<'a>>),
+    Groups(Vec<Vec<u64>>),
+    Settings(Vec<Setting<'a>>),
+    Links(Vec<Link<'a>>),
     CodeVec(Vec<Entry<'a>>),
 }
 
-pub type Program<'a> = VecDeque<Section<'a>>;
+pub type Program<'a> = Vec<Section<'a>>;

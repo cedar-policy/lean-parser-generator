@@ -349,13 +349,13 @@ Rules:
   Rust type as its rule generates no code: the value stays on its stack.
 - Rules created by macros (`list(X)`, `nonempty_list(X)`, `option(X)`,
   `separated_list(sep, X)`, `separated_nonempty_list(sep, X)`) get Rust text from the
-  generator, when the grammar has Rust actions. A list is a `std::collections::VecDeque<T>`
-  (the expansion is right-recursive, `x :: xs`, and `push_front` is O(1)) and an option is
+  generator, when the grammar has Rust actions. A list is a `Vec<T>`
+  (the expansion is left-recursive, `xs x`, and `push` appends) and an option is
   `Option<T>`, where `T` is the Rust type of the element: the `!!rust{type}` of the rule it
   names, the payload type of a token (`&'a str` for a `String` payload, so the list borrows from
   the source like the token does), or the type of a nested macro. Write the binder
   of a macro element as such a value, as in `args=separated_list(COMMA, expr)` above, whose
-  Rust type is `VecDeque<Expr>`.
+  Rust type is `Vec<Expr>`.
 - A grammar without a `%lexer` block can have Rust actions only if no token has a payload
   (the tokens are `Kind`, which is only a terminal index).
 - A `}` in a Rust string or comment must be balanced like the Lean actions' braces, since the

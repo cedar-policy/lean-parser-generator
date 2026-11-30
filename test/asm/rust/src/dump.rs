@@ -70,7 +70,7 @@ fn value(v: &Value) -> String {
     }
 }
 
-fn bufs(out: &mut String, head: &str, bs: &std::collections::VecDeque<BufDecl>) {
+fn bufs(out: &mut String, head: &str, bs: &Vec<BufDecl>) {
     writeln!(out, "{head}").unwrap();
     for b in bs {
         writeln!(out, "  buf {} {} {} {}", b.name, b.ty, nat_list(&b.dims), b.place.unwrap_or("-")).unwrap();

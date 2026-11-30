@@ -19,7 +19,7 @@ pub enum Expr<'a> {
     Len(u64),
     Neg(Box<Expr<'a>>),
     Bin(Op, Box<Expr<'a>>, Box<Expr<'a>>),
-    Call(&'a str, VecDeque<Expr<'a>>),
+    Call(&'a str, Vec<Expr<'a>>),
     Cond(Box<Expr<'a>>, Box<Expr<'a>>, Option<Box<Expr<'a>>>),
     Pair(Box<(Expr<'a>, Expr<'a>)>),
     Triple(Box<(Expr<'a>, Expr<'a>, Expr<'a>)>),
