@@ -8,6 +8,9 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 
 ### Added
 
+- the list macro `separated_list_trailing(sep, X)`: zero or more `X` separated by `sep`,
+  with an optional trailing `sep`, built as a left-recursive `Array` (`Vec` in Rust). It
+  accepts what `separated_list` accepted before this release.
 - a streaming parser option, `%option parseStr`. When a `%lexer` block is also present,
  `<Base>Parser` also defines `parseStr : String → …`, which pulls one token at a time from the
   byte lexer instead of building the token list. `<Base>Verified` relates `parseStr` to
@@ -23,7 +26,9 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
   `.toList` (Lean) or `.into()` (Rust, to a `VecDeque`). The LR stack no longer grows with
   the length of a list.
 - `separated_list(sep, X)` no longer accepts a trailing separator (`a, b,`), as documented;
-  it is `ε` or `separated_nonempty_list(sep, X)`.
+  it is `ε` or `separated_nonempty_list(sep, X)`. A grammar that relies on the trailing
+  separator, for example one translated from BNFC's `separator`, uses
+  `separated_list_trailing(sep, X)` instead.
 - Generated Lean lexers read their actions from a table, `fastActs`, with
   `fastActs_agree` and `tokenize_eq_flat` proving the results unchanged. Lexing is
   11–15% faster on the benchmarks.

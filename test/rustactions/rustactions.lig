@@ -1,6 +1,7 @@
 -- Test fixture for Rust actions (`!!rust{…}`): the Lean actions build `RustActions.*` values,
 -- the Rust ones build the hand-written `rust/src/ast.rs`, borrowing strings from the source.
--- `separated_list(…)` is a macro: its Rust counterpart is a `Vec` (docs/RUST_PARSER.md, D21).
+-- `separated_list_trailing(…)` is a macro (a call accepts a trailing comma): its Rust
+-- counterpart is a `Vec` (docs/RUST_PARSER.md, D21).
 %header {
 import rustactions.RustActionsAst
 open RustActions
@@ -87,7 +88,7 @@ atom :: Expr !!rust{crate::ast::Expr<'a>}
                            !!rust{ crate::ast::Expr::Str(s) }
   | s=STR AT               { Expr.len s.length }
                            !!rust{ crate::ast::Expr::Len(s.chars().count() as u64) }
-  | f=IDENT LPAR args=separated_list(COMMA, expr) RPAR { Expr.call f args }
+  | f=IDENT LPAR args=separated_list_trailing(COMMA, expr) RPAR { Expr.call f args }
                                 !!rust{ crate::ast::Expr::Call(f, args) }
   | LPAR a=expr COMMA b=expr RPAR { Expr.pair (a, b) }
                                   !!rust{ crate::ast::Expr::Pair(Box::new((a, b))) }

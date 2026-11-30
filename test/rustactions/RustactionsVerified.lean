@@ -53,9 +53,9 @@ abbrev Production := Fin 28
 
 abbrev InitState := Fin 1
 
--- Non-initial states are Pager states 1 … 50 (state 0 is only ever `Init`).
+-- Non-initial states are Pager states 1 … 49 (state 0 is only ever `Init`).
 
-abbrev NonInitState := Fin 50
+abbrev NonInitState := Fin 49
 
 def verifiedGrammarView : Runtime.VerifiedGrammarView :=
   { terminals := [
@@ -87,8 +87,8 @@ def verifiedGrammarView : Runtime.VerifiedGrammarView :=
     { index := 4, name := "sum", semanticType := "Expr" },
     { index := 5, name := "prod", semanticType := "Expr" },
     { index := 6, name := "atom", semanticType := "Expr" },
-    { index := 7, name := "separated_list_COMMA_expr", semanticType := "Array (Expr)" },
-    { index := 8, name := "separated_nonempty_list_COMMA_expr", semanticType := "Array (Expr)" },
+    { index := 7, name := "separated_list_trailing_COMMA_expr", semanticType := "Array (Expr)" },
+    { index := 8, name := "separated_list_trailing_prefix_COMMA_expr", semanticType := "Array (Expr)" },
     { index := 9, name := "S'", semanticType := "Program" }
   ]
     productions := [
@@ -115,10 +115,10 @@ def verifiedGrammarView : Runtime.VerifiedGrammarView :=
     { index := 20, lhs := 6, rhs := [.terminal 8, .nonterminal 3, .terminal 10, .nonterminal 3, .terminal 9], rhsBinders := [none, some "a", none, some "b", none], actionSource := "Expr.pair (a, b)", semanticAction := "semanticAction20" },
     { index := 21, lhs := 6, rhs := [.terminal 8, .nonterminal 3, .terminal 10, .nonterminal 3, .terminal 10, .nonterminal 3, .terminal 9], rhsBinders := [none, some "a", none, some "b", none, some "c", none], actionSource := "Expr.triple (a, b, c)", semanticAction := "semanticAction21" },
     { index := 22, lhs := 6, rhs := [.terminal 8, .nonterminal 3, .terminal 9], rhsBinders := [none, some "e", none], actionSource := "e", semanticAction := "semanticAction22" },
-    { index := 23, lhs := 7, rhs := [], rhsBinders := [], actionSource := "#[]", semanticAction := "semanticAction23" },
-    { index := 24, lhs := 7, rhs := [.nonterminal 8], rhsBinders := [some "xs"], actionSource := "xs", semanticAction := "semanticAction24" },
-    { index := 25, lhs := 8, rhs := [.nonterminal 3], rhsBinders := [some "x"], actionSource := "(Array.emptyWithCapacity 4).push x", semanticAction := "semanticAction25" },
-    { index := 26, lhs := 8, rhs := [.nonterminal 8, .terminal 10, .nonterminal 3], rhsBinders := [some "xs", none, some "x"], actionSource := "xs.push x", semanticAction := "semanticAction26" },
+    { index := 23, lhs := 7, rhs := [.nonterminal 8], rhsBinders := [some "xs"], actionSource := "xs", semanticAction := "semanticAction23" },
+    { index := 24, lhs := 7, rhs := [.nonterminal 8, .nonterminal 3], rhsBinders := [some "xs", some "x"], actionSource := "xs.push x", semanticAction := "semanticAction24" },
+    { index := 25, lhs := 8, rhs := [], rhsBinders := [], actionSource := "#[]", semanticAction := "semanticAction25" },
+    { index := 26, lhs := 8, rhs := [.nonterminal 8, .nonterminal 3, .terminal 10], rhsBinders := [some "xs", some "x", none], actionSource := "xs.push x", semanticAction := "semanticAction26" },
     { index := 27, lhs := 9, rhs := [.nonterminal 0, .terminal 18], rhsBinders := [some "x", none], actionSource := "x", semanticAction := "semanticAction27" }
   ]
     tokenMappings := [
@@ -261,17 +261,17 @@ def semanticAction21 : arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ :
 def semanticAction22 : arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨9, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩].map semT') :=
   fun (_ : Unit) (e : Expr) (_ : Unit) => (e)
 
-def semanticAction23 : arrowsRight (semT' (.NT (⟨7, of_decide_eq_true rfl⟩ : NonTerminal))) ([].map semT') :=
-  ((#[]) : Array (Expr))
-
-def semanticAction24 : arrowsRight (semT' (.NT (⟨7, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨8, of_decide_eq_true rfl⟩].map semT') :=
+def semanticAction23 : arrowsRight (semT' (.NT (⟨7, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨8, of_decide_eq_true rfl⟩].map semT') :=
   fun (xs : Array (Expr)) => (xs)
 
-def semanticAction25 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨3, of_decide_eq_true rfl⟩].map semT') :=
-  fun (x : Expr) => ((Array.emptyWithCapacity 4).push x)
+def semanticAction24 : arrowsRight (semT' (.NT (⟨7, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.NT ⟨8, of_decide_eq_true rfl⟩].map semT') :=
+  fun (x : Expr) (xs : Array (Expr)) => (xs.push x)
 
-def semanticAction26 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨8, of_decide_eq_true rfl⟩].map semT') :=
-  fun (x : Expr) (_ : Unit) (xs : Array (Expr)) => (xs.push x)
+def semanticAction25 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([].map semT') :=
+  ((#[]) : Array (Expr))
+
+def semanticAction26 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.NT ⟨8, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : Unit) (x : Expr) (xs : Array (Expr)) => (xs.push x)
 
 def semanticAction27 : arrowsRight (semT' (.NT (⟨9, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨18, of_decide_eq_true rfl⟩, Symbol.NT ⟨0, of_decide_eq_true rfl⟩].map semT') :=
   fun (_ : Unit) x => x
@@ -300,10 +300,10 @@ def prodContents' : Production → (pr : NonTerminal × List (Symbol Terminal No
   | ⟨20, _⟩ => box ((⟨6, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.T ⟨9, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]) semanticAction20
   | ⟨21, _⟩ => box ((⟨6, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.T ⟨9, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]) semanticAction21
   | ⟨22, _⟩ => box ((⟨6, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.T ⟨9, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]) semanticAction22
-  | ⟨23, _⟩ => box ((⟨7, of_decide_eq_true rfl⟩ : NonTerminal), []) semanticAction23
-  | ⟨24, _⟩ => box ((⟨7, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.NT ⟨8, of_decide_eq_true rfl⟩]) semanticAction24
-  | ⟨25, _⟩ => box ((⟨8, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.NT ⟨3, of_decide_eq_true rfl⟩]) semanticAction25
-  | ⟨26, _⟩ => box ((⟨8, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨8, of_decide_eq_true rfl⟩]) semanticAction26
+  | ⟨23, _⟩ => box ((⟨7, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.NT ⟨8, of_decide_eq_true rfl⟩]) semanticAction23
+  | ⟨24, _⟩ => box ((⟨7, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.NT ⟨8, of_decide_eq_true rfl⟩]) semanticAction24
+  | ⟨25, _⟩ => box ((⟨8, of_decide_eq_true rfl⟩ : NonTerminal), []) semanticAction25
+  | ⟨26, _⟩ => box ((⟨8, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.NT ⟨8, of_decide_eq_true rfl⟩]) semanticAction26
   | ⟨27, _⟩ => box ((⟨9, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.T ⟨18, of_decide_eq_true rfl⟩, Symbol.NT ⟨0, of_decide_eq_true rfl⟩]) semanticAction27
   | ⟨n+28, h⟩ => absurd h (by omega)
 
@@ -428,20 +428,19 @@ abbrev lastSymb' : NonInitState → Symbol Terminal NonTerminal
     | ⟨33, _⟩ => Symbol.NT ⟨6, of_decide_eq_true rfl⟩
     | ⟨34, _⟩ => Symbol.NT ⟨7, of_decide_eq_true rfl⟩
     | ⟨35, _⟩ => Symbol.NT ⟨8, of_decide_eq_true rfl⟩
-    | ⟨36, _⟩ => Symbol.NT ⟨3, of_decide_eq_true rfl⟩
-    | ⟨37, _⟩ => Symbol.T ⟨10, of_decide_eq_true rfl⟩
-    | ⟨38, _⟩ => Symbol.T ⟨9, of_decide_eq_true rfl⟩
-    | ⟨39, _⟩ => Symbol.NT ⟨4, of_decide_eq_true rfl⟩
-    | ⟨40, _⟩ => Symbol.T ⟨9, of_decide_eq_true rfl⟩
-    | ⟨41, _⟩ => Symbol.T ⟨10, of_decide_eq_true rfl⟩
-    | ⟨42, _⟩ => Symbol.NT ⟨3, of_decide_eq_true rfl⟩
-    | ⟨43, _⟩ => Symbol.T ⟨4, of_decide_eq_true rfl⟩
-    | ⟨44, _⟩ => Symbol.NT ⟨3, of_decide_eq_true rfl⟩
-    | ⟨45, _⟩ => Symbol.T ⟨9, of_decide_eq_true rfl⟩
-    | ⟨46, _⟩ => Symbol.T ⟨10, of_decide_eq_true rfl⟩
-    | ⟨47, _⟩ => Symbol.NT ⟨4, of_decide_eq_true rfl⟩
-    | ⟨48, _⟩ => Symbol.NT ⟨3, of_decide_eq_true rfl⟩
-    | ⟨49, _⟩ => Symbol.T ⟨9, of_decide_eq_true rfl⟩
+    | ⟨36, _⟩ => Symbol.T ⟨10, of_decide_eq_true rfl⟩
+    | ⟨37, _⟩ => Symbol.T ⟨9, of_decide_eq_true rfl⟩
+    | ⟨38, _⟩ => Symbol.NT ⟨4, of_decide_eq_true rfl⟩
+    | ⟨39, _⟩ => Symbol.T ⟨9, of_decide_eq_true rfl⟩
+    | ⟨40, _⟩ => Symbol.NT ⟨3, of_decide_eq_true rfl⟩
+    | ⟨41, _⟩ => Symbol.NT ⟨3, of_decide_eq_true rfl⟩
+    | ⟨42, _⟩ => Symbol.T ⟨4, of_decide_eq_true rfl⟩
+    | ⟨43, _⟩ => Symbol.T ⟨10, of_decide_eq_true rfl⟩
+    | ⟨44, _⟩ => Symbol.T ⟨9, of_decide_eq_true rfl⟩
+    | ⟨45, _⟩ => Symbol.T ⟨10, of_decide_eq_true rfl⟩
+    | ⟨46, _⟩ => Symbol.NT ⟨4, of_decide_eq_true rfl⟩
+    | ⟨47, _⟩ => Symbol.NT ⟨3, of_decide_eq_true rfl⟩
+    | ⟨48, _⟩ => Symbol.T ⟨9, of_decide_eq_true rfl⟩
     | _ => Symbol.NT ⟨0, of_decide_eq_true rfl⟩
 
 def startNt' : InitState → NonTerminal
@@ -461,7 +460,7 @@ def decodeLA (term : Terminal) (code : Nat) : LookaheadAction NonInitState lastS
   else if code % 2 = 1 then
     (if hp : (code - 1) / 2 < 28 then LookaheadAction.Reduce ⟨(code - 1) / 2, hp⟩ else LookaheadAction.Fail)
   else
-    (if hs : (code - 2) / 2 < 50 then
+    (if hs : (code - 2) / 2 < 49 then
       (if h : Symbol.T term = lastSymb' ⟨(code - 2) / 2, hs⟩ then LookaheadAction.Shift ⟨(code - 2) / 2, hs⟩ h else LookaheadAction.Fail)
      else LookaheadAction.Fail)
 
@@ -493,29 +492,28 @@ def actionRows : Array Nat :=
     136307299916040939419518096507928576,
     163335536122050466879280558914249492004864,
     185113607604990529150158705837744830021632,
-    136307299916041372918003828682686464,
+    283115196170328911603591103685722439991296,
     206891679087930591421036852761240168038400,
-    90444386193397931573248,
+    88064756207889399414784,
     43556142965880124381122041914066858934272,
     136307299916040939419518096507928576,
     2589194248654862789115904,
     2893805333552893968515072,
     130668428897640373472963338529006484979712,
-    756316507022091616256,
-    99621641370068433502208,
-    283114929278220801662208238013698721972224,
+    737869762948382064640,
+    136307299916041372918003828682686464,
     136307299916040939419518096508223488,
     250447822053810715962793146608230844071936,
-    1979972051983423458246656,
+    1979972051983422921375744,
     217780714829400622556475926222987837046784,
-    136307299916040939419518096508223488,
-    111824162574827301896192,
+    104344007852938078715904,
+    109444532589318769737728,
     136307299916040939419518096507928576,
-    294003965019690832495415855437023836897280,
+    294004242378156123218813735449126916407296,
     228669750570870653691914999684735506055168,
     136307299916040939419518096508223488,
     1675360967094234010091520,
-    922337203685477580800,
+    903890459611768029184,
     239558786312340684827354073146483175063552]
 
 def actionTable' (s : St) : Action NonInitState lastSymb' :=
@@ -554,27 +552,26 @@ def gotoRows : Array Nat :=
     2336462209024,
     0,
     0,
-    10287867411824640,
+    10287030789472256,
     0,
     0,
     0,
-    837115969536,
-    0,
-    0,
+    837099192320,
     0,
     0,
     0,
     0,
-    836623925248,
+    836623400960,
+    836623663104,
     0,
     0,
     0,
-    836624449536,
-    0,
-    837250187264,
     0,
     0,
-    836625498112,
+    837233410048,
+    0,
+    0,
+    836625235968,
     0,
     0,
     0]
@@ -584,7 +581,7 @@ def gotoTable' (s : St) (nt : NonTerminal) :
   match packedField (gotoRows.getD (stateRow s) 0) 6 nt.val with
   | 0 => none
   | c + 1 =>
-    if hs : c < 50 then
+    if hs : c < 49 then
       (if h : Symbol.NT nt = lastSymb' ⟨c, hs⟩ then some ⟨⟨c, hs⟩, h⟩ else none)
     else none
 
@@ -599,13 +596,13 @@ def stateSet3 : St → Bool
 def stateSet4 : St → Bool
   | s => (match s with | .Ninit ⟨3, _⟩ => true | _ => false)
 def stateSet5 : St → Bool
-  | s => (match s with | .Ninit ⟨3, _⟩ => true | _ => false) || (match s with | .Ninit ⟨16, _⟩ => true | _ => false) || (match s with | .Ninit ⟨19, _⟩ => true | _ => false) || (match s with | .Ninit ⟨26, _⟩ => true | _ => false) || (match s with | .Ninit ⟨37, _⟩ => true | _ => false) || (match s with | .Ninit ⟨41, _⟩ => true | _ => false) || (match s with | .Ninit ⟨46, _⟩ => true | _ => false)
+  | s => (match s with | .Ninit ⟨3, _⟩ => true | _ => false) || (match s with | .Ninit ⟨16, _⟩ => true | _ => false) || (match s with | .Ninit ⟨19, _⟩ => true | _ => false) || (match s with | .Ninit ⟨35, _⟩ => true | _ => false) || (match s with | .Ninit ⟨36, _⟩ => true | _ => false) || (match s with | .Ninit ⟨45, _⟩ => true | _ => false)
 def stateSet6 : St → Bool
-  | s => (match s with | .Ninit ⟨3, _⟩ => true | _ => false) || (match s with | .Ninit ⟨8, _⟩ => true | _ => false) || (match s with | .Ninit ⟨16, _⟩ => true | _ => false) || (match s with | .Ninit ⟨19, _⟩ => true | _ => false) || (match s with | .Ninit ⟨26, _⟩ => true | _ => false) || (match s with | .Ninit ⟨30, _⟩ => true | _ => false) || (match s with | .Ninit ⟨37, _⟩ => true | _ => false) || (match s with | .Ninit ⟨41, _⟩ => true | _ => false) || (match s with | .Ninit ⟨43, _⟩ => true | _ => false) || (match s with | .Ninit ⟨46, _⟩ => true | _ => false)
+  | s => (match s with | .Ninit ⟨3, _⟩ => true | _ => false) || (match s with | .Ninit ⟨8, _⟩ => true | _ => false) || (match s with | .Ninit ⟨16, _⟩ => true | _ => false) || (match s with | .Ninit ⟨19, _⟩ => true | _ => false) || (match s with | .Ninit ⟨30, _⟩ => true | _ => false) || (match s with | .Ninit ⟨35, _⟩ => true | _ => false) || (match s with | .Ninit ⟨36, _⟩ => true | _ => false) || (match s with | .Ninit ⟨42, _⟩ => true | _ => false) || (match s with | .Ninit ⟨45, _⟩ => true | _ => false)
 def stateSet7 : St → Bool
-  | s => (match s with | .Ninit ⟨3, _⟩ => true | _ => false) || (match s with | .Ninit ⟨8, _⟩ => true | _ => false) || (match s with | .Ninit ⟨16, _⟩ => true | _ => false) || (match s with | .Ninit ⟨19, _⟩ => true | _ => false) || (match s with | .Ninit ⟨21, _⟩ => true | _ => false) || (match s with | .Ninit ⟨22, _⟩ => true | _ => false) || (match s with | .Ninit ⟨26, _⟩ => true | _ => false) || (match s with | .Ninit ⟨30, _⟩ => true | _ => false) || (match s with | .Ninit ⟨37, _⟩ => true | _ => false) || (match s with | .Ninit ⟨41, _⟩ => true | _ => false) || (match s with | .Ninit ⟨43, _⟩ => true | _ => false) || (match s with | .Ninit ⟨46, _⟩ => true | _ => false)
+  | s => (match s with | .Ninit ⟨3, _⟩ => true | _ => false) || (match s with | .Ninit ⟨8, _⟩ => true | _ => false) || (match s with | .Ninit ⟨16, _⟩ => true | _ => false) || (match s with | .Ninit ⟨19, _⟩ => true | _ => false) || (match s with | .Ninit ⟨21, _⟩ => true | _ => false) || (match s with | .Ninit ⟨22, _⟩ => true | _ => false) || (match s with | .Ninit ⟨30, _⟩ => true | _ => false) || (match s with | .Ninit ⟨35, _⟩ => true | _ => false) || (match s with | .Ninit ⟨36, _⟩ => true | _ => false) || (match s with | .Ninit ⟨42, _⟩ => true | _ => false) || (match s with | .Ninit ⟨45, _⟩ => true | _ => false)
 def stateSet8 : St → Bool
-  | s => (match s with | .Ninit ⟨3, _⟩ => true | _ => false) || (match s with | .Ninit ⟨8, _⟩ => true | _ => false) || (match s with | .Ninit ⟨13, _⟩ => true | _ => false) || (match s with | .Ninit ⟨16, _⟩ => true | _ => false) || (match s with | .Ninit ⟨19, _⟩ => true | _ => false) || (match s with | .Ninit ⟨21, _⟩ => true | _ => false) || (match s with | .Ninit ⟨22, _⟩ => true | _ => false) || (match s with | .Ninit ⟨23, _⟩ => true | _ => false) || (match s with | .Ninit ⟨26, _⟩ => true | _ => false) || (match s with | .Ninit ⟨30, _⟩ => true | _ => false) || (match s with | .Ninit ⟨37, _⟩ => true | _ => false) || (match s with | .Ninit ⟨41, _⟩ => true | _ => false) || (match s with | .Ninit ⟨43, _⟩ => true | _ => false) || (match s with | .Ninit ⟨46, _⟩ => true | _ => false)
+  | s => (match s with | .Ninit ⟨3, _⟩ => true | _ => false) || (match s with | .Ninit ⟨8, _⟩ => true | _ => false) || (match s with | .Ninit ⟨13, _⟩ => true | _ => false) || (match s with | .Ninit ⟨16, _⟩ => true | _ => false) || (match s with | .Ninit ⟨19, _⟩ => true | _ => false) || (match s with | .Ninit ⟨21, _⟩ => true | _ => false) || (match s with | .Ninit ⟨22, _⟩ => true | _ => false) || (match s with | .Ninit ⟨23, _⟩ => true | _ => false) || (match s with | .Ninit ⟨30, _⟩ => true | _ => false) || (match s with | .Ninit ⟨35, _⟩ => true | _ => false) || (match s with | .Ninit ⟨36, _⟩ => true | _ => false) || (match s with | .Ninit ⟨42, _⟩ => true | _ => false) || (match s with | .Ninit ⟨45, _⟩ => true | _ => false)
 def stateSet9 : St → Bool
   | s => (match s with | .Ninit ⟨4, _⟩ => true | _ => false)
 def stateSet10 : St → Bool
@@ -615,7 +612,7 @@ def stateSet11 : St → Bool
 def stateSet12 : St → Bool
   | s => (match s with | .Ninit ⟨8, _⟩ => true | _ => false)
 def stateSet13 : St → Bool
-  | s => (match s with | .Ninit ⟨9, _⟩ => true | _ => false) || (match s with | .Ninit ⟨20, _⟩ => true | _ => false) || (match s with | .Ninit ⟨39, _⟩ => true | _ => false) || (match s with | .Ninit ⟨47, _⟩ => true | _ => false)
+  | s => (match s with | .Ninit ⟨9, _⟩ => true | _ => false) || (match s with | .Ninit ⟨20, _⟩ => true | _ => false) || (match s with | .Ninit ⟨38, _⟩ => true | _ => false) || (match s with | .Ninit ⟨46, _⟩ => true | _ => false)
 def stateSet14 : St → Bool
   | s => (match s with | .Ninit ⟨10, _⟩ => true | _ => false) || (match s with | .Ninit ⟨31, _⟩ => true | _ => false) || (match s with | .Ninit ⟨32, _⟩ => true | _ => false)
 def stateSet15 : St → Bool
@@ -647,19 +644,19 @@ def stateSet27 : St → Bool
 def stateSet28 : St → Bool
   | s => (match s with | .Ninit ⟨35, _⟩ => true | _ => false)
 def stateSet29 : St → Bool
-  | s => (match s with | .Ninit ⟨37, _⟩ => true | _ => false)
+  | s => (match s with | .Ninit ⟨36, _⟩ => true | _ => false)
 def stateSet30 : St → Bool
-  | s => (match s with | .Ninit ⟨39, _⟩ => true | _ => false)
+  | s => (match s with | .Ninit ⟨38, _⟩ => true | _ => false)
 def stateSet31 : St → Bool
-  | s => (match s with | .Ninit ⟨41, _⟩ => true | _ => false)
+  | s => (match s with | .Ninit ⟨40, _⟩ => true | _ => false)
 def stateSet32 : St → Bool
-  | s => (match s with | .Ninit ⟨42, _⟩ => true | _ => false)
+  | s => (match s with | .Ninit ⟨41, _⟩ => true | _ => false)
 def stateSet33 : St → Bool
-  | s => (match s with | .Ninit ⟨43, _⟩ => true | _ => false)
+  | s => (match s with | .Ninit ⟨42, _⟩ => true | _ => false)
 def stateSet34 : St → Bool
-  | s => (match s with | .Ninit ⟨46, _⟩ => true | _ => false)
+  | s => (match s with | .Ninit ⟨45, _⟩ => true | _ => false)
 def stateSet35 : St → Bool
-  | s => (match s with | .Ninit ⟨48, _⟩ => true | _ => false)
+  | s => (match s with | .Ninit ⟨47, _⟩ => true | _ => false)
 def pastSymb' : NonInitState → List (Symbol Terminal NonTerminal)
   | s => match s with
     | ⟨0, _⟩ => []
@@ -698,20 +695,19 @@ def pastSymb' : NonInitState → List (Symbol Terminal NonTerminal)
     | ⟨33, _⟩ => [Symbol.T ⟨7, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩]
     | ⟨34, _⟩ => [Symbol.T ⟨8, of_decide_eq_true rfl⟩, Symbol.T ⟨14, of_decide_eq_true rfl⟩]
     | ⟨35, _⟩ => [Symbol.T ⟨8, of_decide_eq_true rfl⟩, Symbol.T ⟨14, of_decide_eq_true rfl⟩]
-    | ⟨36, _⟩ => [Symbol.T ⟨8, of_decide_eq_true rfl⟩, Symbol.T ⟨14, of_decide_eq_true rfl⟩]
+    | ⟨36, _⟩ => [Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]
     | ⟨37, _⟩ => [Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]
-    | ⟨38, _⟩ => [Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]
-    | ⟨39, _⟩ => [Symbol.T ⟨3, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨2, of_decide_eq_true rfl⟩]
-    | ⟨40, _⟩ => [Symbol.NT ⟨7, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩, Symbol.T ⟨14, of_decide_eq_true rfl⟩]
-    | ⟨41, _⟩ => [Symbol.NT ⟨8, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩, Symbol.T ⟨14, of_decide_eq_true rfl⟩]
-    | ⟨42, _⟩ => [Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]
-    | ⟨43, _⟩ => [Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨3, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨2, of_decide_eq_true rfl⟩]
-    | ⟨44, _⟩ => [Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨8, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩, Symbol.T ⟨14, of_decide_eq_true rfl⟩]
+    | ⟨38, _⟩ => [Symbol.T ⟨3, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨2, of_decide_eq_true rfl⟩]
+    | ⟨39, _⟩ => [Symbol.NT ⟨7, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩, Symbol.T ⟨14, of_decide_eq_true rfl⟩]
+    | ⟨40, _⟩ => [Symbol.NT ⟨8, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩, Symbol.T ⟨14, of_decide_eq_true rfl⟩]
+    | ⟨41, _⟩ => [Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]
+    | ⟨42, _⟩ => [Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨3, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨2, of_decide_eq_true rfl⟩]
+    | ⟨43, _⟩ => [Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.NT ⟨8, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩, Symbol.T ⟨14, of_decide_eq_true rfl⟩]
+    | ⟨44, _⟩ => [Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]
     | ⟨45, _⟩ => [Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]
-    | ⟨46, _⟩ => [Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]
-    | ⟨47, _⟩ => [Symbol.T ⟨4, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨3, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨2, of_decide_eq_true rfl⟩]
-    | ⟨48, _⟩ => [Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]
-    | ⟨49, _⟩ => [Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]
+    | ⟨46, _⟩ => [Symbol.T ⟨4, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨3, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨2, of_decide_eq_true rfl⟩]
+    | ⟨47, _⟩ => [Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]
+    | ⟨48, _⟩ => [Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩]
     | _ => []
 def pastStates' : NonInitState → List (St → Bool)
   | s => match s with
@@ -751,20 +747,19 @@ def pastStates' : NonInitState → List (St → Bool)
     | ⟨33, _⟩ => [stateSet23, stateSet14, stateSet7]
     | ⟨34, _⟩ => [stateSet24, stateSet16, stateSet8]
     | ⟨35, _⟩ => [stateSet24, stateSet16, stateSet8]
-    | ⟨36, _⟩ => [stateSet24, stateSet16, stateSet8]
+    | ⟨36, _⟩ => [stateSet25, stateSet18, stateSet8]
     | ⟨37, _⟩ => [stateSet25, stateSet18, stateSet8]
-    | ⟨38, _⟩ => [stateSet25, stateSet18, stateSet8]
-    | ⟨39, _⟩ => [stateSet26, stateSet20, stateSet12, stateSet5]
-    | ⟨40, _⟩ => [stateSet27, stateSet24, stateSet16, stateSet8]
-    | ⟨41, _⟩ => [stateSet28, stateSet24, stateSet16, stateSet8]
-    | ⟨42, _⟩ => [stateSet29, stateSet25, stateSet18, stateSet8]
-    | ⟨43, _⟩ => [stateSet30, stateSet26, stateSet20, stateSet12, stateSet5]
-    | ⟨44, _⟩ => [stateSet31, stateSet28, stateSet24, stateSet16, stateSet8]
+    | ⟨38, _⟩ => [stateSet26, stateSet20, stateSet12, stateSet5]
+    | ⟨39, _⟩ => [stateSet27, stateSet24, stateSet16, stateSet8]
+    | ⟨40, _⟩ => [stateSet28, stateSet24, stateSet16, stateSet8]
+    | ⟨41, _⟩ => [stateSet29, stateSet25, stateSet18, stateSet8]
+    | ⟨42, _⟩ => [stateSet30, stateSet26, stateSet20, stateSet12, stateSet5]
+    | ⟨43, _⟩ => [stateSet31, stateSet28, stateSet24, stateSet16, stateSet8]
+    | ⟨44, _⟩ => [stateSet32, stateSet29, stateSet25, stateSet18, stateSet8]
     | ⟨45, _⟩ => [stateSet32, stateSet29, stateSet25, stateSet18, stateSet8]
-    | ⟨46, _⟩ => [stateSet32, stateSet29, stateSet25, stateSet18, stateSet8]
-    | ⟨47, _⟩ => [stateSet33, stateSet30, stateSet26, stateSet20, stateSet12, stateSet5]
-    | ⟨48, _⟩ => [stateSet34, stateSet32, stateSet29, stateSet25, stateSet18, stateSet8]
-    | ⟨49, _⟩ => [stateSet35, stateSet34, stateSet32, stateSet29, stateSet25, stateSet18, stateSet8]
+    | ⟨46, _⟩ => [stateSet33, stateSet30, stateSet26, stateSet20, stateSet12, stateSet5]
+    | ⟨47, _⟩ => [stateSet34, stateSet32, stateSet29, stateSet25, stateSet18, stateSet8]
+    | ⟨48, _⟩ => [stateSet35, stateSet34, stateSet32, stateSet29, stateSet25, stateSet18, stateSet8]
     | _ => []
 def itemRows : Array Nat :=
   #[784636378210671437850410144218490483510895492476837036038,
@@ -794,7 +789,7 @@ def itemRows : Array Nat :=
     249795103272091594187344405232957710940800769650529506445929857924565379325086022998974751834123,
     131676986408961,
     131677254844417,
-    3422056744999623094748738626304359057974824903045269364709808469829847018173356792139473799075395662887623809997091206850508300401741157733759274425510701632564712930620716438725287237635801111,
+    1288136786214609516631443537835287252975480733701,
     131677523279873,
     2372101068185274501089619607555,
     70386326700033,
@@ -803,16 +798,15 @@ def itemRows : Array Nat :=
     17672755569032221949954,
     131680878723073,
     131681952464897,
-    7084594577017720012802,
-    52784208543745,
+    14286326668258452829482685215548018152040043775707250867835565024393589280917525906908798731561591809422832323681641979642974606620851920107895649368518904776238204110365322641429,
     1621703686607332160746172252667331376442689574081713791996434773768316264528833341662006618194620404134452117595133188139620670455182539473496957058300026139312455155732,
     131682355118081,
     307064974574825485332226201276343386116,
     131686247432193,
-    10546742701410643999512299278357240747795584836942084246176265796988328940171212137786933801895998794933624386358781674000602537481245901635766601245136615637011,
+    532762036906275410804738,
     17674665099678044913666,
     10811970099385607133635118201368457094993968514996544929026251397537243369805426341510749147680139814743306320562332410449921783334174736,
-    52792932696065,
+    3969390789787649,
     131690676617217,
     5053081217435471487988273453461977980501234585491230215953394389111588938527181085934032182637555249577341510139637069604216064535585601350422948944209004986387,
     2277908821174033352331624448003,
@@ -840,7 +834,7 @@ def nullableNt' : NonTerminal → Bool
     | ⟨5, _⟩ => false
     | ⟨6, _⟩ => false
     | ⟨7, _⟩ => true
-    | ⟨8, _⟩ => false
+    | ⟨8, _⟩ => true
     | ⟨9, _⟩ => false
     | _ => false
 def firstNt' : NonTerminal → List Terminal
@@ -1075,21 +1069,21 @@ theorem refinementSemanticAgrees23 :
       RustactionsParser.table.sem 23 (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨23, of_decide_eq_true rfl⟩ : Production)))
           (values.apply (prodAction' (⟨23, of_decide_eq_true rfl⟩ : Production)))
-  | .nil => rfl
+  | .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees24 :
     ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨24, of_decide_eq_true rfl⟩ : Production))),
       RustactionsParser.table.sem 24 (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨24, of_decide_eq_true rfl⟩ : Production)))
           (values.apply (prodAction' (⟨24, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+  | .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees25 :
     ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨25, of_decide_eq_true rfl⟩ : Production))),
       RustactionsParser.table.sem 25 (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨25, of_decide_eq_true rfl⟩ : Production)))
           (values.apply (prodAction' (⟨25, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+  | .nil => rfl
 
 theorem refinementSemanticAgrees26 :
     ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨26, of_decide_eq_true rfl⟩ : Production))),
