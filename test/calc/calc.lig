@@ -6,7 +6,7 @@ open Calc
 %option roundtrip_lexer
 %option roundtrip_parser unparseInt
 %option roundtrip_format renderTok
-%option streaming
+%option parseStr
 %tokentype Tok
 %token PLUS TIMES LPAR RPAR DIV
 %token <Int> NUM

@@ -86,8 +86,8 @@ def edgeCases : List (String × String) := [
     withRule "s :: Nat\n  | n=N { n }\n"),
   ("Rust action on one alternative only",
     withRule "s :: Nat\n  | n=N { n } !!rust{ n }\n  | A { 0 }\n"),
-  ("streaming option with a lexer",
-    "%header {\n}\n%tokentype Tok\n%token A\n%token EOF\n%eof EOF\n%option streaming\n" ++
+  ("parseStr option with a lexer",
+    "%header {\n}\n%tokentype Tok\n%token A\n%token EOF\n%eof EOF\n%option parseStr\n" ++
     "%lexer {\n  | \"a\" => { Tok.A }\n  | ' '+ => skip\n  eof => { Tok.EOF }\n}\n" ++
     "%start s\n%%\ns :: Nat\n  | A { 0 }\n") ]
 

@@ -263,7 +263,7 @@ The dependent specification output contains:
 - validator certificates and derived `Safe`/`Complete` properties;
 - a kernel-reducible parser entry point.
 
-With `%option streaming`, a `%lexer` block and a paired executable module, the
+With `%option parseStr`, a `%lexer` block and a paired executable module, the
 specification module also states two hypotheses and the theorems that take them
 (§13, "The stream engines"):
 
@@ -275,13 +275,13 @@ specification module also states two hypotheses and the theorems that take them
   `E.parse_spanIndependent`, §6.2), with the corollary
   `parse_eq_dependent_spans input k : E.parse input k = parse (input.map (·.val)) k` for
   any spans, and the two theorems below do not take `hspan`;
-- `parseStream_eq (hlex) s k ts (h : L.tokenize s = .ok ts) : E.parseStream s k = E.parse ts k`;
-- `parseStream_eq_dependent (hspan) (hlex) …`: `E.parseStream s k = parse (ts.map (·.val)) k`,
+- `parseStr_eq (hlex) s k ts (h : L.tokenize s = .ok ts) : E.parseStr s k = E.parse ts k`;
+- `parseStr_eq_dependent (hspan) (hlex) …`: `E.parseStr s k = parse (ts.map (·.val)) k`,
   the dependent parser on the token values;
-- `parseStream_sound (hspan) (hlex) …`: an accepted `parseStream` has a parse tree, through
+- `parseStr_sound (hspan) (hlex) …`: an accepted `parseStr` has a parse tree, through
   `parser_sound`;
-- `parseStream_of_tokenize_error (hlex) … (h : L.tokenize s = .error e)`: the pull source
-  delivers a prefix `ts` and fails, and `parseStream` is `none` or `parse` of an extension of
+- `parseStr_of_tokenize_error (hlex) … (h : L.tokenize s = .error e)`: the pull source
+  delivers a prefix `ts` and fails, and `parseStr` is `none` or `parse` of an extension of
   `ts`.
 
 Here `L` is the lexer namespace and `E` the parser namespace. The transfer theorems
@@ -306,21 +306,21 @@ The executable output contains:
 - flat Pager action/goto arrays;
 - `run : List (Runtime.Positioned Tok) → Runtime.Exec.Result VP` and
   `parse : List (Runtime.Positioned Tok) → Option StartTy`, which drops the span;
-- with `%option streaming` and a `%lexer` block, `runStream (input : String)
-  (logNSteps := 20) : Runtime.Exec.Result VP` and `parseStream (input : String)
+- with `%option parseStr` and a `%lexer` block, `runStream (input : String)
+  (logNSteps := 20) : Runtime.Exec.Result VP` and `parseStr (input : String)
   (logNSteps := 20) : Option StartTy`, which pull tokens from the byte lexer as the
   parser needs them (`Lexer.runStreamFast` instantiated with `flat`, `fuse`, `termOf`,
   `L.cbyte` and `L.fastActs`), and five theorems with no hypothesis:
   `runStream_eq_runSrc` (the specialized loop equals `runSrc` over
   `pullSource (pullAux L.cbyte input.toUTF8)`), `runStream_eq_lexPos` and
-  `parseStream_eq_lexPos` (if `Lexer.lexPos L.cbyte input = .ok ts`, the stream entry
+  `parseStr_eq_lexPos` (if `Lexer.lexPos L.cbyte input = .ok ts`, the stream entry
   points equal `run ts` and `parse ts`), `runStream_eq_run` (the same against
   `Runtime.Exec.run table (ts.map decode)`, through `stackLawful` and `fuseOK`), and
-  `parseStream_total` (the input lexes to some `ts` and `parseStream` is `parse ts`, or
-  the lexer delivers a prefix and fails, and `parseStream` is `none` or `parse` of an
+  `parseStr_total` (the input lexes to some `ts` and `parseStr` is `parse ts`, or
+  the lexer delivers a prefix and fails, and `parseStr` is `none` or `parse` of an
   extension of the prefix). Each proof unfolds the entry points and applies one library
   lemma with `L.fastActs_agree_byte`;
-- with `%option streaming`, a `%lexer` block and no action that names a span variable
+- with `%option parseStr`, a `%lexer` block and no action that names a span variable
   (`x_span` or `__s<i>`), `sem p args` is emitted as `(semS p args, semV p (args.map
   Prod.snd))`: `semS` has the patterns of `sem` and returns the span fold, `semV` matches
   the values only and runs the action, and the fallback of each gives the same result as
@@ -403,7 +403,7 @@ factor :: Int
 - `%option <name>` sets a code-generation option. The accepted names and their
   values are listed in the README's `%option` table; for example
   `%option module_prefix calc` makes the parser import `calc.CalcLexer`, and
-  `%option streaming` adds the stream engines (§13). Options affect only how the modules are emitted and which
+  `%option parseStr` adds the stream engines (§13). Options affect only how the modules are emitted and which
   ones, never the grammar the proofs are about; an unknown name is rejected.
 - `name=symbol` binds an RHS value for the Lean semantic action.
 - Rule and token constructors must agree with the declarations.
@@ -1267,7 +1267,7 @@ Emitting `Fin` bound proofs as `of_decide_eq_true rfl` instead of `by decide` is
 kept. The executable parser modules are byte-identical after these changes; I did not
 rerun the throughput benchmark.
 
-The action table (§9.8) and `%option streaming` (§13) did not change the cold check
+The action table (§9.8) and `%option parseStr` (§13) did not change the cold check
 time measurably. `time lake env lean <file>` wall time on a shared host, before → after:
 
 | module | before | after |
@@ -1567,13 +1567,13 @@ Candidates not tried:
   `goFast` are mostly at the token-kind switch and the reference-count tests.
 - A parser that pulls tokens from the lexer instead of reading a list. It removes the
   `Positioned`, `Span` and cons cell per token (three allocations plus the reverse of
-  the accumulator). This is now implemented behind `%option streaming`; see the next
+  the accumulator). This is now implemented behind `%option parseStr`; see the next
   subsection.
 
-### The stream engines (`%option streaming`)
+### The stream engines (`%option parseStr`)
 
-With `%option streaming`, the parser module of a grammar with a `%lexer` block also
-emits `runStream`/`parseStream : String → …` (§6.2), which pull each token from the
+With `%option parseStr`, the parser module of a grammar with a `%lexer` block also
+emits `runStream`/`parseStr : String → …` (§6.2), which pull each token from the
 byte lexer when the parser needs it, so no token list is built. The list-based `run`,
 `parse` and `tokenize` stay as they are. There are two engines, an abstract one that
 carries the proofs and a specialized one that runs.
@@ -1639,7 +1639,7 @@ differs from `tokenize` followed by `parse` in three ways:
 It also differs from the Rust `parse_str`, which lexes the rest of the input after a
 parse error.
 
-**The two hypotheses.** The `*Verified` theorems that relate `parseStream` to
+**The two hypotheses.** The `*Verified` theorems that relate `parseStr` to
 `tokenize` and the dependent parser (§6.1) take the hypotheses they need as explicit
 arguments. They are `def`s in the library and `abbrev`s in the generated module, not
 axioms, so `#print axioms` on these theorems shows only the standard axioms and the
@@ -1672,12 +1672,12 @@ grammar.
   Cedar or asm `sem` exceeds the heartbeat limit, and a case analysis on the argument
   list and value constructors took 12 minutes for Cedar. `SpanIndependent` is false for a
   grammar whose actions read `x_span`: `test/spanuse` returns the width of `w_span`, so
-  its `sem` keeps the one-match form, it keeps `hspan`, and its `parseStream_eq_dependent`
-  and `parseStream_sound` are vacuous.
+  its `sem` keeps the one-match form, it keeps `hspan`, and its `parseStr_eq_dependent`
+  and `parseStr_sound` are vacuous.
 
-`parseStream_eq` and `parseStream_of_tokenize_error` need only `PosLexerAgrees`, and so
-do `parseStream_eq_dependent` and `parseStream_sound` when `SpanIndependent` is proved.
-`runStream_eq_lexPos`, `runStream_eq_run` and `parseStream_total` in the parser module
+`parseStr_eq` and `parseStr_of_tokenize_error` need only `PosLexerAgrees`, and so
+do `parseStr_eq_dependent` and `parseStr_sound` when `SpanIndependent` is proved.
+`runStream_eq_lexPos`, `runStream_eq_run` and `parseStr_total` in the parser module
 need neither: they are stated over `lexPos` directly.
 
 ### `%option compress_tables`: compressed table literals for the executable parser

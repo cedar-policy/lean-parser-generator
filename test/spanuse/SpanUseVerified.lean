@@ -645,8 +645,8 @@ abbrev PosLexerAgrees : Prop := Lexer.PosLexerAgrees SpanUseLexer.cbyte SpanUseL
 /-- `SpanUseParser.parse` ignores token spans. Stated, not proved; false when an action reads `x_span`. -/
 abbrev SpanIndependent : Prop := Runtime.Exec.SpanIndependent (fun ts k => SpanUseParser.parse ts k)
 
-theorem parseStream_eq (hlex : PosLexerAgrees) (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
-    (h : SpanUseLexer.tokenize s = .ok ts) : SpanUseParser.parseStream s k = SpanUseParser.parse ts k := by
+theorem parseStr_eq (hlex : PosLexerAgrees) (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : SpanUseLexer.tokenize s = .ok ts) : SpanUseParser.parseStr s k = SpanUseParser.parse ts k := by
   have hp : Lexer.lexPos SpanUseLexer.cbyte s = .ok ts := by
     have hagree := hlex s
     rw [h] at hagree
@@ -654,37 +654,37 @@ theorem parseStream_eq (hlex : PosLexerAgrees) (s : String) (k : Nat) (ts : List
     cases Lexer.lexPos SpanUseLexer.cbyte s with
     | error e => intro hc; simp [Except.toOption] at hc
     | ok v => intro hc; simp [Except.toOption] at hc; rw [hc]
-  exact SpanUseParser.parseStream_eq_lexPos s k ts hp
+  exact SpanUseParser.parseStr_eq_lexPos s k ts hp
 
-theorem parseStream_eq_dependent (hspan : SpanIndependent) (hlex : PosLexerAgrees) (s : String)
+theorem parseStr_eq_dependent (hspan : SpanIndependent) (hlex : PosLexerAgrees) (s : String)
     (k : Nat) (ts : List (Runtime.Positioned Tok)) (h : SpanUseLexer.tokenize s = .ok ts) :
-    SpanUseParser.parseStream s k = parse (ts.map (·.val)) k := by
+    SpanUseParser.parseStr s k = parse (ts.map (·.val)) k := by
   have hs : SpanUseParser.parse ts k = SpanUseParser.parse (ts.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
     hspan ts k
-  rw [parseStream_eq hlex s k ts h, hs, ← parse_eq_dependent (ts.map (·.val)) k, List.map_map]
+  rw [parseStr_eq hlex s k ts h, hs, ← parse_eq_dependent (ts.map (·.val)) k, List.map_map]
   rfl
 
-theorem parseStream_sound (hspan : SpanIndependent) (hlex : PosLexerAgrees) (s : String)
+theorem parseStr_sound (hspan : SpanIndependent) (hlex : PosLexerAgrees) (s : String)
     (k : Nat) (ts : List (Runtime.Positioned Tok)) (h : SpanUseLexer.tokenize s = .ok ts) (p : Nat)
-    (accepted : SpanUseParser.parseStream s k = some p) :
+    (accepted : SpanUseParser.parseStr s k = some p) :
     ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)
       (rest : Runtime.NatStream grammarInst.Token),
       toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧
       Grammar.ptSem tree = p := by
   have hs : SpanUseParser.parse ts k = SpanUseParser.parse (ts.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
     hspan ts k
-  rw [parseStream_eq hlex s k ts h, hs] at accepted
+  rw [parseStr_eq hlex s k ts h, hs] at accepted
   exact parser_sound (ts.map (·.val)) k p
     (by simpa [List.map_map, Function.comp_def] using accepted)
 
-/-- When `tokenize` fails, the byte lexer delivers a prefix `ts` and fails, and `parseStream`
+/-- When `tokenize` fails, the byte lexer delivers a prefix `ts` and fails, and `parseStr`
     is `none` or `parse` of an extension of `ts`. -/
-theorem parseStream_of_tokenize_error (hlex : PosLexerAgrees) (s : String) (k : Nat)
+theorem parseStr_of_tokenize_error (hlex : PosLexerAgrees) (s : String) (k : Nat)
     (e : Lexer.LexError) (h : SpanUseLexer.tokenize s = .error e) :
     ∃ ts e', Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux SpanUseLexer.cbyte s.toUTF8))
         ⟨false, s.toUTF8.size + 1, 0, [SpanUseLexer.cbyte.flat.base.start]⟩ ts e' ∧
-      ∀ tail, SpanUseParser.parseStream s k = none ∨ SpanUseParser.parseStream s k = SpanUseParser.parse (ts ++ tail) k := by
-  rcases SpanUseParser.parseStream_total s k with ⟨ts, hD, _⟩ | hF
+      ∀ tail, SpanUseParser.parseStr s k = none ∨ SpanUseParser.parseStr s k = SpanUseParser.parse (ts ++ tail) k := by
+  rcases SpanUseParser.parseStr_total s k with ⟨ts, hD, _⟩ | hF
   · exfalso
     have hp : Lexer.lexPos SpanUseLexer.cbyte s = .ok ts :=
       Lexer.lexPosAux_of_denotes SpanUseLexer.cbyte s.toUTF8 _ _ _ ts hD

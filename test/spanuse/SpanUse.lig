@@ -6,7 +6,7 @@
 }
 %option module_prefix spanuse
 %option roundtrip_lexer
-%option streaming
+%option parseStr
 %tokentype Tok
 %token DOT
 %token <Nat> WORD

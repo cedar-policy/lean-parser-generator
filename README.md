@@ -121,7 +121,7 @@ The generator infers the outputs from the input path and writes them next to the
 | `%option compress_tables` | none | Write the executable parser's tables in a compact form. The tables hold the same values at runtime and the proofs are unchanged, but the generated source is smaller and compiles faster. See [`docs/DESIGN.md`](docs/DESIGN.md) §10. |
 | `%option gen_rust <path>` | file path, relative to the `.lig` file | Also write the Rust parser to `<path>`. Experimental. `--rust-out` overrides it. |
 | `%option roundtrip_lexer` | none | Also write `<Base>LexerRoundtrip.lean`. Experimental, see [`docs/ROUNDTRIP.md`](docs/ROUNDTRIP.md). |
-| `%option streaming` | none | With a `%lexer` block, also emit `runStream` and `parseStream : String → …` in `<Base>Parser`, which pull tokens from the byte lexer as the parser needs them instead of building the token list first and stop at the first lex or syntax error. `<Base>Parser` proves them equal to `run` and `parse` on the tokens of the byte lexer `Lexer.lexPos`; `<Base>Verified` relates them to `tokenize`, `parse` and `parser_sound` under the hypothesis `PosLexerAgrees`, taken as an argument; `SpanIndependent` is proved when no action names a span variable and is an argument otherwise. See [`docs/DESIGN.md`](docs/DESIGN.md) §13. Ignored without a `%lexer` block. The Rust backend ignores it. Experimental. |
+| `%option parseStr` | none | With a `%lexer` block, also emit `parseStr : String → …` in `<Base>Parser`, which lexes and parses in one pass without building the token list, and stops at the first lex or syntax error. `<Base>Verified` relates it to `tokenize`, `parse` and `parser_sound` under the hypothesis `PosLexerAgrees`, and under `SpanIndependent` when an action names a span variable. See [`docs/DESIGN.md`](docs/DESIGN.md) §13. Ignored without a `%lexer` block and by the Rust backend. |
 | `%option roundtrip_parser <function>` | Lean function name | Also write `<Base>ParserRoundtrip.lean`. Experimental. |
 | `%option roundtrip_format <function>` | Lean function name | Add `format`, `relex` and `fullRoundtrip` to the parser roundtrip module. Experimental. |
 
@@ -307,7 +307,7 @@ This is an alpha release, version 0.1.0-alpha.1. Before 1.0, a minor version may
 | Generated API: `parse`, `tokenize`, `errorMessage`, `diagnose`, and the exported theorems (`parser_sound`, `parser_complete`, `parser_err_free`, `parser_ne_err`, `parser_unambiguous`, `parse_eq_dependent`) | Stable |
 | `%option module_prefix` and `%option compress_tables`, see the [`%option` reference](#option-reference) | Stable |
 | Roundtrip modules (`%option roundtrip_lexer`, `roundtrip_parser`, `roundtrip_format`), see [`docs/ROUNDTRIP.md`](docs/ROUNDTRIP.md) | Experimental |
-| Streaming entry points (`%option streaming`: `runStream`, `parseStream` and their theorems) | Experimental |
+| `%option parseStr`: the generated `parseStr` and its theorems | Stable |
 | Rust backend (`%option gen_rust`, `--rust-out`, `--rust-report`), see [`docs/USING_RUST_GENERATOR.md`](docs/USING_RUST_GENERATOR.md). It has no proofs. | Experimental |
 | Language server and VS Code extension, see [`docs/LANGUAGE_SERVER.md`](docs/LANGUAGE_SERVER.md) | Experimental |
 

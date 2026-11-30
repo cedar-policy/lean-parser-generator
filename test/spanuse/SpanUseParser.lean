@@ -208,7 +208,7 @@ def parse (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) : Opti
 def runStream (input : String) (logNSteps : Nat := 20) : Runtime.Exec.Result VP :=
   Lexer.runStreamFast (ops := stackOps) flat fuse termOf SpanUseLexer.cbyte SpanUseLexer.fastActs input (2 ^ logNSteps)
 
-def parseStream (input : String) (logNSteps : Nat := 20) : Option Nat :=
+def parseStr (input : String) (logNSteps : Nat := 20) : Option Nat :=
   match runStream input logNSteps with
   | .ok (_, .v0 r) => some r
   | _ => none
@@ -226,9 +226,9 @@ theorem runStream_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Posit
   unfold runStream run Runtime.Exec.runFast
   exact Lexer.runStreamFast_eq (ops := stackOps) flat fuse termOf SpanUseLexer.cbyte SpanUseLexer.fastActs SpanUseLexer.fastActs_agree_byte input ts h (2 ^ k)
 
-theorem parseStream_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
-    (h : Lexer.lexPos SpanUseLexer.cbyte input = .ok ts) : parseStream input k = parse ts k := by
-  unfold parseStream parse
+theorem parseStr_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos SpanUseLexer.cbyte input = .ok ts) : parseStr input k = parse ts k := by
+  unfold parseStr parse
   rw [runStream_eq_lexPos input k ts h]
 
 theorem runStream_eq_run (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
@@ -237,17 +237,17 @@ theorem runStream_eq_run (input : String) (k : Nat) (ts : List (Runtime.Position
   unfold runStream
   exact Lexer.runStreamFast_eq_run (ops := stackOps) flat fuse termOf SpanUseLexer.cbyte SpanUseLexer.fastActs stackLawful fuseOK SpanUseLexer.fastActs_agree_byte input ts h k
 
-/-- Either the input lexes to `ts` and `parseStream` is `parse ts`, or the lexer delivers a
-    prefix `ts` and fails, and `parseStream` is `none` or `parse` of an extension of `ts`. -/
-theorem parseStream_total (input : String) (k : Nat) :
+/-- Either the input lexes to `ts` and `parseStr` is `parse ts`, or the lexer delivers a
+    prefix `ts` and fails, and `parseStr` is `none` or `parse` of an extension of `ts`. -/
+theorem parseStr_total (input : String) (k : Nat) :
     (∃ ts, Runtime.Exec.Denotes (Lexer.pullSource (Lexer.pullAux SpanUseLexer.cbyte input.toUTF8))
         ⟨false, input.toUTF8.size + 1, 0, [SpanUseLexer.cbyte.flat.base.start]⟩ ts ∧
-      parseStream input k = parse ts k) ∨
+      parseStr input k = parse ts k) ∨
     (∃ ts e, Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux SpanUseLexer.cbyte input.toUTF8))
         ⟨false, input.toUTF8.size + 1, 0, [SpanUseLexer.cbyte.flat.base.start]⟩ ts e ∧
-      ∀ tail, parseStream input k = none ∨ parseStream input k = parse (ts ++ tail) k) := by
+      ∀ tail, parseStr input k = none ∨ parseStr input k = parse (ts ++ tail) k) := by
   have h := Lexer.runStreamFast_total (ops := stackOps) flat fuse termOf SpanUseLexer.cbyte SpanUseLexer.fastActs SpanUseLexer.fastActs_agree_byte input (2 ^ k)
-  unfold parseStream parse runStream run Runtime.Exec.runFast
+  unfold parseStr parse runStream run Runtime.Exec.runFast
   rcases h with ⟨ts, hD, hr⟩ | ⟨ts, e, hF, hr⟩
   · exact Or.inl ⟨ts, hD, by rw [hr]⟩
   · refine Or.inr ⟨ts, e, hF, fun tail => ?_⟩

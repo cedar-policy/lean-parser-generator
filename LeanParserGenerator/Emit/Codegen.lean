@@ -717,7 +717,7 @@ def prepareGrammar (s : Surface) : Except String PreparedGrammar := do
   let (augmented, augProd, collection, tables) := Construct.pager source
   return { source, augmented, augProd, collection, tables }
 
-/-- The `%option streaming` entry points `runStream`/`parseStream` over the lexer namespace `l`,
+/-- The `%option parseStr` entry points `runStream`/`parseStr` over the lexer namespace `l`,
     and their theorems relating them to `runSrc`, `run`, `parse` and `Exec.run`. -/
 def emitStreamEntry (tokenType startTy startCtor l : String) (spanFree : Bool) : String :=
   let src := s!"(Lexer.pullSource (Lexer.pullAux {l}.cbyte input.toUTF8))\n" ++
@@ -727,7 +727,7 @@ def emitStreamEntry (tokenType startTy startCtor l : String) (spanFree : Bool) :
     "def runStream (input : String) (logNSteps : Nat := 20) : Runtime.Exec.Result VP :=",
     s!"  Lexer.runStreamFast {args} input (2 ^ logNSteps)",
     "",
-    s!"def parseStream (input : String) (logNSteps : Nat := 20) : Option {startTy} :=",
+    s!"def parseStr (input : String) (logNSteps : Nat := 20) : Option {startTy} :=",
     "  match runStream input logNSteps with",
     s!"  | .ok (_, .{startCtor} r) => some r",
     "  | _ => none",
@@ -744,9 +744,9 @@ def emitStreamEntry (tokenType startTy startCtor l : String) (spanFree : Bool) :
     "  unfold runStream run Runtime.Exec.runFast",
     s!"  exact Lexer.runStreamFast_eq {args} {l}.fastActs_agree_byte input ts h (2 ^ k)",
     "",
-    s!"theorem parseStream_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned {tokenType}))",
-    s!"    (h : Lexer.lexPos {l}.cbyte input = .ok ts) : parseStream input k = parse ts k := by",
-    "  unfold parseStream parse",
+    s!"theorem parseStr_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned {tokenType}))",
+    s!"    (h : Lexer.lexPos {l}.cbyte input = .ok ts) : parseStr input k = parse ts k := by",
+    "  unfold parseStr parse",
     "  rw [runStream_eq_lexPos input k ts h]",
     "",
     s!"theorem runStream_eq_run (input : String) (k : Nat) (ts : List (Runtime.Positioned {tokenType}))",
@@ -755,15 +755,15 @@ def emitStreamEntry (tokenType startTy startCtor l : String) (spanFree : Bool) :
     "  unfold runStream",
     s!"  exact Lexer.runStreamFast_eq_run {args} stackLawful fuseOK {l}.fastActs_agree_byte input ts h k",
     "",
-    "/-- Either the input lexes to `ts` and `parseStream` is `parse ts`, or the lexer delivers a",
-    "    prefix `ts` and fails, and `parseStream` is `none` or `parse` of an extension of `ts`. -/",
-    "theorem parseStream_total (input : String) (k : Nat) :",
+    "/-- Either the input lexes to `ts` and `parseStr` is `parse ts`, or the lexer delivers a",
+    "    prefix `ts` and fails, and `parseStr` is `none` or `parse` of an extension of `ts`. -/",
+    "theorem parseStr_total (input : String) (k : Nat) :",
     s!"    (∃ ts, Runtime.Exec.Denotes {src} ts ∧",
-    "      parseStream input k = parse ts k) ∨",
+    "      parseStr input k = parse ts k) ∨",
     s!"    (∃ ts e, Runtime.Exec.Fails {src} ts e ∧",
-    "      ∀ tail, parseStream input k = none ∨ parseStream input k = parse (ts ++ tail) k) := by",
+    "      ∀ tail, parseStr input k = none ∨ parseStr input k = parse (ts ++ tail) k) := by",
     s!"  have h := Lexer.runStreamFast_total {args} {l}.fastActs_agree_byte input (2 ^ k)",
-    "  unfold parseStream parse runStream run Runtime.Exec.runFast",
+    "  unfold parseStr parse runStream run Runtime.Exec.runFast",
     "  rcases h with ⟨ts, hD, hr⟩ | ⟨ts, e, hF, hr⟩",
     "  · exact Or.inl ⟨ts, hD, by rw [hr]⟩",
     "  · refine Or.inr ⟨ts, e, hF, fun tail => ?_⟩",
@@ -817,9 +817,9 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
   Quote.emitModule do
     let valueTypeCmd ← emitValueType e
     let decodeCmds ← emitDecoder s e g.numTerminals
-    -- `sem` in split form, with the span-independence theorems, for a streaming grammar
+    -- `sem` in split form, with the span-independence theorems, for a `%option parseStr` grammar
     -- whose actions read no span.
-    let spanFree := s.options.streaming && lexerModule.isSome && !actionsReadSpans s
+    let spanFree := s.options.parseStr && lexerModule.isSome && !actionsReadSpans s
     let semCmds ← emitSem s e augProd spanFree
     let (fuseCmds, fuseDispatch, fuseProofs) ← emitFuse s e g' startState augProd
     let (stackDefs, stackLawful) := emitStack s e
@@ -835,9 +835,9 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
     let importLine := match lexerModule with
       | some m => s!"public import {m}"
       | none => ""
-    -- `%option streaming` with a `%lexer` block: the lexer module's namespace.
+    -- `%option parseStr` with a `%lexer` block: the lexer module's namespace.
     let streamLexer : Option String := match lexerModule with
-      | some m => if s.options.streaming then some ((m.splitOn ".").getLastD m) else none
+      | some m => if s.options.parseStr then some ((m.splitOn ".").getLastD m) else none
       | none => none
     let header := paras [
       s!"module",

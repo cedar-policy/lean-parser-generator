@@ -71,8 +71,8 @@ nodes and the stack depth instead of storing them. The check before timing compa
 and is rejected. The output line ends with `api=stream`, or `api=slice` without
 `BENCH_STREAM`.
 
-`BENCH_STREAM=1` makes the Lean driver call `AsmParser.parseStream` (from
-`%option streaming` in `asm.lig`) on the file contents for `--dump` and lex+parse, so no
+`BENCH_STREAM=1` makes the Lean driver call `AsmParser.parseStr` (from
+`%option parseStr` in `asm.lig`) on the file contents for `--dump` and lex+parse, so no
 token list is built. The token and record counts on the output line come from a loop over
 the pull lexer `Lexer.pullAuxF` outside the timer. `BENCH_LEX_ONLY` and `BENCH_PARSE_ONLY` are
 rejected with `BENCH_STREAM`. The output line ends with `api=stream`, or `api=list`
@@ -179,13 +179,13 @@ source. Streaming lex-only
 is faster than the slice version because it writes no vector. The maximum LR stack depth
 is 26 in every row.
 
-### Lean: lexer action table and `parseStream`
+### Lean: lexer action table and `parseStr`
 
 Same host and inputs, `BENCH_ITERS` = 10 at 1 MB and 3 at 10 and 100 MB, all processes
 on core 30, 5 rounds run interleaved as above; each row is the median of 5 processes and
 the spread is (max − min) / median of ns/token. "list, HEAD" is `asm-bench` of commit
 49afb69, before the generated lexer read its actions from `fastActs`; "list, now" is
-`tokenize` and `parse` as they are now; "stream" is `BENCH_STREAM=1` (`parseStream`).
+`tokenize` and `parse` as they are now; "stream" is `BENCH_STREAM=1` (`parseStr`).
 The Lean rows of the table above were measured before `fastActs` and agree with "list,
 HEAD" within 5%.
 
@@ -220,7 +220,7 @@ The action table makes lexing 12–13% faster at every size (137.8 → 121.3, 15
 and 163.2 → 142.7 ns/token). Parsing is unchanged within the spread. Lex+parse is 6.5%,
 13% and 7% faster.
 
-`parseStream` is not faster than `tokenize` followed by `parse` at 1 and 10 MB (+1.6% and
+`parseStr` is not faster than `tokenize` followed by `parse` at 1 and 10 MB (+1.6% and
 +4.9%, outside the spread at 10 MB) and is 7.8% faster at 100 MB (222.3 against 241.1). I
 did not find the reason for the change of sign. It uses less memory at every size: from
 the slope of peak RSS between 10 and 100 MB, 57 B per token against 111 B for the list

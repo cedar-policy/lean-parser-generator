@@ -189,7 +189,7 @@ expr :: Nat
 #guard hasError (collectDiagnostics unknownOptionGrammar) "compress_tables"
 #guard hasError (collectDiagnostics unknownOptionGrammar) "roundtrip_lexer"
 #guard hasError (collectDiagnostics unknownOptionGrammar) "module_prefix"
-#guard hasError (collectDiagnostics unknownOptionGrammar) "streaming"
+#guard hasError (collectDiagnostics unknownOptionGrammar) "parseStr"
 #guard (collectDiagnostics unknownOptionGrammar).any
   fun d => d.severity == .error && d.startByte > 0
 
@@ -200,7 +200,7 @@ def knownOptionsGrammar : String :=
 %eof EOF
 %option compress_tables
 %option roundtrip_lexer
-%option streaming
+%option parseStr
 %option module_prefix my.project
 %start expr
 %%

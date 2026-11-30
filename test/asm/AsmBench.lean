@@ -56,18 +56,18 @@ def peakRssKB : IO Nat := do
     | none => 0
   | .error _ => 0
 
-@[noinline] def streamOnce (parseStream : String → Option Program) (s : String) : Nat :=
-  match parseStream s with
+@[noinline] def streamOnce (parseStr : String → Option Program) (s : String) : Nat :=
+  match parseStr s with
   | some _ => 1
   | none => 0
 
 /-- `--dump f…` prints `Asm.render` per file. Otherwise, per file, it times `BENCH_ITERS`
     (default 3) runs of lex+parse, or of lex only (`BENCH_LEX_ONLY`), or of parse only over
     tokens made once (`BENCH_PARSE_ONLY`), and prints one line. A record is a code entry.
-    `BENCH_STREAM` makes `--dump` and lex+parse call `parseStream` on the file contents. -/
+    `BENCH_STREAM` makes `--dump` and lex+parse call `parseStr` on the file contents. -/
 def run {T} (tokenize : String → Except Lexer.LexError (List (Runtime.Positioned T)))
     (parse : List (Runtime.Positioned T) → Option Program)
-    (parseStream : String → Option Program) (countStream : String → Option (Nat × Nat))
+    (parseStr : String → Option Program) (countStream : String → Option (Nat × Nat))
     (isRecord : T → Bool) (args : List String) : IO UInt32 := do
   let stream := (← IO.getEnv "BENCH_STREAM").isSome
   let api := if stream then "stream" else "list"
@@ -75,7 +75,7 @@ def run {T} (tokenize : String → Except Lexer.LexError (List (Runtime.Position
     for p in args.drop 1 do
       let s ← IO.FS.readFile p
       if stream then
-        match parseStream s with
+        match parseStr s with
         | none => IO.println s!"{p}: parse error"; return 1
         | some prog => IO.print s!"== {p.splitOn "/" |>.getLast!}\n{render prog}"
         continue
@@ -115,7 +115,7 @@ def run {T} (tokenize : String → Except Lexer.LexError (List (Runtime.Position
       report p phase api s ntoks nrec iters acc (t2 - t1)
       continue
     else if stream then
-      for _ in [0:iters] do acc := acc + streamOnce parseStream s
+      for _ in [0:iters] do acc := acc + streamOnce parseStr s
     else
       for _ in [0:iters] do acc := acc + lexParseOnce tokenize parse s
     let t1 ← IO.monoNanosNow
@@ -149,5 +149,5 @@ def countStream (s : String) : Option (Nat × Nat) :=
   go (bytes.size + 2) (bytes.size + 1) [AsmLexer.cbyte.flat.base.start] 0 0 0
 
 def main (args : List String) : IO UInt32 :=
-  AsmBench.run AsmLexer.tokenize (AsmParser.parse · 40) (AsmParser.parseStream · 40) countStream
+  AsmBench.run AsmLexer.tokenize (AsmParser.parse · 40) (AsmParser.parseStr · 40) countStream
     isRecord args
