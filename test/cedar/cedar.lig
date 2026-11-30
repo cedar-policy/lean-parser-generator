@@ -8,6 +8,7 @@ open Cedar
 %option roundtrip_lexer
 %option roundtrip_parser unparsePolicies
 %option roundtrip_format renderTok
+%option parseStr
 %lexerheader {
 /-- Classify an identifier exactly as `grammar.lalrpop`'s lexical match block. -/
 def keywordOrIdentifier (value : String) : Tok :=

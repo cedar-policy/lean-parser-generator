@@ -4,6 +4,7 @@ open Entities
 }
 %option module_prefix cedarentities
 %option roundtrip_lexer
+%option parseStr
 %lexerheader {
 /-- Classify an identifier: reserved words map to their keyword token, everything
 else to `IDENTIFIER` carrying the proof it is not a keyword. -/

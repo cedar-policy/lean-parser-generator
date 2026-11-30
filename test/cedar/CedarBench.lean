@@ -129,7 +129,7 @@ def main (args : List String) : IO Unit := do
   -- byte lex-only timing + token-identical check vs the flat scanner (§9.6.3).
   let mut mism := 0
   for s in sources do
-    if reprStr (CedarLexer.tokenize s) != reprStr (Lexer.tokenizeByte cedarByte s) then
+    if reprStr (CedarLexer.tokenizeBare s) != reprStr (Lexer.tokenizeByte cedarByte s) then
       mism := mism + 1
   IO.println s!"[byte lex] token-identical: {sources.size - mism}/{sources.size}"
   for s in sources do let _ := cedarBenchByteLex s

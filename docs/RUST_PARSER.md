@@ -92,8 +92,8 @@ are renumbered with the accepting ones last; a state is the offset `(k + 1) * cl
 its row, row 0 is the dead row, and `trans[row + class]` is the offset of the next row
 (0 for dead). So a step is one load and an accepting row is `row >= accept_from`;
 `accept[row]` is the rule plus one. Before writing the tables the generator checks
-them against the byte DFA for every state and byte (D16). `tokenize(&str, &mut Vec<Spanned<Tok>>)` is the
-usual longest-match loop: run until the dead state, remember the last accept, fail if
+them against the byte DFA for every state and byte (D16). `Lexer::next_token` is the
+usual longest-match loop, and `tokenize(&str, &mut Vec<Spanned<Tok>>)` calls it to the end of the input: run until the dead state, remember the last accept, fail if
 no rule matched or the match is empty. A state that steps to itself starts a separate
 inner loop over the run (identifier characters, spaces): its loads do not depend on
 each other, which a loop that carries the state does. It appends the `%eof` token last. Modes work as
@@ -315,10 +315,10 @@ classifier or report does it today.
 | D22 | A reduction whose action is just the name of its only binder, with the symbol and the rule of the same Rust type, generates no code. | Implemented |
 | D20 | The `.lig` frontend reads `!!rust{…}` without a change to `lig.lig`: the bootstrap lexer keeps the Rust text inside the type or action token, and `assembleSurface` splits it off. The committed bootstrap parser is unchanged. | Implemented |
 | D15 | A numeral that does not fit `u64`/`i64`, or a string `toNat!` is not defined on, makes the Rust lexer fail (`Unrepresentable`) instead of saturating or returning 0. Rust counterparts of lexer functions return `Option`. | Implemented |
+| D23 | The pull-based API is always emitted, with no option: `TokenSource` (with `SliceSource`) and `NodeSink` in every file, `parse_from`, `parse_values_from` with Rust actions, and with a `%lexer` the `Lexer` (`next_token`, `finish`), `parse_str` and `parse_values_str`. `tokenize`, `parse` and `parse_values` keep their signatures and results and are wrappers over it, so there is one copy of the scanning loop and of each LR loop. The `*_from` functions stop at the first error of the source. `parse_str` and `parse_values_str` lex the rest of the input after a parse error and report a lex error if there is one, which is the order of `tokenize` followed by `parse`; the cost is that the Rust actions of the streaming functions run on the prefix before the first error, lex or parse. After the `Lexer` returns an error its later results are unspecified. | Implemented |
 
 ## Not done
 
 - A check that a Rust action and its Lean action build the same thing.
-- A pull-based lexer (no token vector) and collapsing unit-production chains, which
-  dominate the 1600 nodes per Cedar file.
+- Collapsing unit-production chains, which dominate the 1600 nodes per Cedar file.
 - Verification.

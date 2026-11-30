@@ -13,6 +13,7 @@ public import LeanParserGenerator.Runtime.Span
 public import LeanParserGenerator.Runtime.Diagnostic
 
 public import calc.CalcLexer
+public import LeanParserGenerator.Lexer.StreamRun
 
 
 public import calc.CalcAst
@@ -57,16 +58,30 @@ def valOf : Tok → V
 def decode : Runtime.Positioned Tok → Nat × VP :=
   Runtime.Exec.decodeWith termOf valOf
 
-def sem : Nat → List VP → VP
-  | 0, [(e_span, .v0 e), (__s1, _), (t_span, .v0 t)] => (Runtime.Span.merge e_span t_span, .v0 (e + t))
-  | 1, [(t_span, .v0 t)] => (t_span, .v0 (t))
-  | 2, [(t_span, .v0 t), (__s1, _), (f_span, .v0 f)] => (Runtime.Span.merge t_span f_span, .v0 (t * f))
-  | 3, [(t_span, .v0 t), (__s1, _), (f_span, .v0 f)] => (Runtime.Span.merge t_span f_span, .v0 (t / f))
-  | 4, [(f_span, .v0 f)] => (f_span, .v0 (f))
-  | 5, [(__s0, _), (e_span, .v0 e), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v0 (e))
-  | 6, [(n_span, .v0 n)] => (n_span, .v0 (n))
+def semS : Nat → List VP → Runtime.Span
+  | 0, [(e_span, .v0 e), (__s1, _), (t_span, .v0 t)] => Runtime.Span.merge e_span t_span
+  | 1, [(t_span, .v0 t)] => t_span
+  | 2, [(t_span, .v0 t), (__s1, _), (f_span, .v0 f)] => Runtime.Span.merge t_span f_span
+  | 3, [(t_span, .v0 t), (__s1, _), (f_span, .v0 f)] => Runtime.Span.merge t_span f_span
+  | 4, [(f_span, .v0 f)] => f_span
+  | 5, [(__s0, _), (e_span, .v0 e), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 6, [(n_span, .v0 n)] => n_span
+  | 7, [x, _] => x.1
+  | _, _ => Runtime.Span.dummy
+
+def semV : Nat → List V → V
+  | 0, [.v0 e, _, .v0 t] => .v0 (e + t)
+  | 1, [.v0 t] => .v0 (t)
+  | 2, [.v0 t, _, .v0 f] => .v0 (t * f)
+  | 3, [.v0 t, _, .v0 f] => .v0 (t / f)
+  | 4, [.v0 f] => .v0 (f)
+  | 5, [_, .v0 e, _] => .v0 (e)
+  | 6, [.v0 n] => .v0 (n)
   | 7, [x, _] => x
-  | _, _ => (Runtime.Span.dummy, .unit ())
+  | _, _ => .unit ()
+
+def sem (p : Nat) (args : List VP) : VP :=
+  (semS p args, semV p (args.map Prod.snd))
 
 /-- The parser stack: one cell constructor per semantic type (`cUnit` for `Unit`),
     each holding the state, the span offsets, and the unwrapped value. -/
@@ -304,6 +319,69 @@ def parse (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) : Opti
   match run input logNSteps with
   | .ok (_, .v0 r) => some r
   | _ => none
+
+def runStream (input : String) (logNSteps : Nat := 20) : Runtime.Exec.Result VP :=
+  Lexer.runStreamFast (ops := stackOps) flat fuse termOf CalcLexer.cbyte CalcLexer.fastActs input (2 ^ logNSteps)
+
+def parseStr (input : String) (logNSteps : Nat := 20) : Option Int :=
+  match runStream input logNSteps with
+  | .ok (_, .v0 r) => some r
+  | _ => none
+
+theorem runStream_eq_runSrc (input : String) (k : Nat) :
+    runStream input k =
+      Runtime.Exec.runSrc (ops := stackOps) flat fuse termOf
+        (Lexer.pullSource (Lexer.pullAux CalcLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [CalcLexer.cbyte.flat.base.start]⟩ (2 ^ k) := by
+  unfold runStream
+  exact Lexer.runStreamFast_eq_runSrc (ops := stackOps) flat fuse termOf CalcLexer.cbyte CalcLexer.fastActs CalcLexer.fastActs_agree_byte input (2 ^ k)
+
+theorem runStream_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos CalcLexer.cbyte input = .ok ts) : runStream input k = run ts k := by
+  unfold runStream run Runtime.Exec.runFast
+  exact Lexer.runStreamFast_eq (ops := stackOps) flat fuse termOf CalcLexer.cbyte CalcLexer.fastActs CalcLexer.fastActs_agree_byte input ts h (2 ^ k)
+
+theorem parseStr_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos CalcLexer.cbyte input = .ok ts) : parseStr input k = parse ts k := by
+  unfold parseStr parse
+  rw [runStream_eq_lexPos input k ts h]
+
+theorem runStream_eq_run (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos CalcLexer.cbyte input = .ok ts) :
+    runStream input k = Runtime.Exec.run table (ts.map decode) k := by
+  unfold runStream
+  exact Lexer.runStreamFast_eq_run (ops := stackOps) flat fuse termOf CalcLexer.cbyte CalcLexer.fastActs stackLawful fuseOK CalcLexer.fastActs_agree_byte input ts h k
+
+/-- Either the input lexes to `ts` and `parseStr` is `parse ts`, or the lexer delivers a
+    prefix `ts` and fails, and `parseStr` is `none` or `parse` of an extension of `ts`. -/
+theorem parseStr_total (input : String) (k : Nat) :
+    (∃ ts, Runtime.Exec.Denotes (Lexer.pullSource (Lexer.pullAux CalcLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [CalcLexer.cbyte.flat.base.start]⟩ ts ∧
+      parseStr input k = parse ts k) ∨
+    (∃ ts e, Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux CalcLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [CalcLexer.cbyte.flat.base.start]⟩ ts e ∧
+      ∀ tail, parseStr input k = none ∨ parseStr input k = parse (ts ++ tail) k) := by
+  have h := Lexer.runStreamFast_total (ops := stackOps) flat fuse termOf CalcLexer.cbyte CalcLexer.fastActs CalcLexer.fastActs_agree_byte input (2 ^ k)
+  unfold parseStr parse runStream run Runtime.Exec.runFast
+  rcases h with ⟨ts, hD, hr⟩ | ⟨ts, e, hF, hr⟩
+  · exact Or.inl ⟨ts, hD, by rw [hr]⟩
+  · refine Or.inr ⟨ts, e, hF, fun tail => ?_⟩
+    rcases hr tail with h | h
+    · left; rw [h]
+    · right; rw [h]
+
+theorem semSpanFree : Runtime.Exec.SemSpanFree sem :=
+  Runtime.Exec.SemSpanFree.of_split semS semV
+
+theorem parse_spanIndependent : Runtime.Exec.SpanIndependent (fun ts k => parse ts k) :=
+  Runtime.Exec.SpanIndependent.of_run flat.toExecTable semSpanFree termOf valOf
+    (fun r => match r with | .ok (.v0 x) => some x | _ => none) (by
+      intro ts k
+      unfold parse run
+      rw [Runtime.Exec.runFast_eq_run stackOps flat fuse termOf valOf stackLawful fuseOK]
+      cases Runtime.Exec.run flat.toExecTable (ts.map (Runtime.Exec.decodeWith termOf valOf)) k with
+      | ok v => obtain ⟨_, v⟩ := v; cases v <;> rfl
+      | _ => rfl)
 
 /-- The readable name of a terminal index (EOF is "end of input"). -/
 def terminalName : Nat → String

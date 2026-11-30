@@ -9,6 +9,7 @@ public import LeanParserGenerator.Lexer.ByteTokenize
 public import LeanParserGenerator.Lexer.ByteValidator
 public import LeanParserGenerator.Lexer.DFA
 public import LeanParserGenerator.Lexer.ByteScan
+public import LeanParserGenerator.Lexer.FastAct
 meta import LeanParserGenerator.Lexer.Validator
 meta import LeanParserGenerator.Lexer.ByteTokenize
 meta import LeanParserGenerator.Lexer.ByteValidator
@@ -173,14 +174,50 @@ theorem CedarEntitiesLexer.flatValidated0 :
     Lexer.flatValidate (CedarEntitiesLexer.cflat.flats.getD 0 default)
       (CedarEntitiesLexer.cflat.base.dfas.getD 0 default) = true := by native_decide
 
+def CedarEntitiesLexer.fastActs : Lexer.FastActs Tok :=
+#[
+  #[
+    ⟨false, Lexer.Trans.stay, fun _ => default⟩,
+    ⟨false, Lexer.Trans.stay, fun _ => default⟩,
+    ⟨true, Lexer.Trans.stay, fun (value : String) => (keywordOrIdentifier value)⟩,
+    ⟨true, Lexer.Trans.stay, fun (value : String) => (Tok.NUMBER value.toNat!)⟩,
+    ⟨true, Lexer.Trans.stay, fun (value : String) => (Tok.STRINGLIT (stripStringQuotes value))⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.COLONCOLON)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.COMMA)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.SEMICOLON)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.COLON)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.EQUALS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.MINUS)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.LPAREN)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.RPAREN)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.LBRACE)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.RBRACE)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.LBRACKET)⟩,
+    ⟨true, Lexer.Trans.stay, fun (_ : String) => (Tok.RBRACKET)⟩]]
+
+theorem CedarEntitiesLexer.fastActs_agree :
+    Lexer.FastActs.Agrees CedarEntitiesLexer.fastActs CedarEntitiesLexer.cflat.base.acts :=
+  Lexer.FastActs.agrees_of_rules CedarEntitiesLexer.tokenizer.modes CedarEntitiesLexer.fastActs
+    (Lexer.Forall₂.cons
+    (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) (Lexer.Forall₂.cons (fun _ => rfl) Lexer.Forall₂.nil)))))))))))))))))
+    Lexer.Forall₂.nil)
+
 def CedarEntitiesLexer.tokenize (input : String) : Except Lexer.LexError (List (Runtime.Positioned Tok)) :=
-  Lexer.tokenizeFlatStrPos CedarEntitiesLexer.cflat input
+  Lexer.tokenizeFlatStrPosF CedarEntitiesLexer.cflat CedarEntitiesLexer.fastActs input
+
+theorem CedarEntitiesLexer.tokenize_eq_flat (input : String) :
+    CedarEntitiesLexer.tokenize input = Lexer.tokenizeFlatStrPos CedarEntitiesLexer.cflat input :=
+  Lexer.tokenizeFlatStrPosF_eq _ _ CedarEntitiesLexer.fastActs_agree input
 
 def CedarEntitiesLexer.tokenizeBare (input : String) : Except Lexer.LexError (List Tok) :=
   Lexer.tokenizeFlatStr CedarEntitiesLexer.cflat input
 
 def CedarEntitiesLexer.cbyte : Lexer.CompiledByte Tok :=
   Lexer.CompiledByte.ofFlat CedarEntitiesLexer.cflat
+
+theorem CedarEntitiesLexer.fastActs_agree_byte :
+    Lexer.FastActs.Agrees CedarEntitiesLexer.fastActs CedarEntitiesLexer.cbyte.flat.base.acts :=
+  CedarEntitiesLexer.fastActs_agree
 
 theorem CedarEntitiesLexer.byteValidated0 :
     Lexer.byteValidate (CedarEntitiesLexer.cbyte.bytes.getD 0 default)

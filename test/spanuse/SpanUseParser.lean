@@ -13,6 +13,7 @@ public import LeanParserGenerator.Runtime.Span
 public import LeanParserGenerator.Runtime.Diagnostic
 
 public import spanuse.SpanUseLexer
+public import LeanParserGenerator.Lexer.StreamRun
 
 
 
@@ -203,6 +204,56 @@ def parse (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) : Opti
   match run input logNSteps with
   | .ok (_, .v0 r) => some r
   | _ => none
+
+def runStream (input : String) (logNSteps : Nat := 20) : Runtime.Exec.Result VP :=
+  Lexer.runStreamFast (ops := stackOps) flat fuse termOf SpanUseLexer.cbyte SpanUseLexer.fastActs input (2 ^ logNSteps)
+
+def parseStr (input : String) (logNSteps : Nat := 20) : Option Nat :=
+  match runStream input logNSteps with
+  | .ok (_, .v0 r) => some r
+  | _ => none
+
+theorem runStream_eq_runSrc (input : String) (k : Nat) :
+    runStream input k =
+      Runtime.Exec.runSrc (ops := stackOps) flat fuse termOf
+        (Lexer.pullSource (Lexer.pullAux SpanUseLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [SpanUseLexer.cbyte.flat.base.start]⟩ (2 ^ k) := by
+  unfold runStream
+  exact Lexer.runStreamFast_eq_runSrc (ops := stackOps) flat fuse termOf SpanUseLexer.cbyte SpanUseLexer.fastActs SpanUseLexer.fastActs_agree_byte input (2 ^ k)
+
+theorem runStream_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos SpanUseLexer.cbyte input = .ok ts) : runStream input k = run ts k := by
+  unfold runStream run Runtime.Exec.runFast
+  exact Lexer.runStreamFast_eq (ops := stackOps) flat fuse termOf SpanUseLexer.cbyte SpanUseLexer.fastActs SpanUseLexer.fastActs_agree_byte input ts h (2 ^ k)
+
+theorem parseStr_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos SpanUseLexer.cbyte input = .ok ts) : parseStr input k = parse ts k := by
+  unfold parseStr parse
+  rw [runStream_eq_lexPos input k ts h]
+
+theorem runStream_eq_run (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos SpanUseLexer.cbyte input = .ok ts) :
+    runStream input k = Runtime.Exec.run table (ts.map decode) k := by
+  unfold runStream
+  exact Lexer.runStreamFast_eq_run (ops := stackOps) flat fuse termOf SpanUseLexer.cbyte SpanUseLexer.fastActs stackLawful fuseOK SpanUseLexer.fastActs_agree_byte input ts h k
+
+/-- Either the input lexes to `ts` and `parseStr` is `parse ts`, or the lexer delivers a
+    prefix `ts` and fails, and `parseStr` is `none` or `parse` of an extension of `ts`. -/
+theorem parseStr_total (input : String) (k : Nat) :
+    (∃ ts, Runtime.Exec.Denotes (Lexer.pullSource (Lexer.pullAux SpanUseLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [SpanUseLexer.cbyte.flat.base.start]⟩ ts ∧
+      parseStr input k = parse ts k) ∨
+    (∃ ts e, Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux SpanUseLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [SpanUseLexer.cbyte.flat.base.start]⟩ ts e ∧
+      ∀ tail, parseStr input k = none ∨ parseStr input k = parse (ts ++ tail) k) := by
+  have h := Lexer.runStreamFast_total (ops := stackOps) flat fuse termOf SpanUseLexer.cbyte SpanUseLexer.fastActs SpanUseLexer.fastActs_agree_byte input (2 ^ k)
+  unfold parseStr parse runStream run Runtime.Exec.runFast
+  rcases h with ⟨ts, hD, hr⟩ | ⟨ts, e, hF, hr⟩
+  · exact Or.inl ⟨ts, hD, by rw [hr]⟩
+  · refine Or.inr ⟨ts, e, hF, fun tail => ?_⟩
+    rcases hr tail with h | h
+    · left; rw [h]
+    · right; rw [h]
 
 /-- The readable name of a terminal index (EOF is "end of input"). -/
 def terminalName : Nat → String

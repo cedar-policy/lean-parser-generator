@@ -96,7 +96,7 @@
         },
         {
           "comment": "%option <name> — known flag options",
-          "match": "(%option)\\s+(compress_tables|roundtrip_lexer)\\b",
+          "match": "(%option)\\s+(compress_tables|roundtrip_lexer|parseStr)\\b",
           "captures": {
             "1": { "name": "keyword.control.directive.lig" },
             "2": { "name": "constant.language.option.lig" }

@@ -125,7 +125,10 @@ def genTargets : Array GenTarget := #[
       "test/rustactions/RustactionsLexer.lean", "test/rustactions/rust/src/generated.rs"] },
   { lig := "test/spanuse/SpanUse.lig"
     outputs := #["test/spanuse/SpanUseVerified.lean", "test/spanuse/SpanUseParser.lean",
-      "test/spanuse/SpanUseLexer.lean", "test/spanuse/SpanUseLexerRoundtrip.lean"] }
+      "test/spanuse/SpanUseLexer.lean", "test/spanuse/SpanUseLexerRoundtrip.lean"] },
+  { lig := "test/asm/asm.lig"
+    outputs := #["test/asm/AsmVerified.lean", "test/asm/AsmParser.lean",
+      "test/asm/AsmLexer.lean", "test/asm/rust/src/generated.rs"] }
 ]
 
 /-- The heaviest fixtures (`c99`) -/
@@ -185,6 +188,7 @@ lean_lib «Generated» where
     `cedarschema.CedarSchemaAst, `cedarschema.CedarSchemaLexer, `cedarschema.CedarSchemaParser,
     `cedarschema.ParserTestCedarSchema,
     `cedarentities.CedarEntitiesAst, `cedarentities.CedarEntitiesLexer, `cedarentities.CedarEntitiesParser,
+    `asm.AsmAst, `asm.AsmLexer, `asm.AsmParser, `asm.AsmDump,
   ]
   needs := #[parsers]
 
@@ -196,6 +200,7 @@ lean_lib «VerifiedSmoke» where
     `calc.CompletenessValidatorTest, `calc.RefinementTest, `calc.GrammarViewTest,
     `calc.CalcLexerRoundtripSupport, `calc.CalcLexerRoundtrip,
     `calc.CalcUnparse, `calc.CalcParserRoundtrip, `calc.CalcParserRoundtripProof,
+    `asm.AsmAst, `asm.AsmLexer, `asm.AsmParser, `asm.AsmVerified,
   ]
   needs := #[parsers]
 
@@ -244,6 +249,20 @@ lean_lib «VerifiedHeavy» where
 lean_lib «RustActions» where
   srcDir := "test"
   roots := #[`rustactions.RustActionsAst, `rustactions.RustactionsLexer, `rustactions.RustactionsParser]
+  needs := #[parsers]
+
+/-- The `asm` fixture (long unterminated lists, Lean and Rust backends): its Lean AST, the
+    generated Lean lexer and parser, and the text dump. The Rust side is `test/asm/rust`. -/
+@[default_target]
+lean_lib «Asm» where
+  srcDir := "test"
+  roots := #[`asm.AsmAst, `asm.AsmLexer, `asm.AsmParser, `asm.AsmDump]
+  needs := #[parsers]
+
+/-- `asm` smoke test (`--dump`) and throughput benchmark -/
+lean_exe «asm-bench» where
+  srcDir := "test"
+  root := `asm.AsmBench
   needs := #[parsers]
 
 /-- Throughput benchmark exe -/

@@ -210,6 +210,9 @@ structure Options where
       `%option roundtrip_lexer`. Ignored without a `%lexer` block. Defaults to
       `false`. -/
   roundtripLexer : Bool := false
+  /-- `%option parseStr`: emit the pull-based `runStream`/`parseStr` and their theorems.
+      Ignored without a `%lexer` block; does not affect the Rust backend. -/
+  parseStr : Bool := false
   /-- When set to a token-generator function name, the generator emits
       `<Base>ParserRoundtrip.lean` and parse-tree helpers in `<Base>Verified.lean`.
       The named `<StartTy> → List <Tok>` function comes from handwritten
@@ -264,6 +267,8 @@ def optionSpecs : List OptionSpec := [
     set := fun o _ => { o with compressTables := true } },
   { name := "roundtrip_lexer", value := .flag,
     set := fun o _ => { o with roundtripLexer := true } },
+  { name := "parseStr", value := .flag,
+    set := fun o _ => { o with parseStr := true } },
   { name := "roundtrip_parser", value := .ident,
     valueDescription := "a token-generator function name",
     example_ := "roundtrip_parser unparsePolicies",

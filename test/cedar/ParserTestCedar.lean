@@ -31,11 +31,11 @@ Positions and recoverable parser-error nodes are intentionally outside this port
 Named Boolean checks avoid `#guard`'s fragile command/layout parsing for nested
 CST pattern matches. -/
 
-private def parseStr (input : String) : Option Policies :=
+private def lexParse (input : String) : Option Policies :=
   input |> CedarLexer.tokenize |>.toOption.bind (parse · 30)
 
 private def chkStr (source : String) (expected : Option Policies) : Bool :=
-  parseStr source == expected
+  lexParse source == expected
 
 private def scopeVariable (name : Ident) : VariableDef :=
   VariableDef.mk name none none none
@@ -50,7 +50,7 @@ private def numMult (number : Nat) : Mult :=
 private def numAdd (number : Nat) : Add := .mk (numMult number) []
 
 private def conditionExpr (source : String) : Option Expr := do
-  let ⟨[Policy.policy parsed]⟩ ← parseStr ("permit(principal) when { " ++ source ++ " };")
+  let ⟨[Policy.policy parsed]⟩ ← lexParse ("permit(principal) when { " ++ source ++ " };")
     | none
   let [condition] := parsed.conds | none
   some condition.expr
@@ -111,7 +111,7 @@ private def basicPolicy : Bool :=
 example : basicPolicy = true := by native_decide
 
 private def annotationAndTrailingComma : Bool :=
-  match parseStr "@id(\"v\") permit(principal,);" with
+  match lexParse "@id(\"v\") permit(principal,);" with
   | some ⟨[Policy.policy parsed]⟩ =>
       parsed.annotations == [Annotation.mk (.ident "id") (some (.string "v"))]
   | _ => false
@@ -121,7 +121,7 @@ example : annotationAndTrailingComma = true := by native_decide
 /-- Effects and condition introducers are `AnyIdent` in the CST grammar; semantic
 validation, not parsing, rejects unexpected identifiers. -/
 private def permissiveCstIdentifiers : Bool :=
-  match parseStr "custom(principal) customCondition { true };" with
+  match lexParse "custom(principal) customCondition { true };" with
   | some ⟨[Policy.policy parsed]⟩ =>
       parsed.effect == .ident "custom" &&
         (match parsed.conds with
@@ -134,7 +134,7 @@ example : permissiveCstIdentifiers = true := by native_decide
 /-- Deprecated `: Name`, current `is Add`, relation constraints, and a trailing
 comma all have distinct CST fields. -/
 private def scopeFields : Bool :=
-  match parseStr
+  match lexParse
       "permit(principal: Old::Type is New::Type in Group::\"admins\",);" with
   | some ⟨[Policy.policy parsed]⟩ =>
       match parsed.variables with
@@ -146,7 +146,7 @@ private def scopeFields : Bool :=
 example : scopeFields = true := by native_decide
 
 private def adviceIsOrdinaryIdentifier : Bool :=
-  match parseStr "permit(principal) advice { true };" with
+  match lexParse "permit(principal) advice { true };" with
   | some ⟨[Policy.policy parsed]⟩ =>
       match parsed.conds with
       | [condition] => condition.cond == .ident "advice"
@@ -156,7 +156,7 @@ private def adviceIsOrdinaryIdentifier : Bool :=
 example : adviceIsOrdinaryIdentifier = true := by native_decide
 
 private def emptyConditionRejected : Bool :=
-  (parseStr "permit(principal) when {};").isNone
+  (lexParse "permit(principal) when {};").isNone
 
 example : emptyConditionRejected = true := by native_decide
 
@@ -295,8 +295,8 @@ private def otherSlotRetainsQuestionMark : Bool :=
 
 example : otherSlotRetainsQuestionMark = true := by native_decide
 
-private def incompletePolicyRejected : Bool := (parseStr "permit(principal").isNone
-private def emptyPolicySet : Bool := parseStr "" == some ⟨[]⟩
+private def incompletePolicyRejected : Bool := (lexParse "permit(principal").isNone
+private def emptyPolicySet : Bool := lexParse "" == some ⟨[]⟩
 
 example : incompletePolicyRejected = true := by native_decide
 example : emptyPolicySet = true := by native_decide

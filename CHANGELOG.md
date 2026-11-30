@@ -4,6 +4,31 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 1.0, minor
 versions may change the CLI, the `.lig` syntax, and the generated module API.
 
+## [Unreleased]
+
+### Added
+
+- a streaming parser option, `%option parseStr`. When a `%lexer` block is also present,
+ `<Base>Parser` also defines `parseStr : String → …`, which pulls one token at a time from the
+  byte lexer instead of building the token list. `<Base>Verified` relates `parseStr` to
+  `tokenize`, `parse_eq_dependent` and `parser_sound` under the hypothesis `PosLexerAgrees`,
+  and under `SpanIndependent` when an action reads a span. The stream stops at the first
+  error, lex or parse.
+
+### Changed
+
+- Generated Lean lexers read their actions from a table, `fastActs`, with
+  `fastActs_agree` and `tokenize_eq_flat` proving the results unchanged. Lexing is
+  11–15% faster on the benchmarks.
+
+### Experimental
+
+- Pull-based Rust API is always emitted: `TokenSource`, `SliceSource`, `NodeSink`,
+  `StreamError`, `parse_from`, `parse_values_from` and, with a `%lexer`, `Lexer`
+  (`next_token`, `finish`), `parse_str` and `parse_values_str`. `tokenize`, `parse`
+  and `parse_values` keep their signatures and results. `tokenize` alone is 3–4%
+  slower, because it is now a loop over `Lexer::next_token`; lex+parse is unchanged.
+
 ## [0.1.0-alpha.1] - 2026-11-27
 
 First alpha release. Requires Lean 4.36.0 and Lake 5.0.0

@@ -13,6 +13,7 @@ public import LeanParserGenerator.Runtime.Span
 public import LeanParserGenerator.Runtime.Diagnostic
 
 public import cedarentities.CedarEntitiesLexer
+public import LeanParserGenerator.Lexer.StreamRun
 
 
 public import cedarentities.CedarEntitiesAst
@@ -103,62 +104,122 @@ def valOf : Tok → V
 def decode : Runtime.Positioned Tok → Nat × VP :=
   Runtime.Exec.decodeWith termOf valOf
 
-def sem : Nat → List VP → VP
-  | 0, [(ds_span, .v13 ds)] => (ds_span, .v0 (Entities.mk ds))
-  | 1, [(ns_span, .v2 ns)] => (ns_span, .v1 (EntitiesDecl.namespaceDecl ns))
-  | 2, [(inst_span, .v3 inst)] => (inst_span, .v1 (EntitiesDecl.instanceDecl inst))
-  | 3, [(__s0, _), (p_span, .v8 p), (__s2, _), (insts_span, .v14 insts), (__s4, _)] => (Runtime.Span.merge __s0 __s4, .v2 (EntitiesNamespace.mk (some (pathToString p)) insts))
-  | 4, [(__s0, _), (r_span, .v6 r), (parents_span, .v4 parents), (attrs_span, .v5 attrs), (tags_span, .v5 tags), (__s5, _)] => (Runtime.Span.merge __s0 __s5, .v3 (annotate (EntityInstance.mk r parents attrs tags)))
-  | 5, [] => (Runtime.Span.dummy, .v4 ([]))
-  | 6, [(__s0, _), (rs_span, .v4 rs)] => (Runtime.Span.merge __s0 rs_span, .v4 (rs))
-  | 7, [(r_span, .v6 r)] => (r_span, .v4 ([r]))
-  | 8, [(__s0, _), (rs_span, .v4 rs), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v4 (rs))
-  | 9, [] => (Runtime.Span.dummy, .v4 ([]))
-  | 10, [(r_span, .v6 r), (rest_span, .v4 rest)] => (Runtime.Span.merge r_span rest_span, .v4 (r :: rest))
-  | 11, [] => (Runtime.Span.dummy, .v4 ([]))
-  | 12, [(__s0, _)] => (__s0, .v4 ([]))
-  | 13, [(__s0, _), (r_span, .v6 r), (rest_span, .v4 rest)] => (Runtime.Span.merge __s0 rest_span, .v4 (r :: rest))
-  | 14, [] => (Runtime.Span.dummy, .v5 ([]))
-  | 15, [(__s0, _), (__s1, _), (kvs_span, .v5 kvs), (__s3, _)] => (Runtime.Span.merge __s0 __s3, .v5 (kvs))
-  | 16, [] => (Runtime.Span.dummy, .unit (()))
-  | 17, [(__s0, _)] => (__s0, .unit (()))
-  | 18, [] => (Runtime.Span.dummy, .v5 ([]))
-  | 19, [(__s0, _), (__s1, _), (kvs_span, .v5 kvs), (__s3, _)] => (Runtime.Span.merge __s0 __s3, .v5 (kvs))
-  | 20, [(first_span, .v15 first), (rest_span, .v7 rest)] => (Runtime.Span.merge first_span rest_span, .v6 (rest [first.val]))
-  | 21, [(__s0, _), (id_span, .v9 id)] => (Runtime.Span.merge __s0 id_span, .v7 (fun path => mkEntityRef path id))
-  | 22, [(__s0, _), (next_span, .v15 next), (rest_span, .v7 rest)] => (Runtime.Span.merge __s0 rest_span, .v7 (fun path => rest (path ++ [next.val])))
-  | 23, [(first_span, .v15 first), (rest_span, .v8 rest)] => (Runtime.Span.merge first_span rest_span, .v8 (first.val :: rest))
-  | 24, [] => (Runtime.Span.dummy, .v8 ([]))
-  | 25, [(__s0, _), (next_span, .v15 next), (rest_span, .v8 rest)] => (Runtime.Span.merge __s0 rest_span, .v8 (next.val :: rest))
-  | 26, [] => (Runtime.Span.dummy, .v5 ([]))
-  | 27, [(k_span, .v9 k), (__s1, _), (v_span, .v10 v), (rest_span, .v5 rest)] => (Runtime.Span.merge k_span rest_span, .v5 ((k, v) :: rest))
-  | 28, [] => (Runtime.Span.dummy, .v5 ([]))
-  | 29, [(__s0, _)] => (__s0, .v5 ([]))
-  | 30, [(__s0, _), (k_span, .v9 k), (__s2, _), (v_span, .v10 v), (rest_span, .v5 rest)] => (Runtime.Span.merge __s0 rest_span, .v5 ((k, v) :: rest))
-  | 31, [(id_span, .v15 id)] => (id_span, .v9 (id.val))
-  | 32, [(s_span, .v9 s)] => (s_span, .v9 (s))
-  | 33, [(s_span, .v9 s)] => (s_span, .v10 (EntityValue.evString s))
-  | 34, [(n_span, .v16 n)] => (n_span, .v10 (mkLong n))
-  | 35, [(__s0, _), (n_span, .v16 n)] => (Runtime.Span.merge __s0 n_span, .v10 (mkNegLong n))
-  | 36, [(__s0, _)] => (__s0, .v10 (EntityValue.evBool true))
-  | 37, [(__s0, _)] => (__s0, .v10 (EntityValue.evBool false))
-  | 38, [(__s0, _), (vs_span, .v12 vs), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v10 (EntityValue.evSet vs))
-  | 39, [(__s0, _), (kvs_span, .v5 kvs), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v10 (EntityValue.evRecord kvs))
-  | 40, [(first_span, .v15 first), (rest_span, .v11 rest)] => (Runtime.Span.merge first_span rest_span, .v10 (rest [first.val]))
-  | 41, [(__s0, _), (id_span, .v9 id)] => (Runtime.Span.merge __s0 id_span, .v11 (fun path => EntityValue.evEntityRef (mkEntityRef path id)))
-  | 42, [(__s0, _), (next_span, .v15 next), (rest_span, .v11 rest)] => (Runtime.Span.merge __s0 rest_span, .v11 (fun path => rest (path ++ [next.val])))
-  | 43, [(__s0, _), (args_span, .v12 args), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v11 (fun path => EntityValue.evExtCall path args))
-  | 44, [] => (Runtime.Span.dummy, .v12 ([]))
-  | 45, [(v_span, .v10 v), (rest_span, .v12 rest)] => (Runtime.Span.merge v_span rest_span, .v12 (v :: rest))
-  | 46, [] => (Runtime.Span.dummy, .v12 ([]))
-  | 47, [(__s0, _)] => (__s0, .v12 ([]))
-  | 48, [(__s0, _), (v_span, .v10 v), (rest_span, .v12 rest)] => (Runtime.Span.merge __s0 rest_span, .v12 (v :: rest))
-  | 49, [] => (Runtime.Span.dummy, .v13 ([]))
-  | 50, [(x_span, .v1 x), (xs_span, .v13 xs)] => (Runtime.Span.merge x_span xs_span, .v13 (x :: xs))
-  | 51, [] => (Runtime.Span.dummy, .v14 ([]))
-  | 52, [(x_span, .v3 x), (xs_span, .v14 xs)] => (Runtime.Span.merge x_span xs_span, .v14 (x :: xs))
+def semS : Nat → List VP → Runtime.Span
+  | 0, [(ds_span, .v13 ds)] => ds_span
+  | 1, [(ns_span, .v2 ns)] => ns_span
+  | 2, [(inst_span, .v3 inst)] => inst_span
+  | 3, [(__s0, _), (p_span, .v8 p), (__s2, _), (insts_span, .v14 insts), (__s4, _)] => Runtime.Span.merge __s0 __s4
+  | 4, [(__s0, _), (r_span, .v6 r), (parents_span, .v4 parents), (attrs_span, .v5 attrs), (tags_span, .v5 tags), (__s5, _)] => Runtime.Span.merge __s0 __s5
+  | 5, [] => Runtime.Span.dummy
+  | 6, [(__s0, _), (rs_span, .v4 rs)] => Runtime.Span.merge __s0 rs_span
+  | 7, [(r_span, .v6 r)] => r_span
+  | 8, [(__s0, _), (rs_span, .v4 rs), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 9, [] => Runtime.Span.dummy
+  | 10, [(r_span, .v6 r), (rest_span, .v4 rest)] => Runtime.Span.merge r_span rest_span
+  | 11, [] => Runtime.Span.dummy
+  | 12, [(__s0, _)] => __s0
+  | 13, [(__s0, _), (r_span, .v6 r), (rest_span, .v4 rest)] => Runtime.Span.merge __s0 rest_span
+  | 14, [] => Runtime.Span.dummy
+  | 15, [(__s0, _), (__s1, _), (kvs_span, .v5 kvs), (__s3, _)] => Runtime.Span.merge __s0 __s3
+  | 16, [] => Runtime.Span.dummy
+  | 17, [(__s0, _)] => __s0
+  | 18, [] => Runtime.Span.dummy
+  | 19, [(__s0, _), (__s1, _), (kvs_span, .v5 kvs), (__s3, _)] => Runtime.Span.merge __s0 __s3
+  | 20, [(first_span, .v15 first), (rest_span, .v7 rest)] => Runtime.Span.merge first_span rest_span
+  | 21, [(__s0, _), (id_span, .v9 id)] => Runtime.Span.merge __s0 id_span
+  | 22, [(__s0, _), (next_span, .v15 next), (rest_span, .v7 rest)] => Runtime.Span.merge __s0 rest_span
+  | 23, [(first_span, .v15 first), (rest_span, .v8 rest)] => Runtime.Span.merge first_span rest_span
+  | 24, [] => Runtime.Span.dummy
+  | 25, [(__s0, _), (next_span, .v15 next), (rest_span, .v8 rest)] => Runtime.Span.merge __s0 rest_span
+  | 26, [] => Runtime.Span.dummy
+  | 27, [(k_span, .v9 k), (__s1, _), (v_span, .v10 v), (rest_span, .v5 rest)] => Runtime.Span.merge k_span rest_span
+  | 28, [] => Runtime.Span.dummy
+  | 29, [(__s0, _)] => __s0
+  | 30, [(__s0, _), (k_span, .v9 k), (__s2, _), (v_span, .v10 v), (rest_span, .v5 rest)] => Runtime.Span.merge __s0 rest_span
+  | 31, [(id_span, .v15 id)] => id_span
+  | 32, [(s_span, .v9 s)] => s_span
+  | 33, [(s_span, .v9 s)] => s_span
+  | 34, [(n_span, .v16 n)] => n_span
+  | 35, [(__s0, _), (n_span, .v16 n)] => Runtime.Span.merge __s0 n_span
+  | 36, [(__s0, _)] => __s0
+  | 37, [(__s0, _)] => __s0
+  | 38, [(__s0, _), (vs_span, .v12 vs), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 39, [(__s0, _), (kvs_span, .v5 kvs), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 40, [(first_span, .v15 first), (rest_span, .v11 rest)] => Runtime.Span.merge first_span rest_span
+  | 41, [(__s0, _), (id_span, .v9 id)] => Runtime.Span.merge __s0 id_span
+  | 42, [(__s0, _), (next_span, .v15 next), (rest_span, .v11 rest)] => Runtime.Span.merge __s0 rest_span
+  | 43, [(__s0, _), (args_span, .v12 args), (__s2, _)] => Runtime.Span.merge __s0 __s2
+  | 44, [] => Runtime.Span.dummy
+  | 45, [(v_span, .v10 v), (rest_span, .v12 rest)] => Runtime.Span.merge v_span rest_span
+  | 46, [] => Runtime.Span.dummy
+  | 47, [(__s0, _)] => __s0
+  | 48, [(__s0, _), (v_span, .v10 v), (rest_span, .v12 rest)] => Runtime.Span.merge __s0 rest_span
+  | 49, [] => Runtime.Span.dummy
+  | 50, [(x_span, .v1 x), (xs_span, .v13 xs)] => Runtime.Span.merge x_span xs_span
+  | 51, [] => Runtime.Span.dummy
+  | 52, [(x_span, .v3 x), (xs_span, .v14 xs)] => Runtime.Span.merge x_span xs_span
+  | 53, [x, _] => x.1
+  | _, _ => Runtime.Span.dummy
+
+def semV : Nat → List V → V
+  | 0, [.v13 ds] => .v0 (Entities.mk ds)
+  | 1, [.v2 ns] => .v1 (EntitiesDecl.namespaceDecl ns)
+  | 2, [.v3 inst] => .v1 (EntitiesDecl.instanceDecl inst)
+  | 3, [_, .v8 p, _, .v14 insts, _] => .v2 (EntitiesNamespace.mk (some (pathToString p)) insts)
+  | 4, [_, .v6 r, .v4 parents, .v5 attrs, .v5 tags, _] => .v3 (annotate (EntityInstance.mk r parents attrs tags))
+  | 5, [] => .v4 ([])
+  | 6, [_, .v4 rs] => .v4 (rs)
+  | 7, [.v6 r] => .v4 ([r])
+  | 8, [_, .v4 rs, _] => .v4 (rs)
+  | 9, [] => .v4 ([])
+  | 10, [.v6 r, .v4 rest] => .v4 (r :: rest)
+  | 11, [] => .v4 ([])
+  | 12, [_] => .v4 ([])
+  | 13, [_, .v6 r, .v4 rest] => .v4 (r :: rest)
+  | 14, [] => .v5 ([])
+  | 15, [_, _, .v5 kvs, _] => .v5 (kvs)
+  | 16, [] => .unit (())
+  | 17, [_] => .unit (())
+  | 18, [] => .v5 ([])
+  | 19, [_, _, .v5 kvs, _] => .v5 (kvs)
+  | 20, [.v15 first, .v7 rest] => .v6 (rest [first.val])
+  | 21, [_, .v9 id] => .v7 (fun path => mkEntityRef path id)
+  | 22, [_, .v15 next, .v7 rest] => .v7 (fun path => rest (path ++ [next.val]))
+  | 23, [.v15 first, .v8 rest] => .v8 (first.val :: rest)
+  | 24, [] => .v8 ([])
+  | 25, [_, .v15 next, .v8 rest] => .v8 (next.val :: rest)
+  | 26, [] => .v5 ([])
+  | 27, [.v9 k, _, .v10 v, .v5 rest] => .v5 ((k, v) :: rest)
+  | 28, [] => .v5 ([])
+  | 29, [_] => .v5 ([])
+  | 30, [_, .v9 k, _, .v10 v, .v5 rest] => .v5 ((k, v) :: rest)
+  | 31, [.v15 id] => .v9 (id.val)
+  | 32, [.v9 s] => .v9 (s)
+  | 33, [.v9 s] => .v10 (EntityValue.evString s)
+  | 34, [.v16 n] => .v10 (mkLong n)
+  | 35, [_, .v16 n] => .v10 (mkNegLong n)
+  | 36, [_] => .v10 (EntityValue.evBool true)
+  | 37, [_] => .v10 (EntityValue.evBool false)
+  | 38, [_, .v12 vs, _] => .v10 (EntityValue.evSet vs)
+  | 39, [_, .v5 kvs, _] => .v10 (EntityValue.evRecord kvs)
+  | 40, [.v15 first, .v11 rest] => .v10 (rest [first.val])
+  | 41, [_, .v9 id] => .v11 (fun path => EntityValue.evEntityRef (mkEntityRef path id))
+  | 42, [_, .v15 next, .v11 rest] => .v11 (fun path => rest (path ++ [next.val]))
+  | 43, [_, .v12 args, _] => .v11 (fun path => EntityValue.evExtCall path args)
+  | 44, [] => .v12 ([])
+  | 45, [.v10 v, .v12 rest] => .v12 (v :: rest)
+  | 46, [] => .v12 ([])
+  | 47, [_] => .v12 ([])
+  | 48, [_, .v10 v, .v12 rest] => .v12 (v :: rest)
+  | 49, [] => .v13 ([])
+  | 50, [.v1 x, .v13 xs] => .v13 (x :: xs)
+  | 51, [] => .v14 ([])
+  | 52, [.v3 x, .v14 xs] => .v14 (x :: xs)
   | 53, [x, _] => x
-  | _, _ => (Runtime.Span.dummy, .unit ())
+  | _, _ => .unit ()
+
+def sem (p : Nat) (args : List VP) : VP :=
+  (semS p args, semV p (args.map Prod.snd))
 
 /-- The parser stack: one cell constructor per semantic type (`cUnit` for `Unit`),
     each holding the state, the span offsets, and the unwrapped value. -/
@@ -1359,6 +1420,69 @@ def parse (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) : Opti
   match run input logNSteps with
   | .ok (_, .v0 r) => some r
   | _ => none
+
+def runStream (input : String) (logNSteps : Nat := 20) : Runtime.Exec.Result VP :=
+  Lexer.runStreamFast (ops := stackOps) flat fuse termOf CedarEntitiesLexer.cbyte CedarEntitiesLexer.fastActs input (2 ^ logNSteps)
+
+def parseStr (input : String) (logNSteps : Nat := 20) : Option Entities :=
+  match runStream input logNSteps with
+  | .ok (_, .v0 r) => some r
+  | _ => none
+
+theorem runStream_eq_runSrc (input : String) (k : Nat) :
+    runStream input k =
+      Runtime.Exec.runSrc (ops := stackOps) flat fuse termOf
+        (Lexer.pullSource (Lexer.pullAux CedarEntitiesLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [CedarEntitiesLexer.cbyte.flat.base.start]⟩ (2 ^ k) := by
+  unfold runStream
+  exact Lexer.runStreamFast_eq_runSrc (ops := stackOps) flat fuse termOf CedarEntitiesLexer.cbyte CedarEntitiesLexer.fastActs CedarEntitiesLexer.fastActs_agree_byte input (2 ^ k)
+
+theorem runStream_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos CedarEntitiesLexer.cbyte input = .ok ts) : runStream input k = run ts k := by
+  unfold runStream run Runtime.Exec.runFast
+  exact Lexer.runStreamFast_eq (ops := stackOps) flat fuse termOf CedarEntitiesLexer.cbyte CedarEntitiesLexer.fastActs CedarEntitiesLexer.fastActs_agree_byte input ts h (2 ^ k)
+
+theorem parseStr_eq_lexPos (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos CedarEntitiesLexer.cbyte input = .ok ts) : parseStr input k = parse ts k := by
+  unfold parseStr parse
+  rw [runStream_eq_lexPos input k ts h]
+
+theorem runStream_eq_run (input : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+    (h : Lexer.lexPos CedarEntitiesLexer.cbyte input = .ok ts) :
+    runStream input k = Runtime.Exec.run table (ts.map decode) k := by
+  unfold runStream
+  exact Lexer.runStreamFast_eq_run (ops := stackOps) flat fuse termOf CedarEntitiesLexer.cbyte CedarEntitiesLexer.fastActs stackLawful fuseOK CedarEntitiesLexer.fastActs_agree_byte input ts h k
+
+/-- Either the input lexes to `ts` and `parseStr` is `parse ts`, or the lexer delivers a
+    prefix `ts` and fails, and `parseStr` is `none` or `parse` of an extension of `ts`. -/
+theorem parseStr_total (input : String) (k : Nat) :
+    (∃ ts, Runtime.Exec.Denotes (Lexer.pullSource (Lexer.pullAux CedarEntitiesLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [CedarEntitiesLexer.cbyte.flat.base.start]⟩ ts ∧
+      parseStr input k = parse ts k) ∨
+    (∃ ts e, Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux CedarEntitiesLexer.cbyte input.toUTF8))
+        ⟨false, input.toUTF8.size + 1, 0, [CedarEntitiesLexer.cbyte.flat.base.start]⟩ ts e ∧
+      ∀ tail, parseStr input k = none ∨ parseStr input k = parse (ts ++ tail) k) := by
+  have h := Lexer.runStreamFast_total (ops := stackOps) flat fuse termOf CedarEntitiesLexer.cbyte CedarEntitiesLexer.fastActs CedarEntitiesLexer.fastActs_agree_byte input (2 ^ k)
+  unfold parseStr parse runStream run Runtime.Exec.runFast
+  rcases h with ⟨ts, hD, hr⟩ | ⟨ts, e, hF, hr⟩
+  · exact Or.inl ⟨ts, hD, by rw [hr]⟩
+  · refine Or.inr ⟨ts, e, hF, fun tail => ?_⟩
+    rcases hr tail with h | h
+    · left; rw [h]
+    · right; rw [h]
+
+theorem semSpanFree : Runtime.Exec.SemSpanFree sem :=
+  Runtime.Exec.SemSpanFree.of_split semS semV
+
+theorem parse_spanIndependent : Runtime.Exec.SpanIndependent (fun ts k => parse ts k) :=
+  Runtime.Exec.SpanIndependent.of_run flat.toExecTable semSpanFree termOf valOf
+    (fun r => match r with | .ok (.v0 x) => some x | _ => none) (by
+      intro ts k
+      unfold parse run
+      rw [Runtime.Exec.runFast_eq_run stackOps flat fuse termOf valOf stackLawful fuseOK]
+      cases Runtime.Exec.run flat.toExecTable (ts.map (Runtime.Exec.decodeWith termOf valOf)) k with
+      | ok v => obtain ⟨_, v⟩ := v; cases v <;> rfl
+      | _ => rfl)
 
 /-- The readable name of a terminal index (EOF is "end of input"). -/
 def terminalName : Nat → String

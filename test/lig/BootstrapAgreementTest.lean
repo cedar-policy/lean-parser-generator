@@ -63,7 +63,8 @@ private def norm : Except String Surface → String
 def ligFiles : List String := [
   "test/calc/calc.lig", "test/imp/imp.lig", "test/cedar/cedar.lig",
   "test/cedarschema/CedarSchema.lig", "test/c99/c99.lig",
-  "test/rustactions/rustactions.lig", "LeanParserGenerator/Frontend/lig.lig" ]
+  "test/rustactions/rustactions.lig", "test/asm/asm.lig",
+  "LeanParserGenerator/Frontend/lig.lig" ]
 
 /-- A grammar around one rule, for the shapes of `!!rust{…}` that the fixtures do not cover. -/
 private def withRule (rule : String) : String :=
@@ -84,7 +85,11 @@ def edgeCases : List (String × String) := [
   ("no Rust text at all",
     withRule "s :: Nat\n  | n=N { n }\n"),
   ("Rust action on one alternative only",
-    withRule "s :: Nat\n  | n=N { n } !!rust{ n }\n  | A { 0 }\n") ]
+    withRule "s :: Nat\n  | n=N { n } !!rust{ n }\n  | A { 0 }\n"),
+  ("parseStr option with a lexer",
+    "%header {\n}\n%tokentype Tok\n%token A\n%token EOF\n%eof EOF\n%option parseStr\n" ++
+    "%lexer {\n  | \"a\" => { Tok.A }\n  | ' '+ => skip\n  eof => { Tok.EOF }\n}\n" ++
+    "%start s\n%%\ns :: Nat\n  | A { 0 }\n") ]
 
 def main : IO UInt32 := do
   let mut failed := 0
