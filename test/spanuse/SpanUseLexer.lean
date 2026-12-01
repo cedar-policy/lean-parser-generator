@@ -10,12 +10,16 @@ public import LeanParserGenerator.Lexer.ByteValidator
 public import LeanParserGenerator.Lexer.DFA
 public import LeanParserGenerator.Lexer.ByteScan
 public import LeanParserGenerator.Lexer.FastAct
+public import LeanParserGenerator.Lexer.ByteAgree
+public import LeanParserGenerator.Lexer.LexerSound
+public import LeanParserGenerator.Lexer.Lexing
 meta import LeanParserGenerator.Lexer.Validator
 meta import LeanParserGenerator.Lexer.ByteTokenize
 meta import LeanParserGenerator.Lexer.ByteValidator
 meta import LeanParserGenerator.Lexer.DFA
 meta import LeanParserGenerator.Lexer.ByteScan
 meta import LeanParserGenerator.Lexer.FlatTokenize
+meta import LeanParserGenerator.Lexer.ByteAgree
 
 
 
@@ -110,9 +114,93 @@ theorem SpanUseLexer.fastActs_agree_byte :
     Lexer.FastActs.Agrees SpanUseLexer.fastActs SpanUseLexer.cbyte.flat.base.acts :=
   SpanUseLexer.fastActs_agree
 
-theorem SpanUseLexer.byteValidated0 :
-    Lexer.byteValidate (SpanUseLexer.cbyte.bytes.getD 0 default)
-      (SpanUseLexer.cflat.flats.getD 0 default) = true := by native_decide
-
 def SpanUseLexer.tokenizeByte (input : String) : Except Lexer.LexError (List Tok) :=
   Lexer.tokenizeByte SpanUseLexer.cbyte input
+
+theorem SpanUseLexer.byteUnicodeValidated : Lexer.byteValidAll SpanUseLexer.cbyte = true := by
+  native_decide
+
+/-- The positioned byte lexer `lexPos` and `tokenize` succeed on the same inputs with the
+    same tokens and spans (`Lexer.posLexerAgrees_of_byteValidAll`). -/
+theorem SpanUseLexer.posLexerAgrees : Lexer.PosLexerAgrees SpanUseLexer.cbyte SpanUseLexer.tokenize := by
+  intro s
+  rw [SpanUseLexer.tokenize_eq_flat]
+  exact Lexer.posLexerAgrees_of_byteValidAll SpanUseLexer.cbyte SpanUseLexer.byteUnicodeValidated s
+
+/-- `tokenizeByte` succeeds exactly when `tokenize` does, with its token values. -/
+theorem SpanUseLexer.tokenizeByte_toOption (s : String) :
+    (SpanUseLexer.tokenizeByte s).toOption = (SpanUseLexer.tokenize s).toOption.map (List.map (·.val)) :=
+  Lexer.tokenizeByte_toOption SpanUseLexer.cbyte SpanUseLexer.posLexerAgrees s
+
+/-- No rule emits the end-of-input token `Tok.EOF`. -/
+theorem SpanUseLexer.noEofEmit :
+    ∀ m r, (SpanUseLexer.fastActs.get m r).emit = true → ∀ s, (SpanUseLexer.fastActs.get m r).tok s ≠ Tok.EOF :=
+  Lexer.FastActs.get_of_allL SpanUseLexer.fastActs
+    (fun f => f.emit = true → ∀ s, f.tok s ≠ Tok.EOF) (by intro h; cases h)
+    (Lexer.AllL.cons
+    (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (by intro h; cases h) Lexer.AllL.nil)))
+    Lexer.AllL.nil)
+
+theorem SpanUseLexer.stay0 : ∀ r, (SpanUseLexer.fastActs.get 0 r).trans = Lexer.Trans.stay :=
+  Lexer.FastActs.get_of_allL SpanUseLexer.fastActs (fun f => f.trans = Lexer.Trans.stay) rfl
+    (Lexer.AllL.cons (Lexer.AllL.cons rfl (Lexer.AllL.cons rfl (Lexer.AllL.cons rfl Lexer.AllL.nil))) Lexer.AllL.nil) 0
+
+theorem SpanUseLexer.textIndep0 : ∀ r, SpanUseLexer.cflat.needsText 0 r = false →
+    ∀ s, (SpanUseLexer.fastActs.get 0 r).toAct s = (SpanUseLexer.fastActs.get 0 r).toAct "" :=
+  Lexer.FastActs.textIndep_of_forall₂ SpanUseLexer.fastActs (SpanUseLexer.cflat.textDep.getD 0 #[]) 0
+    (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) Lexer.Forall₂.nil)))
+
+/-- A successful `tokenize` is a maximal-munch tokenization of the input, and the spec
+    tokenizer `Lexer.tokenize` returns the same token values. -/
+theorem SpanUseLexer.tokenize_sound {input : String} {ts : List (Runtime.Positioned Tok)}
+    (h : SpanUseLexer.tokenize input = .ok ts) :
+    Lexer.Tokenization SpanUseLexer.rules0 input.toList ∧
+      Lexer.tokenize SpanUseLexer.lexer input = .ok (ts.map (·.val)) :=
+  Lexer.tokenizeFlatStrPos_sound SpanUseLexer.cflat SpanUseLexer.fastActs SpanUseLexer.fastActs_agree
+    SpanUseLexer.validated0 rfl SpanUseLexer.flatValidated0 (by decide) SpanUseLexer.stay0
+    SpanUseLexer.textIndep0 (by rw [← SpanUseLexer.tokenize_eq_flat]; exact h)
+
+/-- **Completeness.** A maximal-munch `Lexer.Lexing` of the input makes `tokenize` succeed,
+    and the token values are the tokens of its steps. -/
+theorem SpanUseLexer.tokenize_complete {input : String} {steps : List (Nat × Nat)}
+    (h : Lexer.Lexing SpanUseLexer.rules0 input.toList steps) :
+    ∃ ts, SpanUseLexer.tokenize input = .ok ts ∧
+      ts.map (·.val) = Lexer.lexingTokens SpanUseLexer.lexer SpanUseLexer.lexer.start input.toList steps := by
+  rw [SpanUseLexer.tokenize_eq_flat]
+  exact Lexer.tokenizeFlatStrPos_complete SpanUseLexer.cflat SpanUseLexer.fastActs SpanUseLexer.fastActs_agree
+    SpanUseLexer.validated0 rfl SpanUseLexer.flatValidated0 (by decide) SpanUseLexer.stay0
+    SpanUseLexer.textIndep0 h
+
+/-- The positioned maximal-munch tokenization of `s` by this lexer (`Lexer.PosLexing`): each
+    token's span delimits its lexeme, and skip rules consume the bytes between tokens. -/
+abbrev SpanUseLexer.Lexes (s : String) (ts : List (Runtime.Positioned Tok)) : Prop :=
+  Lexer.PosLexing SpanUseLexer.rules0 (Lexer.modeAct SpanUseLexer.lexer SpanUseLexer.lexer.start)
+    SpanUseLexer.lexer.eofToken s s.startPos ts
+
+/-- `tokenize` computes the positioned tokenization. -/
+theorem SpanUseLexer.tokenize_iff_lexes (s : String) (ts : List (Runtime.Positioned Tok)) :
+    SpanUseLexer.tokenize s = .ok ts ↔ SpanUseLexer.Lexes s ts := by
+  rw [SpanUseLexer.tokenize_eq_flat]
+  exact Lexer.tokenizeFlatStrPos_iff_posLexing' SpanUseLexer.cflat SpanUseLexer.fastActs
+    SpanUseLexer.fastActs_agree SpanUseLexer.validated0 rfl SpanUseLexer.flatValidated0 (by decide)
+    SpanUseLexer.stay0 SpanUseLexer.textIndep0 s ts
+
+/-- The byte lexer `lexPos` computes the positioned tokenization. -/
+theorem SpanUseLexer.lexPos_iff_lexes (s : String) (ts : List (Runtime.Positioned Tok)) :
+    Lexer.lexPos SpanUseLexer.cbyte s = .ok ts ↔ SpanUseLexer.Lexes s ts :=
+  (Lexer.lexPos_ok_iff SpanUseLexer.posLexerAgrees s ts).trans (SpanUseLexer.tokenize_iff_lexes s ts)
+
+/-- The positioned tokenization of a string is unique. -/
+theorem SpanUseLexer.lexes_unique {s : String} {ts₁ ts₂ : List (Runtime.Positioned Tok)}
+    (h₁ : SpanUseLexer.Lexes s ts₁) (h₂ : SpanUseLexer.Lexes s ts₂) : ts₁ = ts₂ :=
+  Lexer.PosLexing.unique h₁ h₂
+
+/-- **The end-of-input token is last.** The positioned tokenization of `s` ends with
+    `Tok.EOF` at the end of `s`, and no other token is `Tok.EOF` (`noEofEmit`). -/
+theorem SpanUseLexer.lexes_eof_last {s : String} {ts : List (Runtime.Positioned Tok)}
+    (h : SpanUseLexer.Lexes s ts) :
+    ∃ ts0, ts = ts0 ++ [⟨Tok.EOF, Runtime.Span.point s.endPos.offset⟩] ∧
+      ∀ t ∈ ts0, t.val ≠ Tok.EOF :=
+  Lexer.PosLexing.eof_last (eof := Tok.EOF) (fun t => t ≠ Tok.EOF)
+    (Lexer.modeAct_emit_of_agrees SpanUseLexer.lexer SpanUseLexer.fastActs SpanUseLexer.fastActs_agree
+      _ SpanUseLexer.noEofEmit _) h

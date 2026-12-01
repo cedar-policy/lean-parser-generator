@@ -23,10 +23,11 @@ namespace ImpParserRoundtrip
 open Runtime ImpUnparse
 
 /-- A parse tree certifying that `tokens` parse to `value`. The start tree
-    includes the explicit EOF required by the augmented grammar. -/
+    includes the explicit EOF required by the augmented grammar. Its tokens carry
+    the dummy span, as the token generator produces no positions. -/
 structure Certificate (tokens : List Tok) (value : Com) where
-  tree : ImpVerified.ParserStartTree (tokens ++ [Tok.EOF])
-  semantics : Runtime.Grammar.ptSem tree = value
+  tree : ImpVerified.ParserStartTree ((tokens ++ [Tok.EOF]).map Positioned.dummy)
+  semantics : Runtime.SpanGrammar.ptSem ⟨0⟩ tree = value
 
 /-- Sufficient logarithmic fuel computed from the certified tree. -/
 def Certificate.logFuel {tokens : List Tok} {value : Com}

@@ -140,6 +140,52 @@ def fastActStr (modeIdx : String → Option Nat) (r : LexerRule) : Except String
     let binder := r.binder.getD "_"
     return s!"⟨true, {tr}, fun ({binder} : String) => ({e})⟩"
 
+/-! ### Per-rule proofs -/
+
+/-- Whether a token expression is a constructor application of the token type, by its text:
+    `Tok.NAME …` or `.NAME …`. -/
+def isCtorExpr (tokTy e : String) : Bool :=
+  let e := e.trimAscii.toString
+  let e := if e.startsWith "(" then (e.drop 1).trimAscii.toString else e
+  e.startsWith (tokTy ++ ".") || e.startsWith "."
+
+/-- The leading identifier of a token expression (the helper it calls), if any. -/
+def headIdent (e : String) : String :=
+  let e := e.trimAscii.toString
+  let e := if e.startsWith "(" then (e.drop 1).trimAscii.toString else e
+  (e.takeWhile (fun c => c.isAlphanum || c == '_' || c == '.' || c == '\'')).toString
+
+/-- The proof that a rule's `FastAct` never emits the end-of-input token `eofTok`:
+    `f.emit = true → ∀ s, f.tok s ≠ eofTok`. A constructor application other than `eofTok`
+    is distinct from it by `nofun`. A call to a helper is first unfolded and split on its
+    branches, each of which must be a constructor application. If that fails, the proof
+    rewrites with the helper and every `def` of `%lexerheader` (`helpers`), splits, and closes
+    each branch with `simp_all`; this covers a helper that calls another header helper or
+    branches on a `let`. -/
+def noEofProof (tokTy : String) (helpers : List String) (r : LexerRule) : String :=
+  match r.emit with
+  | none => "(by intro h; cases h)"
+  | some e =>
+    if isCtorExpr tokTy e then "(fun _ _ => nofun)"
+    else
+      let h := headIdent e
+      let names := ", ".intercalate (h :: helpers.filter (· != h))
+      s!"(fun _ _ h => by first | (dsimp only at h; unfold {h} at h; (repeat' split at h) <;> contradiction) | (dsimp only at h; set_option linter.unusedSimpArgs false in simp [{names}] at h; (repeat' split at h) <;> simp_all))"
+
+/-- Whether every rule of a single-mode lexer stays in its mode. -/
+def singleModeStay (spec : LexerSpec) : Bool :=
+  spec.modes.size == 1 && spec.modes.all fun m => m.rules.all fun r =>
+    match r.trans with
+    | .stay => true
+    | _ => false
+
+/-- The end-of-input token constructor, when the grammar declares a valueless `%eof` token. -/
+def eofCtor (surface : Surface) : Option String :=
+  if surface.eof.isEmpty then none
+  else match surface.tokens.find? (·.name == surface.eof) with
+    | some t => if t.hasVal then none else some s!"{surface.tokenType}.{surface.eof}"
+    | none => none
+
 /-! ### Module assembly -/
 
 /-- Generate the `FooLexer.lean` source from a `.lig` surface with a `%lexer`
@@ -219,10 +265,102 @@ def generateLexerFrom (surface : Surface) (moduleName : String) :
     s!"    Lexer.flatValidate ({moduleName}.cflat.flats.getD {m} default)\n" ++
     s!"      ({moduleName}.cflat.base.dfas.getD {m} default) = true := by native_decide\n\n"))
   let lexerHeaderBlock := if surface.lexerHeader.isEmpty then "" else surface.lexerHeader ++ "\n\n"
-  let byteProofs := String.intercalate "" ((List.range modeData.size).map (fun m =>
-    s!"theorem {moduleName}.byteValidated{m} :\n" ++
-    s!"    Lexer.byteValidate ({moduleName}.cbyte.bytes.getD {m} default)\n" ++
-    s!"      ({moduleName}.cflat.flats.getD {m} default) = true := by native_decide\n\n"))
+  -- Full-Unicode agreement of the byte tables with the flat tables, in every mode, and from it
+  -- `lexPos` = `tokenize` (docs/DESIGN.md §13).
+  let posAgree :=
+    s!"theorem {moduleName}.byteUnicodeValidated : Lexer.byteValidAll {moduleName}.cbyte = true := by\n" ++
+    s!"  native_decide\n\n" ++
+    s!"/-- The positioned byte lexer `lexPos` and `tokenize` succeed on the same inputs with the\n" ++
+    s!"    same tokens and spans (`Lexer.posLexerAgrees_of_byteValidAll`). -/\n" ++
+    s!"theorem {moduleName}.posLexerAgrees : Lexer.PosLexerAgrees {moduleName}.cbyte {moduleName}.tokenize := by\n" ++
+    s!"  intro s\n" ++
+    s!"  rw [{moduleName}.tokenize_eq_flat]\n" ++
+    s!"  exact Lexer.posLexerAgrees_of_byteValidAll {moduleName}.cbyte {moduleName}.byteUnicodeValidated s\n\n" ++
+    s!"/-- `tokenizeByte` succeeds exactly when `tokenize` does, with its token values. -/\n" ++
+    s!"theorem {moduleName}.tokenizeByte_toOption (s : String) :\n" ++
+    s!"    ({moduleName}.tokenizeByte s).toOption = ({moduleName}.tokenize s).toOption.map (List.map (·.val)) :=\n" ++
+    s!"  Lexer.tokenizeByte_toOption {moduleName}.cbyte {moduleName}.posLexerAgrees s\n\n"
+  -- No rule emits the end-of-input token: one proof per rule.
+  let helpers := Builder.headerDefs surface.lexerHeader
+  let noEof := match eofCtor surface with
+    | none => ""
+    | some eofTok =>
+      let chain := spec.modes.foldr (init := "Lexer.AllL.nil") fun mode accM =>
+        let inner := mode.rules.foldr (init := "Lexer.AllL.nil") fun r acc =>
+          s!"(Lexer.AllL.cons {noEofProof tokTy helpers r} {acc})"
+        s!"(Lexer.AllL.cons\n    {inner}\n    {accM})"
+      s!"/-- No rule emits the end-of-input token `{eofTok}`. -/\n" ++
+      s!"theorem {moduleName}.noEofEmit :\n" ++
+      s!"    ∀ m r, ({moduleName}.fastActs.get m r).emit = true → ∀ s, ({moduleName}.fastActs.get m r).tok s ≠ {eofTok} :=\n" ++
+      s!"  Lexer.FastActs.get_of_allL {moduleName}.fastActs\n" ++
+      s!"    (fun f => f.emit = true → ∀ s, f.tok s ≠ {eofTok}) (by intro h; cases h)\n" ++
+      s!"    {chain}\n\n"
+  -- Maximal-munch soundness of `tokenize`, for one mode whose rules all stay.
+  let soundBlock := if !singleModeStay spec then "" else
+    let mode := spec.modes[0]!
+    let stayChain := mode.rules.foldr (init := "Lexer.AllL.nil") fun _ acc =>
+      s!"(Lexer.AllL.cons rfl {acc})"
+    let textChain := mode.rules.foldr (init := "Lexer.Forall₂.nil") fun r acc =>
+      let pf := if r.binder.isSome && r.emit.isSome then "nofun" else "(fun _ _ => rfl)"
+      s!"(Lexer.Forall₂.cons {pf} {acc})"
+    s!"theorem {moduleName}.stay0 : ∀ r, ({moduleName}.fastActs.get 0 r).trans = Lexer.Trans.stay :=\n" ++
+    s!"  Lexer.FastActs.get_of_allL {moduleName}.fastActs (fun f => f.trans = Lexer.Trans.stay) rfl\n" ++
+    s!"    (Lexer.AllL.cons {stayChain} Lexer.AllL.nil) 0\n\n" ++
+    s!"theorem {moduleName}.textIndep0 : ∀ r, {moduleName}.cflat.needsText 0 r = false →\n" ++
+    s!"    ∀ s, ({moduleName}.fastActs.get 0 r).toAct s = ({moduleName}.fastActs.get 0 r).toAct \"\" :=\n" ++
+    s!"  Lexer.FastActs.textIndep_of_forall₂ {moduleName}.fastActs ({moduleName}.cflat.textDep.getD 0 #[]) 0\n" ++
+    s!"    {textChain}\n\n" ++
+    s!"/-- A successful `tokenize` is a maximal-munch tokenization of the input, and the spec\n" ++
+    s!"    tokenizer `Lexer.tokenize` returns the same token values. -/\n" ++
+    s!"theorem {moduleName}.tokenize_sound \{input : String} \{ts : List (Runtime.Positioned {tokTy})}\n" ++
+    s!"    (h : {moduleName}.tokenize input = .ok ts) :\n" ++
+    s!"    Lexer.Tokenization {moduleName}.rules0 input.toList ∧\n" ++
+    s!"      Lexer.tokenize {moduleName}.lexer input = .ok (ts.map (·.val)) :=\n" ++
+    s!"  Lexer.tokenizeFlatStrPos_sound {moduleName}.cflat {moduleName}.fastActs {moduleName}.fastActs_agree\n" ++
+    s!"    {moduleName}.validated0 rfl {moduleName}.flatValidated0 (by decide) {moduleName}.stay0\n" ++
+    s!"    {moduleName}.textIndep0 (by rw [← {moduleName}.tokenize_eq_flat]; exact h)\n\n" ++
+    s!"/-- **Completeness.** A maximal-munch `Lexer.Lexing` of the input makes `tokenize` succeed,\n" ++
+    s!"    and the token values are the tokens of its steps. -/\n" ++
+    s!"theorem {moduleName}.tokenize_complete \{input : String} \{steps : List (Nat × Nat)}\n" ++
+    s!"    (h : Lexer.Lexing {moduleName}.rules0 input.toList steps) :\n" ++
+    s!"    ∃ ts, {moduleName}.tokenize input = .ok ts ∧\n" ++
+    s!"      ts.map (·.val) = Lexer.lexingTokens {moduleName}.lexer {moduleName}.lexer.start input.toList steps := by\n" ++
+    s!"  rw [{moduleName}.tokenize_eq_flat]\n" ++
+    s!"  exact Lexer.tokenizeFlatStrPos_complete {moduleName}.cflat {moduleName}.fastActs {moduleName}.fastActs_agree\n" ++
+    s!"    {moduleName}.validated0 rfl {moduleName}.flatValidated0 (by decide) {moduleName}.stay0\n" ++
+    s!"    {moduleName}.textIndep0 h\n\n" ++
+    s!"/-- The positioned maximal-munch tokenization of `s` by this lexer (`Lexer.PosLexing`): each\n" ++
+    s!"    token's span delimits its lexeme, and skip rules consume the bytes between tokens. -/\n" ++
+    s!"abbrev {moduleName}.Lexes (s : String) (ts : List (Runtime.Positioned {tokTy})) : Prop :=\n" ++
+    s!"  Lexer.PosLexing {moduleName}.rules0 (Lexer.modeAct {moduleName}.lexer {moduleName}.lexer.start)\n" ++
+    s!"    {moduleName}.lexer.eofToken s s.startPos ts\n\n" ++
+    s!"/-- `tokenize` computes the positioned tokenization. -/\n" ++
+    s!"theorem {moduleName}.tokenize_iff_lexes (s : String) (ts : List (Runtime.Positioned {tokTy})) :\n" ++
+    s!"    {moduleName}.tokenize s = .ok ts ↔ {moduleName}.Lexes s ts := by\n" ++
+    s!"  rw [{moduleName}.tokenize_eq_flat]\n" ++
+    s!"  exact Lexer.tokenizeFlatStrPos_iff_posLexing' {moduleName}.cflat {moduleName}.fastActs\n" ++
+    s!"    {moduleName}.fastActs_agree {moduleName}.validated0 rfl {moduleName}.flatValidated0 (by decide)\n" ++
+    s!"    {moduleName}.stay0 {moduleName}.textIndep0 s ts\n\n" ++
+    s!"/-- The byte lexer `lexPos` computes the positioned tokenization. -/\n" ++
+    s!"theorem {moduleName}.lexPos_iff_lexes (s : String) (ts : List (Runtime.Positioned {tokTy})) :\n" ++
+    s!"    Lexer.lexPos {moduleName}.cbyte s = .ok ts ↔ {moduleName}.Lexes s ts :=\n" ++
+    s!"  (Lexer.lexPos_ok_iff {moduleName}.posLexerAgrees s ts).trans ({moduleName}.tokenize_iff_lexes s ts)\n\n" ++
+    s!"/-- The positioned tokenization of a string is unique. -/\n" ++
+    s!"theorem {moduleName}.lexes_unique \{s : String} \{ts₁ ts₂ : List (Runtime.Positioned {tokTy})}\n" ++
+    s!"    (h₁ : {moduleName}.Lexes s ts₁) (h₂ : {moduleName}.Lexes s ts₂) : ts₁ = ts₂ :=\n" ++
+    s!"  Lexer.PosLexing.unique h₁ h₂\n\n" ++
+    (match eofCtor surface with
+    | none => ""
+    | some eofTok =>
+      s!"/-- **The end-of-input token is last.** The positioned tokenization of `s` ends with\n" ++
+      s!"    `{eofTok}` at the end of `s`, and no other token is `{eofTok}` (`noEofEmit`). -/\n" ++
+      s!"theorem {moduleName}.lexes_eof_last \{s : String} \{ts : List (Runtime.Positioned {tokTy})}\n" ++
+      s!"    (h : {moduleName}.Lexes s ts) :\n" ++
+      s!"    ∃ ts0, ts = ts0 ++ [⟨{eofTok}, Runtime.Span.point s.endPos.offset⟩] ∧\n" ++
+      s!"      ∀ t ∈ ts0, t.val ≠ {eofTok} :=\n" ++
+      s!"  Lexer.PosLexing.eof_last (eof := {eofTok}) (fun t => t ≠ {eofTok})\n" ++
+      s!"    (Lexer.modeAct_emit_of_agrees {moduleName}.lexer {moduleName}.fastActs {moduleName}.fastActs_agree\n" ++
+      s!"      _ {moduleName}.noEofEmit _) h\n\n")
   let out :=
     s!"module\n" ++
     s!"-- Generated by leanparsergenerator from a .lig `%lexer` block. Do not edit.\n" ++
@@ -236,6 +374,9 @@ def generateLexerFrom (surface : Surface) (moduleName : String) :
     "public import LeanParserGenerator.Lexer.DFA\n" ++
     "public import LeanParserGenerator.Lexer.ByteScan\n" ++
     "public import LeanParserGenerator.Lexer.FastAct\n" ++
+    "public import LeanParserGenerator.Lexer.ByteAgree\n" ++
+    "public import LeanParserGenerator.Lexer.LexerSound\n" ++
+    "public import LeanParserGenerator.Lexer.Lexing\n" ++
     -- `native_decide` evaluates the DFA/flat/byte tables and the validators at the
     -- meta phase, so the modules it reduces are also `meta`-imported. The plain
     -- `public import`s above keep them available to the ordinary `cflat`/`cbyte`
@@ -245,7 +386,8 @@ def generateLexerFrom (surface : Surface) (moduleName : String) :
     "meta import LeanParserGenerator.Lexer.ByteValidator\n" ++
     "meta import LeanParserGenerator.Lexer.DFA\n" ++
     "meta import LeanParserGenerator.Lexer.ByteScan\n" ++
-    "meta import LeanParserGenerator.Lexer.FlatTokenize\n\n" ++
+    "meta import LeanParserGenerator.Lexer.FlatTokenize\n" ++
+    "meta import LeanParserGenerator.Lexer.ByteAgree\n\n" ++
     Builder.publicizeImports header ++ "\n\n" ++
     -- Large lexers (many-rule lexers) need a raised heartbeat/recursion budget for
     -- the `native_decide` validations and the big literal certificate to elaborate.
@@ -292,9 +434,9 @@ def generateLexerFrom (surface : Surface) (moduleName : String) :
     s!"theorem {moduleName}.fastActs_agree_byte :\n" ++
     s!"    Lexer.FastActs.Agrees {moduleName}.fastActs {moduleName}.cbyte.flat.base.acts :=\n" ++
     s!"  {moduleName}.fastActs_agree\n\n" ++
-    byteProofs ++
     s!"def {moduleName}.tokenizeByte (input : String) : Except Lexer.LexError (List {tokTy}) :=\n" ++
-    s!"  Lexer.tokenizeByte {moduleName}.cbyte input\n"
+    s!"  Lexer.tokenizeByte {moduleName}.cbyte input\n\n" ++
+    ((posAgree ++ noEof ++ soundBlock).dropEnd 1).toString
   return out
 
 end Emit

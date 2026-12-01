@@ -91,31 +91,34 @@ def valOf : Tok → V
 def decode : Runtime.Positioned Tok → Nat × VP :=
   Runtime.Exec.decodeWith termOf valOf
 
-def sem : Nat → List VP → VP
-  | 0, [(s_span, .v0 s), (__s1, _), (c_span, .v0 c)] => (Runtime.Span.merge s_span c_span, .v0 (Com.seq s c))
-  | 1, [(s_span, .v0 s)] => (s_span, .v0 (s))
-  | 2, [(__s0, _)] => (__s0, .v0 (Com.skip))
-  | 3, [(x_span, .v3 x), (__s1, _), (a_span, .v2 a)] => (Runtime.Span.merge x_span a_span, .v0 (Com.assign x a))
-  | 4, [(__s0, _), (b_span, .v1 b), (__s2, _), (__s3, _), (c1_span, .v0 c1), (__s5, _), (__s6, _), (__s7, _), (c2_span, .v0 c2), (__s9, _)] => (Runtime.Span.merge __s0 __s9, .v0 (Com.ite b c1 c2))
-  | 5, [(__s0, _), (b_span, .v1 b), (__s2, _), (__s3, _), (c_span, .v0 c), (__s5, _)] => (Runtime.Span.merge __s0 __s5, .v0 (Com.while b c))
-  | 6, [(b_span, .v1 b), (__s1, _), (c_span, .v1 c)] => (Runtime.Span.merge b_span c_span, .v1 (BExp.and b c))
-  | 7, [(b_span, .v1 b)] => (b_span, .v1 (b))
-  | 8, [(__s0, _)] => (__s0, .v1 (BExp.tru))
-  | 9, [(__s0, _)] => (__s0, .v1 (BExp.fls))
-  | 10, [(__s0, _), (b_span, .v1 b)] => (Runtime.Span.merge __s0 b_span, .v1 (BExp.not b))
-  | 11, [(a1_span, .v2 a1), (__s1, _), (a2_span, .v2 a2)] => (Runtime.Span.merge a1_span a2_span, .v1 (BExp.le a1 a2))
-  | 12, [(a1_span, .v2 a1), (__s1, _), (a2_span, .v2 a2)] => (Runtime.Span.merge a1_span a2_span, .v1 (BExp.eq a1 a2))
-  | 13, [(__s0, _), (b_span, .v1 b), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v1 (b))
-  | 14, [(a_span, .v2 a), (__s1, _), (t_span, .v2 t)] => (Runtime.Span.merge a_span t_span, .v2 (AExp.add a t))
-  | 15, [(a_span, .v2 a), (__s1, _), (t_span, .v2 t)] => (Runtime.Span.merge a_span t_span, .v2 (AExp.sub a t))
-  | 16, [(t_span, .v2 t)] => (t_span, .v2 (t))
-  | 17, [(t_span, .v2 t), (__s1, _), (f_span, .v2 f)] => (Runtime.Span.merge t_span f_span, .v2 (AExp.mul t f))
-  | 18, [(f_span, .v2 f)] => (f_span, .v2 (f))
-  | 19, [(__s0, _), (a_span, .v2 a), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v2 (a))
-  | 20, [(x_span, .v3 x)] => (x_span, .v2 (AExp.var x))
-  | 21, [(n_span, .v4 n)] => (n_span, .v2 (AExp.num n))
-  | 22, [x, _] => x
-  | _, _ => (Runtime.Span.dummy, .unit ())
+def semV : Nat → List Runtime.Span → List V → V
+  | 0, _, [.v0 s, _, .v0 c] => .v0 (Com.seq s c)
+  | 1, _, [.v0 s] => .v0 (s)
+  | 2, _, [_] => .v0 (Com.skip)
+  | 3, _, [.v3 x, _, .v2 a] => .v0 (Com.assign x a)
+  | 4, _, [_, .v1 b, _, _, .v0 c1, _, _, _, .v0 c2, _] => .v0 (Com.ite b c1 c2)
+  | 5, _, [_, .v1 b, _, _, .v0 c, _] => .v0 (Com.while b c)
+  | 6, _, [.v1 b, _, .v1 c] => .v1 (BExp.and b c)
+  | 7, _, [.v1 b] => .v1 (b)
+  | 8, _, [_] => .v1 (BExp.tru)
+  | 9, _, [_] => .v1 (BExp.fls)
+  | 10, _, [_, .v1 b] => .v1 (BExp.not b)
+  | 11, _, [.v2 a1, _, .v2 a2] => .v1 (BExp.le a1 a2)
+  | 12, _, [.v2 a1, _, .v2 a2] => .v1 (BExp.eq a1 a2)
+  | 13, _, [_, .v1 b, _] => .v1 (b)
+  | 14, _, [.v2 a, _, .v2 t] => .v2 (AExp.add a t)
+  | 15, _, [.v2 a, _, .v2 t] => .v2 (AExp.sub a t)
+  | 16, _, [.v2 t] => .v2 (t)
+  | 17, _, [.v2 t, _, .v2 f] => .v2 (AExp.mul t f)
+  | 18, _, [.v2 f] => .v2 (f)
+  | 19, _, [_, .v2 a, _] => .v2 (a)
+  | 20, _, [.v3 x] => .v2 (AExp.var x)
+  | 21, _, [.v4 n] => .v2 (AExp.num n)
+  | 22, _, [x, _] => x
+  | _, _, _ => .unit ()
+
+def sem : Nat → Runtime.Exec.Stack VP → List VP → VP :=
+  Runtime.Exec.spanSem semV
 
 /-- The parser stack: one cell constructor per semantic type (`cUnit` for `Unit`),
     each holding the state, the span offsets, and the unwrapped value. -/
@@ -165,6 +168,34 @@ theorem Stk.toList_ofList (l : Runtime.Exec.Stack VP) : (Stk.ofList l).toList = 
   | .c2 st _ _ _ _ => st
   | .c3 st _ _ _ _ => st
   | .c4 st _ _ _ _ => st
+
+/-- The end of the span of the top cell, byte 0 when empty (`Runtime.Exec.stackEnd`). -/
+@[inline] def Stk.endPos : Stk → String.Pos.Raw
+  | .nil => ⟨0⟩
+  | .fail _ => ⟨0⟩
+  | .cUnit _ _ e _ => e
+  | .c0 _ _ e _ _ => e
+  | .c1 _ _ e _ _ => e
+  | .c2 _ _ e _ _ => e
+  | .c3 _ _ e _ _ => e
+  | .c4 _ _ e _ _ => e
+
+/-- The top state and the end of the top cell, read with one match on the stack (an
+    empty right-hand side needs both). -/
+@[inline] def Stk.withTop (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) : Stk :=
+  match s with
+  | .nil => k start ⟨0⟩
+  | .fail _ => k start ⟨0⟩
+  | .cUnit st _ e _ => k st e
+  | .c0 st _ e _ _ => k st e
+  | .c1 st _ e _ _ => k st e
+  | .c2 st _ e _ _ => k st e
+  | .c3 st _ e _ _ => k st e
+  | .c4 st _ e _ _ => k st e
+
+theorem Stk.withTop_eq (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) :
+    Stk.withTop start s k = k (Stk.top start s) (Stk.endPos s) := by
+  cases s <;> rfl
 
 @[inline] def Stk.isFail : Stk → Bool
   | .fail _ => true
@@ -220,6 +251,7 @@ instance stackOps : Runtime.Exec.StackOps V Tok Stk where
   accept := Stk.accept
   toList := Stk.toList
   ofList := Stk.ofList
+  endPos := Stk.endPos
 
 def actionData : Array Runtime.Exec.Act :=
   #[.shift 2, .shift 4, .error, .error, .shift 5, .error, .error, .error, .error, .error, .error, .error, .error,
@@ -502,6 +534,7 @@ theorem stackLawful : stackOps.Lawful valOf flat.eof.2 where
   pushEof_eq := by intro st s; rfl
   accept_eq := by intro s; cases s <;> rfl
   toList_ofList := Stk.toList_ofList
+  endPos_eq := by intro s; cases s <;> rfl
 
 theorem fuseOK0 : Runtime.Exec.FuseOKAt stackOps flat 0 fuse0 := by
   intro stk

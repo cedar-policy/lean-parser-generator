@@ -123,4 +123,21 @@ The generated module does not state constructor coverage or synthesize reachabil
 
 ## Byte runtime
 
-`FooLexer.tokenizeByte` is the byte-oriented path. Its tables are derived from the validated flat character tables, and `byteValidatedN` checks their agreement. This path is separate from the current roundtrip theorem, which is stated about `tokenizeBare`.
+`FooLexer.tokenizeByte` is the byte-oriented path. Its tables are derived from the validated flat character tables. `byteUnicodeValidated` (`Lexer.byteValidAll`, all modes) checks their agreement at every character, and `posLexerAgrees` proves from it that `Lexer.lexPos cbyte`, the positioned byte lexer that `parseStr` pulls from, returns what `tokenize` returns (tokens and spans), or both fail. `tokenizeByte` is `lexPos` without the spans (`Lexer.tokenizeByte_eq_lexPos`), and `tokenizeByte_toOption` states `(tokenizeByte s).toOption = (tokenize s).toOption.map (List.map (·.val))`. This path is separate from the current roundtrip theorem, which is stated about `tokenizeBare`.
+
+A lexer module also emits `noEofEmit` (no rule emits the `%eof` token) when that token carries no value, and, for one mode whose rules all stay:
+
+- `tokenize_sound`: a successful `tokenize` is a maximal-munch `Lexer.Tokenization` of the input and the spec `Lexer.tokenize lexer` returns the same token values;
+- `tokenize_complete`: if the input has a maximal-munch `Lexer.Lexing` with steps `steps` (each step a rule and a length, `Lexer/Lexing.lean`), `tokenize` succeeds and its token values are `Lexer.lexingTokens lexer lexer.start input.toList steps`. `Lexer.Lexing.unique` states that the steps are determined by the input;
+- `Lexes s ts`, the positioned tokenization of `s` (`Lexer.PosLexing`): each token's span `⟨p.offset, q.offset⟩` delimits its lexeme `s.extract p q`, the maximal-munch match at `p`; a rule whose action emits nothing (a skip) consumes the bytes between two tokens; the end-of-input token has the empty span at the end. `Lexer.PosLexing.spans_ordered` states that the spans lie in the input and that each ends at or before the next starts;
+- `tokenize_iff_lexes : tokenize s = .ok ts ↔ Lexes s ts`, `lexPos_iff_lexes` (the same for the byte lexer `lexPos`, through `posLexerAgrees`), and `lexes_unique`;
+- `lexes_eof_last`, when the `%eof` token carries no value: `Lexes s ts` gives `ts = ts0 ++ [⟨EOF, Span.point s.endPos.offset⟩]` with no `EOF` in `ts0` (from `noEofEmit`). The verified module uses it to show that an accepting parse tree covers all of `ts`.
+
+`noEofEmit` is one proof per rule. A constructor application is closed by `nofun`. For a rule whose action calls a helper `h` (for example keyword folding), the proof tries two tactics in order:
+
+1. `unfold h`, split on every `match`/`if`, and close each branch by `contradiction`. Each branch must then be a constructor application. This covers Cedar's `keywordOrIdentifier`.
+2. `simp [h, d₁, …, dₙ]`, where `d₁ … dₙ` are the names after `def`/`abbrev` in `%lexerheader`, then split and close each branch by `simp_all`. This covers a helper that calls another `%lexerheader` helper, or that branches on a `let`-bound value.
+
+The second tactic only runs when the first fails, so it adds no check time to the fixture lexers. If both fail, the generated lexer does not compile. That is the case for a helper whose result comes from a lookup in a table (`List.lookup`, `Option.getD` over a list of tokens), from a `partial def`, or from a definition outside `%lexerheader`. It is also the case when a rule can emit the `%eof` token, where the lex-failure theorems are false.
+
+I looked for a decidable check on the rule actions that would replace these proofs, and did not find one. The property is `∀ s : String, tok s ≠ EOF`, a statement about every string, and a helper is an arbitrary Lean function given as source text, not data the generator or `native_decide` can evaluate on all inputs. A check on the action text could only accept the shapes the two tactics above already prove. I also tried `grind` on a scratch copy of Cedar's helper and on nested and table-lookup helpers. `grind [h, d₁, …, dₙ]` failed on the Cedar-shaped helper, the nested helper and the `Option.getD` lookup. `unfold h; grind` proved the Cedar-shaped helper, in 57 ms against 28 ms for the split proof, and adds nothing the second tactic does not cover, so it is not used.

@@ -21,8 +21,8 @@ The runtime byte tokenizer over `String.toUTF8`.
 `Lexer/ByteScan.lean` gives the `ByteDFA` and `DFA.byteScan`. This file wraps a
 `CompiledFlat` with per-mode `ByteDFA`s (`CompiledByte`) and runs the tokenizer over
 `input.toUTF8` by byte index, slicing lexemes with `ByteArray.extract` +
-`String.fromUTF8!`. It is the fast runtime path; `Lexer/ByteValidator.lean` carries
-the equivalence to the flat/spec tokenizer (in progress).
+`String.fromUTF8!`. It is the fast runtime path; `Lexer/ByteAgree.lean` proves the
+positioned form `lexPos` equal to the positioned flat tokenizer.
 -/
 public import LeanParserGenerator.Lexer.ByteScan
 public import LeanParserGenerator.Lexer.FlatTokenize
@@ -161,5 +161,43 @@ theorem lexPosAux_acc (cb : CompiledByte Tok) (bytes : ByteArray) :
             simp only []
             rw [ih _ _ _ (⟨tok, _⟩ :: acc), ih _ _ _ [⟨tok, _⟩]]
             cases lexPosAux cb bytes fuel endi endi _ [] <;> simp [Except.map]
+
+/-! ### The bare byte tokenizer is `lexPos` without spans -/
+
+theorem tokenizeByteAux_eq_lexPosAux (cb : CompiledByte Tok) (bytes : ByteArray) :
+    ∀ (fuel i cpos : Nat) (stack : List Nat) (acc : List (Runtime.Positioned Tok)),
+      tokenizeByteAux cb bytes fuel i cpos stack (acc.map (·.val)) =
+        (lexPosAux cb bytes fuel i cpos stack acc).map (List.map (·.val)) := by
+  intro fuel
+  induction fuel with
+  | zero => intro i cpos stack acc; rfl
+  | succ fuel ih =>
+    intro i cpos stack acc
+    unfold tokenizeByteAux lexPosAux
+    by_cases hi : i ≥ bytes.size
+    · simp only [hi, ite_true]
+      rcases stack with _ | ⟨a, _ | ⟨c, t⟩⟩
+      · rfl
+      · cases cb.flat.base.eofToken with
+        | none => simp [Except.map, List.map_reverse]
+        | some tok => simp [Except.map, List.map_reverse]
+      · rfl
+    · simp only [hi, ite_false]
+      cases hs : DFA.byteScan (cb.bytes.getD (stack.headD cb.flat.base.start) default) bytes i with
+      | none => rfl
+      | some r =>
+        obtain ⟨rule, endi⟩ := r
+        by_cases he : endi ≤ i
+        · simp only [he, ite_true]; rfl
+        · simp only [he, ite_false]
+          cases hem : (((cb.flat.base.acts.getD (stack.headD cb.flat.base.start) #[]).getD rule
+              (fun _ => {})) _).emit with
+          | none => exact ih _ _ _ _
+          | some tok => exact ih _ _ _ (⟨tok, _⟩ :: acc)
+
+/-- `tokenizeByte` returns the token values of `lexPos`, and the same error. -/
+theorem tokenizeByte_eq_lexPos (cb : CompiledByte Tok) (input : String) :
+    tokenizeByte cb input = (lexPos cb input).map (List.map (·.val)) :=
+  tokenizeByteAux_eq_lexPosAux cb input.toUTF8 _ 0 0 _ []
 
 end Lexer

@@ -16,6 +16,8 @@ public import LeanParserGenerator.Runtime.Complete
 
 public import LeanParserGenerator.Runtime.GrammarView
 
+public import LeanParserGenerator.Runtime.SpanGrammar
+
 meta import LeanParserGenerator.Runtime.Validator.Safe
 
 meta import LeanParserGenerator.Runtime.Validator.Complete
@@ -42,6 +44,8 @@ open Runtime
 set_option maxRecDepth 1000000
 
 set_option maxHeartbeats 40000000
+
+set_option linter.unusedVariables false
 
 namespace ImpVerified
 
@@ -150,40 +154,40 @@ def verifiedGrammarView : Runtime.VerifiedGrammarView :=
     augmentedNonterminal := 7
     augmentedProduction := 22 }
 
-def semTbl : List (Σ T : Type, T → ImpParser.VP) := [
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(String : Type), fun v => (Runtime.Span.dummy, .v3 v)⟩,
-  ⟨(Int : Type), fun v => (Runtime.Span.dummy, .v4 v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Com : Type), fun v => (Runtime.Span.dummy, .v0 v)⟩,
-  ⟨(Com : Type), fun v => (Runtime.Span.dummy, .v0 v)⟩,
-  ⟨(BExp : Type), fun v => (Runtime.Span.dummy, .v1 v)⟩,
-  ⟨(BExp : Type), fun v => (Runtime.Span.dummy, .v1 v)⟩,
-  ⟨(AExp : Type), fun v => (Runtime.Span.dummy, .v2 v)⟩,
-  ⟨(AExp : Type), fun v => (Runtime.Span.dummy, .v2 v)⟩,
-  ⟨(AExp : Type), fun v => (Runtime.Span.dummy, .v2 v)⟩,
-  ⟨(Com : Type), fun v => (Runtime.Span.dummy, .v0 v)⟩]
+def semTbl : List (Σ T : Type, T → ImpParser.V) := [
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(String : Type), fun v => .v3 v⟩,
+  ⟨(Int : Type), fun v => .v4 v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Com : Type), fun v => .v0 v⟩,
+  ⟨(Com : Type), fun v => .v0 v⟩,
+  ⟨(BExp : Type), fun v => .v1 v⟩,
+  ⟨(BExp : Type), fun v => .v1 v⟩,
+  ⟨(AExp : Type), fun v => .v2 v⟩,
+  ⟨(AExp : Type), fun v => .v2 v⟩,
+  ⟨(AExp : Type), fun v => .v2 v⟩,
+  ⟨(Com : Type), fun v => .v0 v⟩]
 
-def semDefault : Σ T : Type, T → ImpParser.VP := ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩
+def semDefault : Σ T : Type, T → ImpParser.V := ⟨(Unit : Type), fun v => .unit v⟩
 
 def symIdx : Symbol Terminal NonTerminal → Nat
   | .T t => t.val
@@ -192,79 +196,79 @@ def symIdx : Symbol Terminal NonTerminal → Nat
 abbrev semT' (s : Symbol Terminal NonTerminal) : Type :=
   (semTbl.getD (symIdx s) semDefault).1
 
-def box : (pr : NonTerminal × List (Symbol Terminal NonTerminal)) → (act : arrowsRight (semT' (.NT pr.1)) (pr.2.map semT')) → ((pr : NonTerminal × List (Symbol Terminal NonTerminal)) × arrowsRight (semT' (.NT pr.1)) (pr.2.map semT')) :=
+def box : (pr : NonTerminal × List (Symbol Terminal NonTerminal)) → (act : List Runtime.Span → arrowsRight (semT' (.NT pr.1)) (pr.2.map semT')) → ((pr : NonTerminal × List (Symbol Terminal NonTerminal)) × (List Runtime.Span → arrowsRight (semT' (.NT pr.1)) (pr.2.map semT'))) :=
   fun pr act => ⟨pr, act⟩
 
-def semanticAction0 : arrowsRight (semT' (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨0, of_decide_eq_true rfl⟩, Symbol.T ⟨11, of_decide_eq_true rfl⟩, Symbol.NT ⟨1, of_decide_eq_true rfl⟩].map semT') :=
-  fun (c : Com) (_ : Unit) (s : Com) => (Com.seq s c)
+def semanticAction0 : List Runtime.Span → arrowsRight (semT' (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨0, of_decide_eq_true rfl⟩, Symbol.T ⟨11, of_decide_eq_true rfl⟩, Symbol.NT ⟨1, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (c : Com) (_ : Unit) (s : Com) => (Com.seq s c)
 
-def semanticAction1 : arrowsRight (semT' (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨1, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Com) => (s)
+def semanticAction1 : List Runtime.Span → arrowsRight (semT' (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨1, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Com) => (s)
 
-def semanticAction2 : arrowsRight (semT' (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨0, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (Com.skip)
+def semanticAction2 : List Runtime.Span → arrowsRight (semT' (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨0, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (Com.skip)
 
-def semanticAction3 : arrowsRight (semT' (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.T ⟨19, of_decide_eq_true rfl⟩].map semT') :=
-  fun (a : AExp) (_ : Unit) (x : String) => (Com.assign x a)
+def semanticAction3 : List Runtime.Span → arrowsRight (semT' (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨10, of_decide_eq_true rfl⟩, Symbol.T ⟨19, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (a : AExp) (_ : Unit) (x : String) => (Com.assign x a)
 
-def semanticAction4 : arrowsRight (semT' (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨13, of_decide_eq_true rfl⟩, Symbol.NT ⟨0, of_decide_eq_true rfl⟩, Symbol.T ⟨12, of_decide_eq_true rfl⟩, Symbol.T ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨13, of_decide_eq_true rfl⟩, Symbol.NT ⟨0, of_decide_eq_true rfl⟩, Symbol.T ⟨12, of_decide_eq_true rfl⟩, Symbol.T ⟨2, of_decide_eq_true rfl⟩, Symbol.NT ⟨2, of_decide_eq_true rfl⟩, Symbol.T ⟨1, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (c2 : Com) (_ : Unit) (_ : Unit) (_ : Unit) (c1 : Com) (_ : Unit) (_ : Unit) (b : BExp) (_ : Unit) => (Com.ite b c1 c2)
+def semanticAction4 : List Runtime.Span → arrowsRight (semT' (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨13, of_decide_eq_true rfl⟩, Symbol.NT ⟨0, of_decide_eq_true rfl⟩, Symbol.T ⟨12, of_decide_eq_true rfl⟩, Symbol.T ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨13, of_decide_eq_true rfl⟩, Symbol.NT ⟨0, of_decide_eq_true rfl⟩, Symbol.T ⟨12, of_decide_eq_true rfl⟩, Symbol.T ⟨2, of_decide_eq_true rfl⟩, Symbol.NT ⟨2, of_decide_eq_true rfl⟩, Symbol.T ⟨1, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (c2 : Com) (_ : Unit) (_ : Unit) (_ : Unit) (c1 : Com) (_ : Unit) (_ : Unit) (b : BExp) (_ : Unit) => (Com.ite b c1 c2)
 
-def semanticAction5 : arrowsRight (semT' (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨13, of_decide_eq_true rfl⟩, Symbol.NT ⟨0, of_decide_eq_true rfl⟩, Symbol.T ⟨12, of_decide_eq_true rfl⟩, Symbol.T ⟨5, of_decide_eq_true rfl⟩, Symbol.NT ⟨2, of_decide_eq_true rfl⟩, Symbol.T ⟨4, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (c : Com) (_ : Unit) (_ : Unit) (b : BExp) (_ : Unit) => (Com.while b c)
+def semanticAction5 : List Runtime.Span → arrowsRight (semT' (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨13, of_decide_eq_true rfl⟩, Symbol.NT ⟨0, of_decide_eq_true rfl⟩, Symbol.T ⟨12, of_decide_eq_true rfl⟩, Symbol.T ⟨5, of_decide_eq_true rfl⟩, Symbol.NT ⟨2, of_decide_eq_true rfl⟩, Symbol.T ⟨4, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (c : Com) (_ : Unit) (_ : Unit) (b : BExp) (_ : Unit) => (Com.while b c)
 
-def semanticAction6 : arrowsRight (semT' (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨2, of_decide_eq_true rfl⟩, Symbol.T ⟨9, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩].map semT') :=
-  fun (c : BExp) (_ : Unit) (b : BExp) => (BExp.and b c)
+def semanticAction6 : List Runtime.Span → arrowsRight (semT' (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨2, of_decide_eq_true rfl⟩, Symbol.T ⟨9, of_decide_eq_true rfl⟩, Symbol.NT ⟨3, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (c : BExp) (_ : Unit) (b : BExp) => (BExp.and b c)
 
-def semanticAction7 : arrowsRight (semT' (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨3, of_decide_eq_true rfl⟩].map semT') :=
-  fun (b : BExp) => (b)
+def semanticAction7 : List Runtime.Span → arrowsRight (semT' (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨3, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (b : BExp) => (b)
 
-def semanticAction8 : arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨6, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (BExp.tru)
+def semanticAction8 : List Runtime.Span → arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨6, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (BExp.tru)
 
-def semanticAction9 : arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨7, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (BExp.fls)
+def semanticAction9 : List Runtime.Span → arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨7, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (BExp.fls)
 
-def semanticAction10 : arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩].map semT') :=
-  fun (b : BExp) (_ : Unit) => (BExp.not b)
+def semanticAction10 : List Runtime.Span → arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨3, of_decide_eq_true rfl⟩, Symbol.T ⟨8, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (b : BExp) (_ : Unit) => (BExp.not b)
 
-def semanticAction11 : arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨17, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩].map semT') :=
-  fun (a2 : AExp) (_ : Unit) (a1 : AExp) => (BExp.le a1 a2)
+def semanticAction11 : List Runtime.Span → arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨17, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (a2 : AExp) (_ : Unit) (a1 : AExp) => (BExp.le a1 a2)
 
-def semanticAction12 : arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨18, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩].map semT') :=
-  fun (a2 : AExp) (_ : Unit) (a1 : AExp) => (BExp.eq a1 a2)
+def semanticAction12 : List Runtime.Span → arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨18, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (a2 : AExp) (_ : Unit) (a1 : AExp) => (BExp.eq a1 a2)
 
-def semanticAction13 : arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨13, of_decide_eq_true rfl⟩, Symbol.NT ⟨2, of_decide_eq_true rfl⟩, Symbol.T ⟨12, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (b : BExp) (_ : Unit) => (b)
+def semanticAction13 : List Runtime.Span → arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨13, of_decide_eq_true rfl⟩, Symbol.NT ⟨2, of_decide_eq_true rfl⟩, Symbol.T ⟨12, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (b : BExp) (_ : Unit) => (b)
 
-def semanticAction14 : arrowsRight (semT' (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩, Symbol.T ⟨14, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩].map semT') :=
-  fun (t : AExp) (_ : Unit) (a : AExp) => (AExp.add a t)
+def semanticAction14 : List Runtime.Span → arrowsRight (semT' (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩, Symbol.T ⟨14, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (t : AExp) (_ : Unit) (a : AExp) => (AExp.add a t)
 
-def semanticAction15 : arrowsRight (semT' (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩, Symbol.T ⟨15, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩].map semT') :=
-  fun (t : AExp) (_ : Unit) (a : AExp) => (AExp.sub a t)
+def semanticAction15 : List Runtime.Span → arrowsRight (semT' (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩, Symbol.T ⟨15, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (t : AExp) (_ : Unit) (a : AExp) => (AExp.sub a t)
 
-def semanticAction16 : arrowsRight (semT' (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
-  fun (t : AExp) => (t)
+def semanticAction16 : List Runtime.Span → arrowsRight (semT' (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (t : AExp) => (t)
 
-def semanticAction17 : arrowsRight (semT' (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨6, of_decide_eq_true rfl⟩, Symbol.T ⟨16, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
-  fun (f : AExp) (_ : Unit) (t : AExp) => (AExp.mul t f)
+def semanticAction17 : List Runtime.Span → arrowsRight (semT' (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨6, of_decide_eq_true rfl⟩, Symbol.T ⟨16, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (f : AExp) (_ : Unit) (t : AExp) => (AExp.mul t f)
 
-def semanticAction18 : arrowsRight (semT' (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨6, of_decide_eq_true rfl⟩].map semT') :=
-  fun (f : AExp) => (f)
+def semanticAction18 : List Runtime.Span → arrowsRight (semT' (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨6, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (f : AExp) => (f)
 
-def semanticAction19 : arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨13, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨12, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (a : AExp) (_ : Unit) => (a)
+def semanticAction19 : List Runtime.Span → arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨13, of_decide_eq_true rfl⟩, Symbol.NT ⟨4, of_decide_eq_true rfl⟩, Symbol.T ⟨12, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (a : AExp) (_ : Unit) => (a)
 
-def semanticAction20 : arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨19, of_decide_eq_true rfl⟩].map semT') :=
-  fun (x : String) => (AExp.var x)
+def semanticAction20 : List Runtime.Span → arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨19, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (x : String) => (AExp.var x)
 
-def semanticAction21 : arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨20, of_decide_eq_true rfl⟩].map semT') :=
-  fun (n : Int) => (AExp.num n)
+def semanticAction21 : List Runtime.Span → arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨20, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (n : Int) => (AExp.num n)
 
-def semanticAction22 : arrowsRight (semT' (.NT (⟨7, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨22, of_decide_eq_true rfl⟩, Symbol.NT ⟨0, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) x => x
+def semanticAction22 : List Runtime.Span → arrowsRight (semT' (.NT (⟨7, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨22, of_decide_eq_true rfl⟩, Symbol.NT ⟨0, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) (_ : Unit) x => x
 
-def prodContents' : Production → (pr : NonTerminal × List (Symbol Terminal NonTerminal)) × arrowsRight (semT' (.NT pr.1)) (pr.2.map semT')
+def prodContents' : Production → (pr : NonTerminal × List (Symbol Terminal NonTerminal)) × (List Runtime.Span → arrowsRight (semT' (.NT pr.1)) (pr.2.map semT'))
   | ⟨0, _⟩ => box ((⟨0, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.NT ⟨0, of_decide_eq_true rfl⟩, Symbol.T ⟨11, of_decide_eq_true rfl⟩, Symbol.NT ⟨1, of_decide_eq_true rfl⟩]) semanticAction0
   | ⟨1, _⟩ => box ((⟨0, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.NT ⟨1, of_decide_eq_true rfl⟩]) semanticAction1
   | ⟨2, _⟩ => box ((⟨1, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.T ⟨0, of_decide_eq_true rfl⟩]) semanticAction2
@@ -296,7 +300,7 @@ def prodLhs' : Production → NonTerminal :=
 def prodRhsRev' : Production → List (Symbol Terminal NonTerminal) :=
   fun p => (prodContents' p).1.2
 
-def prodAction' : (p : Production) → arrowsRight (semT' (.NT (prodLhs' p))) ((prodRhsRev' p).map semT') :=
+def prodAction' : (p : Production) → List Runtime.Span → arrowsRight (semT' (.NT (prodLhs' p))) ((prodRhsRev' p).map semT') :=
   fun p => (prodContents' p).2
 
 def tokenName' : Tok → String
@@ -378,224 +382,254 @@ def tokenSem' : (tok : Tok) → semT' (.T (tokenTerm' tok))
   prodLhs := prodLhs'
   prodRhsRev := prodRhsRev'
 
-instance grammarInst : Grammar := { sigInst with
+instance spanGrammarInst : SpanGrammar := { sigInst with
   semT := semT'
   prodAction := prodAction'
-  Token := Tok
+  Tok := Tok
   tokenTerm := tokenTerm'
   tokenSem := tokenSem' }
 
+instance grammarInst : Grammar := SpanGrammar.toGrammar (SG := spanGrammarInst)
+
 /-- Terminal parse tree for `SKIP` with its concrete grammar index. -/
-noncomputable def parseTreeTokenSKIP :
+noncomputable def parseTreeTokenSKIP
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨0, of_decide_eq_true rfl⟩ : Terminal)) [Tok.SKIP] :=
+      (.T (⟨0, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.SKIP, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.SKIP))
+    (.terminal (G := grammarInst) (⟨Tok.SKIP, span⟩))
 
 /-- Terminal parse tree for `IF` with its concrete grammar index. -/
-noncomputable def parseTreeTokenIF :
+noncomputable def parseTreeTokenIF
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨1, of_decide_eq_true rfl⟩ : Terminal)) [Tok.IF] :=
+      (.T (⟨1, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.IF, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.IF))
+    (.terminal (G := grammarInst) (⟨Tok.IF, span⟩))
 
 /-- Terminal parse tree for `THEN` with its concrete grammar index. -/
-noncomputable def parseTreeTokenTHEN :
+noncomputable def parseTreeTokenTHEN
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨2, of_decide_eq_true rfl⟩ : Terminal)) [Tok.THEN] :=
+      (.T (⟨2, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.THEN, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.THEN))
+    (.terminal (G := grammarInst) (⟨Tok.THEN, span⟩))
 
 /-- Terminal parse tree for `ELSE` with its concrete grammar index. -/
-noncomputable def parseTreeTokenELSE :
+noncomputable def parseTreeTokenELSE
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨3, of_decide_eq_true rfl⟩ : Terminal)) [Tok.ELSE] :=
+      (.T (⟨3, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.ELSE, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.ELSE))
+    (.terminal (G := grammarInst) (⟨Tok.ELSE, span⟩))
 
 /-- Terminal parse tree for `WHILE` with its concrete grammar index. -/
-noncomputable def parseTreeTokenWHILE :
+noncomputable def parseTreeTokenWHILE
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨4, of_decide_eq_true rfl⟩ : Terminal)) [Tok.WHILE] :=
+      (.T (⟨4, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.WHILE, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.WHILE))
+    (.terminal (G := grammarInst) (⟨Tok.WHILE, span⟩))
 
 /-- Terminal parse tree for `DO` with its concrete grammar index. -/
-noncomputable def parseTreeTokenDO :
+noncomputable def parseTreeTokenDO
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨5, of_decide_eq_true rfl⟩ : Terminal)) [Tok.DO] :=
+      (.T (⟨5, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.DO, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.DO))
+    (.terminal (G := grammarInst) (⟨Tok.DO, span⟩))
 
 /-- Terminal parse tree for `TRUE` with its concrete grammar index. -/
-noncomputable def parseTreeTokenTRUE :
+noncomputable def parseTreeTokenTRUE
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨6, of_decide_eq_true rfl⟩ : Terminal)) [Tok.TRUE] :=
+      (.T (⟨6, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.TRUE, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.TRUE))
+    (.terminal (G := grammarInst) (⟨Tok.TRUE, span⟩))
 
 /-- Terminal parse tree for `FALSE` with its concrete grammar index. -/
-noncomputable def parseTreeTokenFALSE :
+noncomputable def parseTreeTokenFALSE
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨7, of_decide_eq_true rfl⟩ : Terminal)) [Tok.FALSE] :=
+      (.T (⟨7, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.FALSE, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.FALSE))
+    (.terminal (G := grammarInst) (⟨Tok.FALSE, span⟩))
 
 /-- Terminal parse tree for `NOT` with its concrete grammar index. -/
-noncomputable def parseTreeTokenNOT :
+noncomputable def parseTreeTokenNOT
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨8, of_decide_eq_true rfl⟩ : Terminal)) [Tok.NOT] :=
+      (.T (⟨8, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.NOT, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.NOT))
+    (.terminal (G := grammarInst) (⟨Tok.NOT, span⟩))
 
 /-- Terminal parse tree for `AND` with its concrete grammar index. -/
-noncomputable def parseTreeTokenAND :
+noncomputable def parseTreeTokenAND
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨9, of_decide_eq_true rfl⟩ : Terminal)) [Tok.AND] :=
+      (.T (⟨9, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.AND, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.AND))
+    (.terminal (G := grammarInst) (⟨Tok.AND, span⟩))
 
 /-- Terminal parse tree for `ASSIGN` with its concrete grammar index. -/
-noncomputable def parseTreeTokenASSIGN :
+noncomputable def parseTreeTokenASSIGN
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨10, of_decide_eq_true rfl⟩ : Terminal)) [Tok.ASSIGN] :=
+      (.T (⟨10, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.ASSIGN, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.ASSIGN))
+    (.terminal (G := grammarInst) (⟨Tok.ASSIGN, span⟩))
 
 /-- Terminal parse tree for `SEMI` with its concrete grammar index. -/
-noncomputable def parseTreeTokenSEMI :
+noncomputable def parseTreeTokenSEMI
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨11, of_decide_eq_true rfl⟩ : Terminal)) [Tok.SEMI] :=
+      (.T (⟨11, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.SEMI, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.SEMI))
+    (.terminal (G := grammarInst) (⟨Tok.SEMI, span⟩))
 
 /-- Terminal parse tree for `LPAR` with its concrete grammar index. -/
-noncomputable def parseTreeTokenLPAR :
+noncomputable def parseTreeTokenLPAR
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨12, of_decide_eq_true rfl⟩ : Terminal)) [Tok.LPAR] :=
+      (.T (⟨12, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.LPAR, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.LPAR))
+    (.terminal (G := grammarInst) (⟨Tok.LPAR, span⟩))
 
 /-- Terminal parse tree for `RPAR` with its concrete grammar index. -/
-noncomputable def parseTreeTokenRPAR :
+noncomputable def parseTreeTokenRPAR
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨13, of_decide_eq_true rfl⟩ : Terminal)) [Tok.RPAR] :=
+      (.T (⟨13, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.RPAR, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.RPAR))
+    (.terminal (G := grammarInst) (⟨Tok.RPAR, span⟩))
 
 /-- Terminal parse tree for `PLUS` with its concrete grammar index. -/
-noncomputable def parseTreeTokenPLUS :
+noncomputable def parseTreeTokenPLUS
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨14, of_decide_eq_true rfl⟩ : Terminal)) [Tok.PLUS] :=
+      (.T (⟨14, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.PLUS, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.PLUS))
+    (.terminal (G := grammarInst) (⟨Tok.PLUS, span⟩))
 
 /-- Terminal parse tree for `MINUS` with its concrete grammar index. -/
-noncomputable def parseTreeTokenMINUS :
+noncomputable def parseTreeTokenMINUS
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨15, of_decide_eq_true rfl⟩ : Terminal)) [Tok.MINUS] :=
+      (.T (⟨15, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.MINUS, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.MINUS))
+    (.terminal (G := grammarInst) (⟨Tok.MINUS, span⟩))
 
 /-- Terminal parse tree for `TIMES` with its concrete grammar index. -/
-noncomputable def parseTreeTokenTIMES :
+noncomputable def parseTreeTokenTIMES
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨16, of_decide_eq_true rfl⟩ : Terminal)) [Tok.TIMES] :=
+      (.T (⟨16, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.TIMES, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.TIMES))
+    (.terminal (G := grammarInst) (⟨Tok.TIMES, span⟩))
 
 /-- Terminal parse tree for `LE` with its concrete grammar index. -/
-noncomputable def parseTreeTokenLE :
+noncomputable def parseTreeTokenLE
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨17, of_decide_eq_true rfl⟩ : Terminal)) [Tok.LE] :=
+      (.T (⟨17, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.LE, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.LE))
+    (.terminal (G := grammarInst) (⟨Tok.LE, span⟩))
 
 /-- Terminal parse tree for `EQ` with its concrete grammar index. -/
-noncomputable def parseTreeTokenEQ :
+noncomputable def parseTreeTokenEQ
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨18, of_decide_eq_true rfl⟩ : Terminal)) [Tok.EQ] :=
+      (.T (⟨18, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.EQ, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.EQ))
+    (.terminal (G := grammarInst) (⟨Tok.EQ, span⟩))
 
 /-- Terminal parse tree for `ID` with its concrete grammar index. -/
 noncomputable def parseTreeTokenID
-    (value : String) :
+    (value : String)
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨19, of_decide_eq_true rfl⟩ : Terminal)) [Tok.ID value] :=
+      (.T (⟨19, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.ID value, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.ID value))
+    (.terminal (G := grammarInst) (⟨Tok.ID value, span⟩))
 
 /-- Terminal parse tree for `NUM` with its concrete grammar index. -/
 noncomputable def parseTreeTokenNUM
-    (value : Int) :
+    (value : Int)
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨20, of_decide_eq_true rfl⟩ : Terminal)) [Tok.NUM value] :=
+      (.T (⟨20, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.NUM value, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.NUM value))
+    (.terminal (G := grammarInst) (⟨Tok.NUM value, span⟩))
 
 /-- Terminal parse tree for `EOF` with its concrete grammar index. -/
-noncomputable def parseTreeTokenEOF :
+noncomputable def parseTreeTokenEOF
+    (span : Runtime.Span := Runtime.Span.dummy) :
     Grammar.ParseTree (G := grammarInst)
-      (.T (⟨22, of_decide_eq_true rfl⟩ : Terminal)) [Tok.EOF] :=
+      (.T (⟨22, of_decide_eq_true rfl⟩ : Terminal)) [(⟨Tok.EOF, span⟩ : Runtime.Positioned Tok)] :=
   Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)
-    (.terminal (G := grammarInst) (Tok.EOF))
+    (.terminal (G := grammarInst) (⟨Tok.EOF, span⟩))
 
 /-- Parse-tree constructor for production 0, in source RHS order. -/
 noncomputable def parseTreeProduction0
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
+      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal))
-      (word0 ++ [Tok.SEMI] ++ word2) :=
-  .nonTerminal (G := grammarInst) (⟨0, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenSEMI))) (tree2))
+      ((word0 ++ [Tok.SEMI] ++ word2).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨0, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenSEMI))) (tree2)))
 
 @[simp] theorem parseTreeProduction0_sem
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
-    Grammar.ptSem (parseTreeProduction0 tree0 tree2) = semanticAction0 (Grammar.ptSem tree2) (()) (Grammar.ptSem tree0) := by
+      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction0 tree0 tree2) = semanticAction0 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenSEMI))) (tree2))) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ word0.map Runtime.Positioned.dummy ++ [Runtime.Positioned.dummy (Tok.SEMI)])) tree2) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)))) tree0) := by
   unfold parseTreeProduction0
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 1, in source RHS order. -/
 noncomputable def parseTreeProduction1
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal)) word0) :
+      (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal))
-      (word0) :=
-  .nonTerminal (G := grammarInst) (⟨1, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) (tree0))
+      ((word0).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨1, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) (tree0)))
 
 @[simp] theorem parseTreeProduction1_sem
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal)) word0) :
-    Grammar.ptSem (parseTreeProduction1 tree0) = semanticAction1 (Grammar.ptSem tree0) := by
+      (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction1 tree0) = semanticAction1 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.nil) (tree0))) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)))) tree0) := by
   unfold parseTreeProduction1
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 2, in source RHS order. -/
 noncomputable def parseTreeProduction2 :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))
-      ([Tok.SKIP]) :=
-  .nonTerminal (G := grammarInst) (⟨2, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) ((parseTreeTokenSKIP)))
+      (([Tok.SKIP]).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨2, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) ((parseTreeTokenSKIP))))
 
-@[simp] theorem parseTreeProduction2_sem :
-    Grammar.ptSem (parseTreeProduction2) = semanticAction2 (()) := by
+@[simp] theorem parseTreeProduction2_sem
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction2) = semanticAction2 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.nil) ((parseTreeTokenSKIP)))) (()) := by
   unfold parseTreeProduction2
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 3, in source RHS order. -/
@@ -603,366 +637,400 @@ noncomputable def parseTreeProduction3
     (value0 : String)
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))
-      ([Tok.ID value0] ++ [Tok.ASSIGN] ++ word2) :=
-  .nonTerminal (G := grammarInst) (⟨3, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) ((parseTreeTokenID value0))) ((parseTreeTokenASSIGN))) (tree2))
+      (([Tok.ID value0] ++ [Tok.ASSIGN] ++ word2).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨3, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) ((parseTreeTokenID value0))) ((parseTreeTokenASSIGN))) (tree2)))
 
 @[simp] theorem parseTreeProduction3_sem
     (value0 : String)
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
-    Grammar.ptSem (parseTreeProduction3 value0 tree2) = semanticAction3 (Grammar.ptSem tree2) (()) (value0) := by
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction3 value0 tree2) = semanticAction3 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.cons (.nil) ((parseTreeTokenID value0))) ((parseTreeTokenASSIGN))) (tree2))) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ [Runtime.Positioned.dummy (Tok.ID value0)] ++ [Runtime.Positioned.dummy (Tok.ASSIGN)])) tree2) (()) (value0) := by
   unfold parseTreeProduction3
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 4, in source RHS order. -/
 noncomputable def parseTreeProduction4
     {word1 : List Tok}
     (tree1 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) word1)
+      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) (word1.map Runtime.Positioned.dummy))
     {word4 : List Tok}
     (tree4 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) word4)
+      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) (word4.map Runtime.Positioned.dummy))
     {word8 : List Tok}
     (tree8 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) word8) :
+      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) (word8.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))
-      ([Tok.IF] ++ word1 ++ [Tok.THEN] ++ [Tok.LPAR] ++ word4 ++ [Tok.RPAR] ++ [Tok.ELSE] ++ [Tok.LPAR] ++ word8 ++ [Tok.RPAR]) :=
-  .nonTerminal (G := grammarInst) (⟨4, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.cons (.cons (.cons (.cons (.cons (.cons (.cons (.nil) ((parseTreeTokenIF))) (tree1)) ((parseTreeTokenTHEN))) ((parseTreeTokenLPAR))) (tree4)) ((parseTreeTokenRPAR))) ((parseTreeTokenELSE))) ((parseTreeTokenLPAR))) (tree8)) ((parseTreeTokenRPAR)))
+      (([Tok.IF] ++ word1 ++ [Tok.THEN] ++ [Tok.LPAR] ++ word4 ++ [Tok.RPAR] ++ [Tok.ELSE] ++ [Tok.LPAR] ++ word8 ++ [Tok.RPAR]).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨4, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.cons (.cons (.cons (.cons (.cons (.cons (.cons (.nil) ((parseTreeTokenIF))) (tree1)) ((parseTreeTokenTHEN))) ((parseTreeTokenLPAR))) (tree4)) ((parseTreeTokenRPAR))) ((parseTreeTokenELSE))) ((parseTreeTokenLPAR))) (tree8)) ((parseTreeTokenRPAR))))
 
 @[simp] theorem parseTreeProduction4_sem
     {word1 : List Tok}
     (tree1 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) word1)
+      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) (word1.map Runtime.Positioned.dummy))
     {word4 : List Tok}
     (tree4 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) word4)
+      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) (word4.map Runtime.Positioned.dummy))
     {word8 : List Tok}
     (tree8 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) word8) :
-    Grammar.ptSem (parseTreeProduction4 tree1 tree4 tree8) = semanticAction4 (()) (Grammar.ptSem tree8) (()) (()) (()) (Grammar.ptSem tree4) (()) (()) (Grammar.ptSem tree1) (()) := by
+      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) (word8.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction4 tree1 tree4 tree8) = semanticAction4 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.cons (.cons (.cons (.cons (.cons (.cons (.cons (.cons (.nil) ((parseTreeTokenIF))) (tree1)) ((parseTreeTokenTHEN))) ((parseTreeTokenLPAR))) (tree4)) ((parseTreeTokenRPAR))) ((parseTreeTokenELSE))) ((parseTreeTokenLPAR))) (tree8)) ((parseTreeTokenRPAR)))) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ [Runtime.Positioned.dummy (Tok.IF)] ++ word1.map Runtime.Positioned.dummy ++ [Runtime.Positioned.dummy (Tok.THEN)] ++ [Runtime.Positioned.dummy (Tok.LPAR)] ++ word4.map Runtime.Positioned.dummy ++ [Runtime.Positioned.dummy (Tok.RPAR)] ++ [Runtime.Positioned.dummy (Tok.ELSE)] ++ [Runtime.Positioned.dummy (Tok.LPAR)])) tree8) (()) (()) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ [Runtime.Positioned.dummy (Tok.IF)] ++ word1.map Runtime.Positioned.dummy ++ [Runtime.Positioned.dummy (Tok.THEN)] ++ [Runtime.Positioned.dummy (Tok.LPAR)])) tree4) (()) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ [Runtime.Positioned.dummy (Tok.IF)])) tree1) (()) := by
   unfold parseTreeProduction4
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 5, in source RHS order. -/
 noncomputable def parseTreeProduction5
     {word1 : List Tok}
     (tree1 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) word1)
+      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) (word1.map Runtime.Positioned.dummy))
     {word4 : List Tok}
     (tree4 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) word4) :
+      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) (word4.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))
-      ([Tok.WHILE] ++ word1 ++ [Tok.DO] ++ [Tok.LPAR] ++ word4 ++ [Tok.RPAR]) :=
-  .nonTerminal (G := grammarInst) (⟨5, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.cons (.cons (.cons (.nil) ((parseTreeTokenWHILE))) (tree1)) ((parseTreeTokenDO))) ((parseTreeTokenLPAR))) (tree4)) ((parseTreeTokenRPAR)))
+      (([Tok.WHILE] ++ word1 ++ [Tok.DO] ++ [Tok.LPAR] ++ word4 ++ [Tok.RPAR]).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨5, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.cons (.cons (.cons (.nil) ((parseTreeTokenWHILE))) (tree1)) ((parseTreeTokenDO))) ((parseTreeTokenLPAR))) (tree4)) ((parseTreeTokenRPAR))))
 
 @[simp] theorem parseTreeProduction5_sem
     {word1 : List Tok}
     (tree1 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) word1)
+      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) (word1.map Runtime.Positioned.dummy))
     {word4 : List Tok}
     (tree4 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) word4) :
-    Grammar.ptSem (parseTreeProduction5 tree1 tree4) = semanticAction5 (()) (Grammar.ptSem tree4) (()) (()) (Grammar.ptSem tree1) (()) := by
+      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) (word4.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction5 tree1 tree4) = semanticAction5 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.cons (.cons (.cons (.cons (.nil) ((parseTreeTokenWHILE))) (tree1)) ((parseTreeTokenDO))) ((parseTreeTokenLPAR))) (tree4)) ((parseTreeTokenRPAR)))) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ [Runtime.Positioned.dummy (Tok.WHILE)] ++ word1.map Runtime.Positioned.dummy ++ [Runtime.Positioned.dummy (Tok.DO)] ++ [Runtime.Positioned.dummy (Tok.LPAR)])) tree4) (()) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ [Runtime.Positioned.dummy (Tok.WHILE)])) tree1) (()) := by
   unfold parseTreeProduction5
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 6, in source RHS order. -/
 noncomputable def parseTreeProduction6
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
+      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal))
-      (word0 ++ [Tok.AND] ++ word2) :=
-  .nonTerminal (G := grammarInst) (⟨6, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenAND))) (tree2))
+      ((word0 ++ [Tok.AND] ++ word2).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨6, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenAND))) (tree2)))
 
 @[simp] theorem parseTreeProduction6_sem
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
-    Grammar.ptSem (parseTreeProduction6 tree0 tree2) = semanticAction6 (Grammar.ptSem tree2) (()) (Grammar.ptSem tree0) := by
+      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction6 tree0 tree2) = semanticAction6 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenAND))) (tree2))) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ word0.map Runtime.Positioned.dummy ++ [Runtime.Positioned.dummy (Tok.AND)])) tree2) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)))) tree0) := by
   unfold parseTreeProduction6
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 7, in source RHS order. -/
 noncomputable def parseTreeProduction7
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal)) word0) :
+      (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal))
-      (word0) :=
-  .nonTerminal (G := grammarInst) (⟨7, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) (tree0))
+      ((word0).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨7, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) (tree0)))
 
 @[simp] theorem parseTreeProduction7_sem
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal)) word0) :
-    Grammar.ptSem (parseTreeProduction7 tree0) = semanticAction7 (Grammar.ptSem tree0) := by
+      (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction7 tree0) = semanticAction7 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.nil) (tree0))) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)))) tree0) := by
   unfold parseTreeProduction7
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 8, in source RHS order. -/
 noncomputable def parseTreeProduction8 :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))
-      ([Tok.TRUE]) :=
-  .nonTerminal (G := grammarInst) (⟨8, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) ((parseTreeTokenTRUE)))
+      (([Tok.TRUE]).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨8, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) ((parseTreeTokenTRUE))))
 
-@[simp] theorem parseTreeProduction8_sem :
-    Grammar.ptSem (parseTreeProduction8) = semanticAction8 (()) := by
+@[simp] theorem parseTreeProduction8_sem
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction8) = semanticAction8 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.nil) ((parseTreeTokenTRUE)))) (()) := by
   unfold parseTreeProduction8
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 9, in source RHS order. -/
 noncomputable def parseTreeProduction9 :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))
-      ([Tok.FALSE]) :=
-  .nonTerminal (G := grammarInst) (⟨9, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) ((parseTreeTokenFALSE)))
+      (([Tok.FALSE]).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨9, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) ((parseTreeTokenFALSE))))
 
-@[simp] theorem parseTreeProduction9_sem :
-    Grammar.ptSem (parseTreeProduction9) = semanticAction9 (()) := by
+@[simp] theorem parseTreeProduction9_sem
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction9) = semanticAction9 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.nil) ((parseTreeTokenFALSE)))) (()) := by
   unfold parseTreeProduction9
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 10, in source RHS order. -/
 noncomputable def parseTreeProduction10
     {word1 : List Tok}
     (tree1 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal)) word1) :
+      (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal)) (word1.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))
-      ([Tok.NOT] ++ word1) :=
-  .nonTerminal (G := grammarInst) (⟨10, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.nil) ((parseTreeTokenNOT))) (tree1))
+      (([Tok.NOT] ++ word1).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨10, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.nil) ((parseTreeTokenNOT))) (tree1)))
 
 @[simp] theorem parseTreeProduction10_sem
     {word1 : List Tok}
     (tree1 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal)) word1) :
-    Grammar.ptSem (parseTreeProduction10 tree1) = semanticAction10 (Grammar.ptSem tree1) (()) := by
+      (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal)) (word1.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction10 tree1) = semanticAction10 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.nil) ((parseTreeTokenNOT))) (tree1))) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ [Runtime.Positioned.dummy (Tok.NOT)])) tree1) (()) := by
   unfold parseTreeProduction10
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 11, in source RHS order. -/
 noncomputable def parseTreeProduction11
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))
-      (word0 ++ [Tok.LE] ++ word2) :=
-  .nonTerminal (G := grammarInst) (⟨11, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenLE))) (tree2))
+      ((word0 ++ [Tok.LE] ++ word2).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨11, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenLE))) (tree2)))
 
 @[simp] theorem parseTreeProduction11_sem
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
-    Grammar.ptSem (parseTreeProduction11 tree0 tree2) = semanticAction11 (Grammar.ptSem tree2) (()) (Grammar.ptSem tree0) := by
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction11 tree0 tree2) = semanticAction11 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenLE))) (tree2))) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ word0.map Runtime.Positioned.dummy ++ [Runtime.Positioned.dummy (Tok.LE)])) tree2) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)))) tree0) := by
   unfold parseTreeProduction11
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 12, in source RHS order. -/
 noncomputable def parseTreeProduction12
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))
-      (word0 ++ [Tok.EQ] ++ word2) :=
-  .nonTerminal (G := grammarInst) (⟨12, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenEQ))) (tree2))
+      ((word0 ++ [Tok.EQ] ++ word2).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨12, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenEQ))) (tree2)))
 
 @[simp] theorem parseTreeProduction12_sem
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
-    Grammar.ptSem (parseTreeProduction12 tree0 tree2) = semanticAction12 (Grammar.ptSem tree2) (()) (Grammar.ptSem tree0) := by
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction12 tree0 tree2) = semanticAction12 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenEQ))) (tree2))) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ word0.map Runtime.Positioned.dummy ++ [Runtime.Positioned.dummy (Tok.EQ)])) tree2) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)))) tree0) := by
   unfold parseTreeProduction12
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 13, in source RHS order. -/
 noncomputable def parseTreeProduction13
     {word1 : List Tok}
     (tree1 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) word1) :
+      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) (word1.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))
-      ([Tok.LPAR] ++ word1 ++ [Tok.RPAR]) :=
-  .nonTerminal (G := grammarInst) (⟨13, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) ((parseTreeTokenLPAR))) (tree1)) ((parseTreeTokenRPAR)))
+      (([Tok.LPAR] ++ word1 ++ [Tok.RPAR]).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨13, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) ((parseTreeTokenLPAR))) (tree1)) ((parseTreeTokenRPAR))))
 
 @[simp] theorem parseTreeProduction13_sem
     {word1 : List Tok}
     (tree1 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) word1) :
-    Grammar.ptSem (parseTreeProduction13 tree1) = semanticAction13 (()) (Grammar.ptSem tree1) (()) := by
+      (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal)) (word1.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction13 tree1) = semanticAction13 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.cons (.nil) ((parseTreeTokenLPAR))) (tree1)) ((parseTreeTokenRPAR)))) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ [Runtime.Positioned.dummy (Tok.LPAR)])) tree1) (()) := by
   unfold parseTreeProduction13
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 14, in source RHS order. -/
 noncomputable def parseTreeProduction14
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
+      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))
-      (word0 ++ [Tok.PLUS] ++ word2) :=
-  .nonTerminal (G := grammarInst) (⟨14, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenPLUS))) (tree2))
+      ((word0 ++ [Tok.PLUS] ++ word2).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨14, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenPLUS))) (tree2)))
 
 @[simp] theorem parseTreeProduction14_sem
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
-    Grammar.ptSem (parseTreeProduction14 tree0 tree2) = semanticAction14 (Grammar.ptSem tree2) (()) (Grammar.ptSem tree0) := by
+      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction14 tree0 tree2) = semanticAction14 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenPLUS))) (tree2))) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ word0.map Runtime.Positioned.dummy ++ [Runtime.Positioned.dummy (Tok.PLUS)])) tree2) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)))) tree0) := by
   unfold parseTreeProduction14
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 15, in source RHS order. -/
 noncomputable def parseTreeProduction15
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
+      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))
-      (word0 ++ [Tok.MINUS] ++ word2) :=
-  .nonTerminal (G := grammarInst) (⟨15, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenMINUS))) (tree2))
+      ((word0 ++ [Tok.MINUS] ++ word2).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨15, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenMINUS))) (tree2)))
 
 @[simp] theorem parseTreeProduction15_sem
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
-    Grammar.ptSem (parseTreeProduction15 tree0 tree2) = semanticAction15 (Grammar.ptSem tree2) (()) (Grammar.ptSem tree0) := by
+      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction15 tree0 tree2) = semanticAction15 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenMINUS))) (tree2))) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ word0.map Runtime.Positioned.dummy ++ [Runtime.Positioned.dummy (Tok.MINUS)])) tree2) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)))) tree0) := by
   unfold parseTreeProduction15
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 16, in source RHS order. -/
 noncomputable def parseTreeProduction16
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) word0) :
+      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))
-      (word0) :=
-  .nonTerminal (G := grammarInst) (⟨16, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) (tree0))
+      ((word0).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨16, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) (tree0)))
 
 @[simp] theorem parseTreeProduction16_sem
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) word0) :
-    Grammar.ptSem (parseTreeProduction16 tree0) = semanticAction16 (Grammar.ptSem tree0) := by
+      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction16 tree0) = semanticAction16 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.nil) (tree0))) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)))) tree0) := by
   unfold parseTreeProduction16
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 17, in source RHS order. -/
 noncomputable def parseTreeProduction17
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
+      (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))
-      (word0 ++ [Tok.TIMES] ++ word2) :=
-  .nonTerminal (G := grammarInst) (⟨17, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenTIMES))) (tree2))
+      ((word0 ++ [Tok.TIMES] ++ word2).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨17, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenTIMES))) (tree2)))
 
 @[simp] theorem parseTreeProduction17_sem
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) word0)
+      (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
     {word2 : List Tok}
     (tree2 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal)) word2) :
-    Grammar.ptSem (parseTreeProduction17 tree0 tree2) = semanticAction17 (Grammar.ptSem tree2) (()) (Grammar.ptSem tree0) := by
+      (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal)) (word2.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction17 tree0 tree2) = semanticAction17 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.cons (.nil) (tree0)) ((parseTreeTokenTIMES))) (tree2))) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ word0.map Runtime.Positioned.dummy ++ [Runtime.Positioned.dummy (Tok.TIMES)])) tree2) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)))) tree0) := by
   unfold parseTreeProduction17
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 18, in source RHS order. -/
 noncomputable def parseTreeProduction18
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal)) word0) :
+      (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))
-      (word0) :=
-  .nonTerminal (G := grammarInst) (⟨18, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) (tree0))
+      ((word0).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨18, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) (tree0)))
 
 @[simp] theorem parseTreeProduction18_sem
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal)) word0) :
-    Grammar.ptSem (parseTreeProduction18 tree0) = semanticAction18 (Grammar.ptSem tree0) := by
+      (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction18 tree0) = semanticAction18 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.nil) (tree0))) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)))) tree0) := by
   unfold parseTreeProduction18
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 19, in source RHS order. -/
 noncomputable def parseTreeProduction19
     {word1 : List Tok}
     (tree1 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word1) :
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word1.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))
-      ([Tok.LPAR] ++ word1 ++ [Tok.RPAR]) :=
-  .nonTerminal (G := grammarInst) (⟨19, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) ((parseTreeTokenLPAR))) (tree1)) ((parseTreeTokenRPAR)))
+      (([Tok.LPAR] ++ word1 ++ [Tok.RPAR]).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨19, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.cons (.nil) ((parseTreeTokenLPAR))) (tree1)) ((parseTreeTokenRPAR))))
 
 @[simp] theorem parseTreeProduction19_sem
     {word1 : List Tok}
     (tree1 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) word1) :
-    Grammar.ptSem (parseTreeProduction19 tree1) = semanticAction19 (()) (Grammar.ptSem tree1) (()) := by
+      (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal)) (word1.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction19 tree1) = semanticAction19 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.cons (.nil) ((parseTreeTokenLPAR))) (tree1)) ((parseTreeTokenRPAR)))) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)) ++ [Runtime.Positioned.dummy (Tok.LPAR)])) tree1) (()) := by
   unfold parseTreeProduction19
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 20, in source RHS order. -/
@@ -970,14 +1038,16 @@ noncomputable def parseTreeProduction20
     (value0 : String) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))
-      ([Tok.ID value0]) :=
-  .nonTerminal (G := grammarInst) (⟨20, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) ((parseTreeTokenID value0)))
+      (([Tok.ID value0]).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨20, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) ((parseTreeTokenID value0))))
 
 @[simp] theorem parseTreeProduction20_sem
-    (value0 : String) :
-    Grammar.ptSem (parseTreeProduction20 value0) = semanticAction20 (value0) := by
+    (value0 : String)
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction20 value0) = semanticAction20 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.nil) ((parseTreeTokenID value0)))) (value0) := by
   unfold parseTreeProduction20
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 21, in source RHS order. -/
@@ -985,33 +1055,37 @@ noncomputable def parseTreeProduction21
     (value0 : Int) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))
-      ([Tok.NUM value0]) :=
-  .nonTerminal (G := grammarInst) (⟨21, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) ((parseTreeTokenNUM value0)))
+      (([Tok.NUM value0]).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨21, of_decide_eq_true rfl⟩ : Production) (.cons (.nil) ((parseTreeTokenNUM value0))))
 
 @[simp] theorem parseTreeProduction21_sem
-    (value0 : Int) :
-    Grammar.ptSem (parseTreeProduction21 value0) = semanticAction21 (value0) := by
+    (value0 : Int)
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction21 value0) = semanticAction21 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.nil) ((parseTreeTokenNUM value0)))) (value0) := by
   unfold parseTreeProduction21
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 /-- Parse-tree constructor for production 22, in source RHS order. -/
 noncomputable def parseTreeProduction22
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) word0) :
+      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy)) :
     Grammar.ParseTree (G := grammarInst)
       (.NT (⟨7, of_decide_eq_true rfl⟩ : NonTerminal))
-      (word0 ++ [Tok.EOF]) :=
-  .nonTerminal (G := grammarInst) (⟨22, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.nil) (tree0)) ((parseTreeTokenEOF)))
+      ((word0 ++ [Tok.EOF]).map Runtime.Positioned.dummy) :=
+  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)
+    (.nonTerminal (G := grammarInst) (⟨22, of_decide_eq_true rfl⟩ : Production) (.cons (.cons (.nil) (tree0)) ((parseTreeTokenEOF))))
 
 @[simp] theorem parseTreeProduction22_sem
     {word0 : List Tok}
     (tree0 : Grammar.ParseTree (G := grammarInst)
-      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) word0) :
-    Grammar.ptSem (parseTreeProduction22 tree0) = semanticAction22 (()) (Grammar.ptSem tree0) := by
+      (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal)) (word0.map Runtime.Positioned.dummy))
+    (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (parseTreeProduction22 tree0) = semanticAction22 (SpanGrammar.ptlSpans (SG := spanGrammarInst) pe (.cons (.cons (.nil) (tree0)) ((parseTreeTokenEOF)))) (()) (SpanGrammar.ptSem (Runtime.Positioned.wordEnd pe (([] : List (Runtime.Positioned Tok)))) tree0) := by
   unfold parseTreeProduction22
-  erw [Grammar.ptSem_nonTerminal, Grammar.ptlSem_cons, Grammar.ptlSem_cons, Grammar.ptlSem_nil]
+  erw [SpanGrammar.ptSem_castWord, SpanGrammar.ptSem_nonTerminal, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_cons, SpanGrammar.ptlSem_nil]
   with_unfolding_all rfl
 
 
@@ -1560,207 +1634,207 @@ theorem completenessValidation : completeValidator (A := automatonInst) = true :
 
 theorem completeness : Complete := complete_of_completeValidator completenessValidation
 
-def toStream (input : List Tok) : Runtime.NatStream Tok :=
-  fun n => input.getD n .EOF
-def parse (input : List Tok) (logNSteps : Nat := 40) : Option Com :=
+def toStream (input : List (Runtime.Positioned Tok)) : Runtime.NatStream (Runtime.Positioned Tok) :=
+  fun n => input.getD n ⟨.EOF, Runtime.Span.dummy⟩
+def parse (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 40) : Option Com :=
   match Runtime.parse (S := Runtime.NatStream _) (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps with
-  | .Parsed r _ => some r
+  | .Parsed r _ => some (r ⟨0⟩).2
   | _ => none
 
-def refinementEncodeValue (s : Symbol Terminal NonTerminal) (v : semT' s) : ImpParser.VP :=
+def refinementEncodeValue (s : Symbol Terminal NonTerminal) (v : semT' s) : ImpParser.V :=
   (semTbl.getD (symIdx s) semDefault).2 v
 
 theorem refinementSemanticAgrees0 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨0, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 0 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨0, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 0 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨0, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨0, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨0, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees1 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨1, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 1 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨1, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 1 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨1, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨1, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨1, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees2 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨2, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 2 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨2, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 2 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨2, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨2, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨2, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees3 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨3, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 3 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨3, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 3 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨3, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨3, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨3, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees4 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨4, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 4 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨4, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 4 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨4, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨4, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil)))))))))) => rfl
+          (values.apply (prodAction' (⟨4, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil)))))))))) => rfl
 
 theorem refinementSemanticAgrees5 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨5, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 5 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨5, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 5 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨5, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨5, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil)))))) => rfl
+          (values.apply (prodAction' (⟨5, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil)))))) => rfl
 
 theorem refinementSemanticAgrees6 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨6, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 6 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨6, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 6 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨6, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨6, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨6, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees7 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨7, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 7 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨7, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 7 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨7, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨7, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨7, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees8 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨8, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 8 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨8, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 8 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨8, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨8, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨8, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees9 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨9, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 9 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨9, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 9 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨9, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨9, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨9, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees10 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨10, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 10 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨10, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 10 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨10, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨10, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨10, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees11 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨11, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 11 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨11, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 11 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨11, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨11, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨11, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees12 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨12, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 12 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨12, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 12 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨12, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨12, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨12, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees13 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨13, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 13 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨13, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 13 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨13, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨13, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨13, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees14 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨14, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 14 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨14, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 14 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨14, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨14, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨14, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees15 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨15, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 15 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨15, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 15 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨15, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨15, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨15, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees16 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨16, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 16 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨16, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 16 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨16, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨16, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨16, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees17 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨17, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 17 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨17, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 17 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨17, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨17, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨17, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees18 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨18, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 18 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨18, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 18 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨18, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨18, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨18, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees19 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨19, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 19 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨19, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 19 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨19, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨19, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨19, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees20 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨20, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 20 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨20, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 20 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨20, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨20, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨20, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees21 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨21, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 21 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨21, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 21 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨21, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨21, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨21, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees22 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨22, of_decide_eq_true rfl⟩ : Production))),
-      ImpParser.table.sem 22 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨22, of_decide_eq_true rfl⟩ : Production))),
+      ImpParser.semV 22 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨22, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨22, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨22, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees :
-    ∀ (production : Production)
-      (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' production)),
-      ImpParser.table.sem production.val (values.encode refinementEncodeValue).reverse =
+    ∀ (production : Production) (spans : List Runtime.Span)
+      (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' production)),
+      ImpParser.semV production.val spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' production))
-          (values.apply (prodAction' production))
-  | ⟨0, _⟩, values => refinementSemanticAgrees0 values
-  | ⟨1, _⟩, values => refinementSemanticAgrees1 values
-  | ⟨2, _⟩, values => refinementSemanticAgrees2 values
-  | ⟨3, _⟩, values => refinementSemanticAgrees3 values
-  | ⟨4, _⟩, values => refinementSemanticAgrees4 values
-  | ⟨5, _⟩, values => refinementSemanticAgrees5 values
-  | ⟨6, _⟩, values => refinementSemanticAgrees6 values
-  | ⟨7, _⟩, values => refinementSemanticAgrees7 values
-  | ⟨8, _⟩, values => refinementSemanticAgrees8 values
-  | ⟨9, _⟩, values => refinementSemanticAgrees9 values
-  | ⟨10, _⟩, values => refinementSemanticAgrees10 values
-  | ⟨11, _⟩, values => refinementSemanticAgrees11 values
-  | ⟨12, _⟩, values => refinementSemanticAgrees12 values
-  | ⟨13, _⟩, values => refinementSemanticAgrees13 values
-  | ⟨14, _⟩, values => refinementSemanticAgrees14 values
-  | ⟨15, _⟩, values => refinementSemanticAgrees15 values
-  | ⟨16, _⟩, values => refinementSemanticAgrees16 values
-  | ⟨17, _⟩, values => refinementSemanticAgrees17 values
-  | ⟨18, _⟩, values => refinementSemanticAgrees18 values
-  | ⟨19, _⟩, values => refinementSemanticAgrees19 values
-  | ⟨20, _⟩, values => refinementSemanticAgrees20 values
-  | ⟨21, _⟩, values => refinementSemanticAgrees21 values
-  | ⟨22, _⟩, values => refinementSemanticAgrees22 values
-  | ⟨n + 23, h⟩, _ => absurd h (by omega)
+          (values.apply (prodAction' production spans))
+  | ⟨0, _⟩, spans, values => refinementSemanticAgrees0 spans values
+  | ⟨1, _⟩, spans, values => refinementSemanticAgrees1 spans values
+  | ⟨2, _⟩, spans, values => refinementSemanticAgrees2 spans values
+  | ⟨3, _⟩, spans, values => refinementSemanticAgrees3 spans values
+  | ⟨4, _⟩, spans, values => refinementSemanticAgrees4 spans values
+  | ⟨5, _⟩, spans, values => refinementSemanticAgrees5 spans values
+  | ⟨6, _⟩, spans, values => refinementSemanticAgrees6 spans values
+  | ⟨7, _⟩, spans, values => refinementSemanticAgrees7 spans values
+  | ⟨8, _⟩, spans, values => refinementSemanticAgrees8 spans values
+  | ⟨9, _⟩, spans, values => refinementSemanticAgrees9 spans values
+  | ⟨10, _⟩, spans, values => refinementSemanticAgrees10 spans values
+  | ⟨11, _⟩, spans, values => refinementSemanticAgrees11 spans values
+  | ⟨12, _⟩, spans, values => refinementSemanticAgrees12 spans values
+  | ⟨13, _⟩, spans, values => refinementSemanticAgrees13 spans values
+  | ⟨14, _⟩, spans, values => refinementSemanticAgrees14 spans values
+  | ⟨15, _⟩, spans, values => refinementSemanticAgrees15 spans values
+  | ⟨16, _⟩, spans, values => refinementSemanticAgrees16 spans values
+  | ⟨17, _⟩, spans, values => refinementSemanticAgrees17 spans values
+  | ⟨18, _⟩, spans, values => refinementSemanticAgrees18 spans values
+  | ⟨19, _⟩, spans, values => refinementSemanticAgrees19 spans values
+  | ⟨20, _⟩, spans, values => refinementSemanticAgrees20 spans values
+  | ⟨21, _⟩, spans, values => refinementSemanticAgrees21 spans values
+  | ⟨22, _⟩, spans, values => refinementSemanticAgrees22 spans values
+  | ⟨n + 23, h⟩, _, _ => absurd h (by omega)
 
 def refinementStateIndex : St → Nat
   | .Init _ => 0
@@ -1867,17 +1941,19 @@ theorem refinementProductionLengthAgrees (production : Production) :
   simp only [Bool.and_eq_true] at checked
   exact of_decide_eq_true checked.2
 
-theorem refinementDecodeAgrees (token : grammarInst.Token) :
-    ImpParser.decode ⟨token, Runtime.Span.dummy⟩ =
-      (refinementTerminalIndex (tokenTerm' token),
-        refinementEncodeValue (.T (tokenTerm' token)) (tokenSem' token)) := by
+theorem refinementDecodeAgrees (token : Runtime.Positioned Tok) :
+    ImpParser.decode token =
+      (refinementTerminalIndex (tokenTerm' token.val),
+        (token.span, refinementEncodeValue (.T (tokenTerm' token.val)) (tokenSem' token.val))) := by
+  obtain ⟨token, span⟩ := token
   cases token <;> rfl
 
-def executableRefinement : Runtime.Refinement.ExecRefinement (G := grammarInst)
-    (A := automatonInst) ImpParser.VP := {
+def executableRefinement : Runtime.Refinement.ExecRefinement (SG := spanGrammarInst)
+    (A := automatonInst) ImpParser.V := {
   table := ImpParser.table
-  decode := fun t => ImpParser.decode ⟨t, Runtime.Span.dummy⟩
-  eof := .EOF
+  semV := ImpParser.semV
+  decode := ImpParser.decode
+  eof := ⟨.EOF, Runtime.Span.dummy⟩
   encodeValue := refinementEncodeValue
   stateIndex := refinementStateIndex
   terminalIndex := refinementTerminalIndex
@@ -1922,13 +1998,14 @@ def executableRefinement : Runtime.Refinement.ExecRefinement (G := grammarInst)
     have rhsDef : grammarInst.prodRhsRev production = prodRhsRev' production := rfl
     simpa [refinementProductionIndex, rhsDef] using
       refinementProductionLengthAgrees production
+  sem_agrees := by rfl
   semantic_agrees := by
-    intro production values
-    change Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' production) at values
-    change ImpParser.table.sem production.val (values.encode refinementEncodeValue).reverse =
+    intro production spans values
+    change Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' production) at values
+    change ImpParser.semV production.val spans (values.encode refinementEncodeValue).reverse =
       refinementEncodeValue (.NT (prodLhs' production))
-        (values.apply (prodAction' production))
-    exact refinementSemanticAgrees production values
+        (values.apply (prodAction' production spans))
+    exact refinementSemanticAgrees production spans values
 }
 
 theorem parserRunRefines (input : List grammarInst.Token) (logNSteps : Nat) :
@@ -1936,21 +2013,21 @@ theorem parserRunRefines (input : List grammarInst.Token) (logNSteps : Nat) :
       (⟨0, of_decide_eq_true rfl⟩ : InitState)
       (Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)
         (Runtime.Refinement.listStream executableRefinement input) logNSteps)
-      (ImpParser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps) := by
-  have hrun : ImpParser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps
+      (ImpParser.run input logNSteps) := by
+  have hrun : ImpParser.run input logNSteps
       = Runtime.Exec.run ImpParser.table (input.map executableRefinement.decode) logNSteps := by
     simp only [ImpParser.run]
     rw [Runtime.Exec.runFast_eq_run ImpParser.stackOps ImpParser.flat ImpParser.fuse
       ImpParser.termOf ImpParser.valOf ImpParser.stackLawful ImpParser.fuseOK]
-    simp only [ImpParser.table, executableRefinement, List.map_map]
     rfl
   rw [hrun]
-  simpa [executableRefinement] using
-    Runtime.Refinement.run_refines executableRefinement safety
-      (⟨0, of_decide_eq_true rfl⟩ : InitState) input logNSteps
+  exact Runtime.Refinement.run_refines executableRefinement safety
+    (⟨0, of_decide_eq_true rfl⟩ : InitState) input logNSteps
 
+/-- **Refinement.** The executable parser returns the value the dependent parser returns, on
+    the same positioned tokens. -/
 theorem parse_eq_dependent (input : List grammarInst.Token) (logNSteps : Nat) :
-    ImpParser.parse (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = parse input logNSteps := by
+    ImpParser.parse input logNSteps = parse input logNSteps := by
   have related := parserRunRefines input logNSteps
   unfold ImpParser.parse parse
   have streamEq : Runtime.Refinement.listStream executableRefinement input = toStream input := rfl
@@ -1958,49 +2035,51 @@ theorem parse_eq_dependent (input : List grammarInst.Token) (logNSteps : Nat) :
   generalize hDep : Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)
     (Runtime.Refinement.listStream executableRefinement input) logNSteps = dependent
     at related ⊢
-  generalize hExec : ImpParser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = executable at related ⊢
+  generalize hExec : ImpParser.run input logNSteps = executable at related ⊢
   cases related <;> rfl
 
 abbrev ParserStartTree (word : List grammarInst.Token) :=
   Grammar.ParseTree (G := grammarInst)
     (.NT (startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState))) word
 
+/-- **Soundness.** An accepted token list starts with the word of a parse tree whose value,
+    at the start of the input, is the result. -/
 theorem parser_sound (input : List grammarInst.Token) (logNSteps : Nat)
     (semantic : Com)
-    (accepted : ImpParser.parse (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = some semantic) :
+    (accepted : ImpParser.parse input logNSteps = some semantic) :
     ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)
       (rest : Runtime.NatStream grammarInst.Token),
       toStream input = Runtime.NatStream.appList word rest ∧
-      Grammar.ptSem tree = semantic := by
+      SpanGrammar.ptSem ⟨0⟩ tree = semantic := by
   rw [parse_eq_dependent] at accepted
   unfold parse at accepted
+  have sound := SpanGrammar.parseCorrect (SG := spanGrammarInst) (A := automatonInst)
+    (S := Runtime.NatStream grammarInst.Token)
+    (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps
   generalize hResult : Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)
-    (toStream input) logNSteps = result at accepted
+    (toStream input) logNSteps = result at accepted sound
   cases result with
   | Fail state token => cases accepted
   | Timeout => cases accepted
   | Err message => cases accepted
   | Parsed value rest =>
-      have valueEq : value = semantic := Option.some.inj accepted
-      have sound := Runtime.parseCorrect (G := grammarInst) (A := automatonInst)
-        (S := Runtime.NatStream grammarInst.Token)
-        (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps
-      rw [hResult] at sound
+      have valueEq : (value ⟨0⟩).2 = semantic := Option.some.inj accepted
       obtain ⟨word, tree, inputEq, semanticEq⟩ := sound
-      exact ⟨word, tree, rest, inputEq, semanticEq.trans valueEq⟩
+      refine ⟨word, tree, rest, inputEq, ?_⟩
+      rw [← valueEq, semanticEq]
 
 theorem parser_err_free (input : List grammarInst.Token) (logNSteps : Nat) :
-    Runtime.Exec.ResultErrFree (ImpParser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps) := by
+    Runtime.Exec.ResultErrFree (ImpParser.run input logNSteps) := by
   have related := parserRunRefines input logNSteps
   change Runtime.Refinement.ResultRel executableRefinement
     (⟨0, of_decide_eq_true rfl⟩ : InitState)
     (Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps)
-    (ImpParser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps) at related
+    (ImpParser.run input logNSteps) at related
   have dependentFree := Runtime.parse_err_free (G := grammarInst) (A := automatonInst)
     safety (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps
   generalize hDependent : Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)
     (toStream input) logNSteps = dependent at related dependentFree
-  generalize hParser : ImpParser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = result at related ⊢
+  generalize hParser : ImpParser.run input logNSteps = result at related ⊢
   cases related with
   | fail state token => trivial
   | parsed value stream => trivial
@@ -2009,7 +2088,7 @@ theorem parser_err_free (input : List grammarInst.Token) (logNSteps : Nat) :
 
 theorem parser_ne_err (input : List grammarInst.Token) (logNSteps : Nat)
     (message : String) :
-    ImpParser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps ≠ .err message := by
+    ImpParser.run input logNSteps ≠ .err message := by
   intro isError
   have errorFree := parser_err_free input logNSteps
   rw [isError] at errorFree
@@ -2025,13 +2104,15 @@ theorem toStream_eq_appList (input : List grammarInst.Token) :
       | zero => rfl
       | succ index => exact ih index
 
+/-- **Completeness.** The word of a parse tree is accepted, with the tree's value, when the
+    fuel covers the tree's size. -/
 theorem parser_complete {word : List grammarInst.Token}
     (tree : ParserStartTree word) (logNSteps : Nat)
     (fuel : Grammar.ptSize tree ≤ 2 ^ logNSteps) :
-    ImpParser.parse (word.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = some (Grammar.ptSem tree) := by
+    ImpParser.parse word logNSteps = some (SpanGrammar.ptSem ⟨0⟩ tree) := by
   rw [parse_eq_dependent]
   unfold parse
-  have complete := Runtime.parseComplete (G := grammarInst) (A := automatonInst)
+  have complete := SpanGrammar.parseComplete (SG := spanGrammarInst) (A := automatonInst)
     (S := Runtime.NatStream grammarInst.Token) completeness
     (⟨0, of_decide_eq_true rfl⟩ : InitState) logNSteps (toStream []) tree
   rw [← toStream_eq_appList] at complete
@@ -2041,14 +2122,20 @@ theorem parser_complete {word : List grammarInst.Token}
   | Fail state token => exact complete.elim
   | Err message => exact complete.elim
   | Timeout => omega
-  | Parsed semantic rest => exact congrArg some complete.1
+  | Parsed semantic rest =>
+      have h0 := complete.1 ⟨0⟩
+      show some (semantic ⟨0⟩).2 = _
+      rw [h0]
 
+/-- **Unambiguity.** Two parse trees over the same positioned word have the same span and
+    value (at every start position `pe`). -/
 theorem parser_unambiguous {word : List grammarInst.Token}
-    (tree1 tree2 : ParserStartTree word) :
-    Grammar.ptSem tree1 = Grammar.ptSem tree2 := by
-  letI : Inhabited grammarInst.Token := ⟨.EOF⟩
-  exact Runtime.unambiguity (G := grammarInst) (A := automatonInst)
-    completeness (⟨0, of_decide_eq_true rfl⟩ : InitState) tree1 tree2
+    (tree1 tree2 : ParserStartTree word) (pe : String.Pos.Raw := ⟨0⟩) :
+    SpanGrammar.ptSpan pe tree1 = SpanGrammar.ptSpan pe tree2 ∧
+      SpanGrammar.ptSem pe tree1 = SpanGrammar.ptSem pe tree2 := by
+  letI : Inhabited Tok := ⟨.EOF⟩
+  exact SpanGrammar.unambiguity (SG := spanGrammarInst) (A := automatonInst)
+    completeness (⟨0, of_decide_eq_true rfl⟩ : InitState) tree1 tree2 pe
 
 end ImpVerified
 

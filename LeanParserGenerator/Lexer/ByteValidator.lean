@@ -26,10 +26,12 @@ byte-expands, so the byte scanner inherits the whole soundness chain
 The connection is a per-code-point simulation. From a boundary state `sid`,
 consuming the UTF-8 bytes of a char `c` (`String.utf8EncodeChar c`) must drive the
 byte tables to the boundary state `FlatDFA.step f sid c`, passing only through
-non-accepting intermediate states so no accept is recorded mid-character. Three
-Boolean conditions (`byteValidate`), discharged per lexer by `native_decide`, imply
-that simulation at one representative per flat class — sound because `FlatDFA.step`
-is constant on a flat class (already established for the `FlatDFA`).
+non-accepting intermediate states so no accept is recorded mid-character. The three
+Boolean conditions of `byteValidate` check that simulation at one representative per
+flat class. That does not cover the class: `FlatDFA.step` is constant on a class, but
+the byte run is not, since the characters of a class have different bytes. The check
+that does imply the simulation for every character is `byteUnicodeValid`
+(`Lexer/ByteUnicode.lean`).
 
 The input is modelled as `encodeChars cs = cs.flatMap utf8EncodeChar`, the UTF-8
 byte stream of a `List Char`. The runtime feeds `input.toUTF8`, and
@@ -506,8 +508,8 @@ Chaining `byteScanGo_eq_listGo` (ByteArray → list model), the walk theorem
 `Array Char` flat walk gives: the byte scan over `s.toUTF8` and the flat scan over
 `s.toList` record the same rule. Combined with `flatScanArr_eq_scan` (the flat scanner
 = `DFA.scan`), the byte scanner inherits the flat/spec soundness on the rule. The
-agreements are hypotheses here; the Boolean validator that discharges them per lexer
-is the remaining work (§9.6.3). -/
+agreements are hypotheses here. `byteValidate` above does not imply them (one character
+per class does not cover a class); `byteUnicodeValid` (`Lexer/ByteUnicode.lean`) does. -/
 
 /-- The `Array Char` flat walk equals the char-list flat walk on the dropped suffix.
     Both are the same recursion; by induction on fuel. -/
@@ -570,9 +572,7 @@ theorem byteScan_rule_eq_flatScanArr (bd : ByteDFA) (f : FlatDFA)
 For a single-byte (ASCII, `utf8Size = 1`) code point, `utf8EncodeChar c = [b]` with
 `b = c.val.toUInt8`, so the byte run is one `bd.step`. This is the provable core of
 `ByteStepAgree`: the byte automaton's behavior on an ASCII char is a single validated
-byte transition. The non-ASCII (multi-byte) fragment requires the byte automaton to
-recognize the UTF-8 ranges of a class, which is the range-coverage obligation noted
-in docs/DESIGN.md §9.6.3. -/
+byte transition. `Lexer/ByteUnicode.lean` covers all code points. -/
 
 /-- On a single-byte code point, the byte run is one step on that byte. -/
 theorem runList_utf8EncodeChar_ascii (bd : ByteDFA) (sid : Nat) (c : Char)

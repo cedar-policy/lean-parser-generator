@@ -77,6 +77,9 @@ class StackOps (W T S : Type) where
   pushEof : Nat → S → S
   /-- The value on top, for `accept`. -/
   accept : S → Result (Span × W)
+  /-- The end of the span of the top cell (byte 0 when empty), the position of the span
+      of an empty right-hand side reduced on this stack (`Runtime.Exec.stackEnd`). -/
+  endPos : S → String.Pos.Raw
   /-- The specification stack this stack represents. -/
   toList : S → Stack (Span × W)
   /-- The inverse of `toList`, used by the slow reduce path. -/
@@ -100,6 +103,7 @@ structure StackOps.Lawful (ops : StackOps W T S) (val : T → W) (eofv : Span ×
     | (_, v) :: _ => .ok v
     | [] => .err "accept on empty stack"
   toList_ofList : ∀ l, ops.toList (ops.ofList l) = l
+  endPos_eq : ∀ s, ops.endPos s = stackEnd (ops.toList s)
 
 theorem StackOps.Lawful.top_eq_flat {ops : StackOps W T S} {val : T → W} {eofv : Span × W}
     (hl : ops.Lawful val eofv) (f : FlatTable (Span × W)) (s : S) :
@@ -212,8 +216,31 @@ theorem fuseOKAt_of_pop {ops : StackOps W T S} {val : T → W} {eofv : Span × W
       rw [hp] at hred
       simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hred
       obtain ⟨hsem, hrest⟩ := hred
-      simp only [hsem, hrest, ← hl.top_eq_flat, hg]
+      subst hrest
+      simp only [hsem, ← hl.top_eq_flat, hg]
       rw [hmk]
+
+/-- The shape of the per-production proof for an empty right-hand side: the fused
+reduce pushes the empty span at `ops.endPos stk`. `hred` and `hmk` hold by `rfl` for a
+generated `fuse<p>`. -/
+theorem fuseOKAt_of_eps {ops : StackOps W T S} {val : T → W} {eofv : Span × W}
+    (hl : ops.Lawful val eofv) (f : FlatTable (Span × W)) (p : Nat) (stk : S)
+    (v : W) (mk : Nat → S)
+    (hred : popNsem f p (ops.toList stk) =
+      some ((⟨stackEnd (ops.toList stk), stackEnd (ops.toList stk)⟩, v), ops.toList stk))
+    (hmk : ∀ s', ops.toList (mk s') = (s', (⟨ops.endPos stk, ops.endPos stk⟩, v)) :: ops.toList stk)
+    (hmkf : ∀ s', ops.isFail (mk s') = false) :
+    (ops.isFail (pushGotoWith f.gotoData f.gotoWidth (f.lhsData.getD p 0)
+        (ops.top f.startState stk) mk (fun _ => ops.fail stk)) = true →
+      ops.unfail (pushGotoWith f.gotoData f.gotoWidth (f.lhsData.getD p 0)
+        (ops.top f.startState stk) mk (fun _ => ops.fail stk)) = stk) ∧
+    (ops.isFail (pushGotoWith f.gotoData f.gotoWidth (f.lhsData.getD p 0)
+        (ops.top f.startState stk) mk (fun _ => ops.fail stk)) = false →
+      reduceInline f p (ops.toList stk) =
+        .inr (ops.toList (pushGotoWith f.gotoData f.gotoWidth (f.lhsData.getD p 0)
+          (ops.top f.startState stk) mk (fun _ => ops.fail stk)))) := by
+  rw [hl.endPos_eq] at hmk
+  exact fuseOKAt_of_pop hl f p stk stk _ _ v mk hred hmk hmkf
 
 /-- Reduce by `p`: try the generated `fuse`, and fall back to `reduceInline` on the
 original stack when it declines, passing the new stack to `k`. -/

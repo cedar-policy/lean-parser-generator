@@ -108,10 +108,11 @@ is unknown"
      else s!"open Runtime {unparseNamespace}\n\n")
   let parserPart :=
     s!"/-- A parse tree certifying that `tokens` parse to `value`. The start tree\n" ++
-    s!"    includes the explicit EOF required by the augmented grammar. -/\n" ++
+    s!"    includes the explicit EOF required by the augmented grammar. Its tokens carry\n" ++
+    s!"    the dummy span, as the token generator produces no positions. -/\n" ++
     s!"structure Certificate (tokens : List {tokTy}) (value : {startTy}) where\n" ++
-    s!"  tree : {verifiedName}.ParserStartTree (tokens ++ [{tokTy}.{surface.eof}])\n" ++
-    s!"  semantics : Runtime.Grammar.ptSem tree = value\n\n" ++
+    s!"  tree : {verifiedName}.ParserStartTree ((tokens ++ [{tokTy}.{surface.eof}]).map Positioned.dummy)\n" ++
+    s!"  semantics : Runtime.SpanGrammar.ptSem ⟨0⟩ tree = value\n\n" ++
     s!"/-- Sufficient logarithmic fuel computed from the certified tree. -/\n" ++
     "def Certificate.logFuel {tokens : List " ++ tokTy ++ "} {value : " ++ startTy ++ "}\n" ++
     s!"    (certificate : Certificate tokens value) : Nat :=\n" ++

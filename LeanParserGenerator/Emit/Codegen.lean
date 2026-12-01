@@ -179,104 +179,77 @@ def emitDecoder (s : Surface) (e : TyEnv) (augEofIdx : Nat) :
     $(mkIdent `Runtime.Exec.decodeWith) $termId $valId)
   return #[termCmd, valCmd, decodeCmd]
 
-/-- Emit the semantic-action dispatcher `sem : Nat → List V → V`.
+/-- The span variable name of right-hand-side element `i`: the user's `<binder>_span`
+    when bound, else `__s<i>`. -/
+def spanVarName (elem : Frontend.Elem) (i : Nat) : String :=
+  match elem.binder with
+  | some nm => s!"{nm}_span"
+  | none => s!"__s{i}"
+
+/-- The `let` bindings of the span variables an action names, read from the list of
+    right-hand-side spans `spans` (source order). Empty when the action reads no span. -/
+def spanLets (elems : Array Frontend.Elem) (action spans : String) : String :=
+  elems.zipIdx.foldl (fun acc (elem, i) =>
+    let name := spanVarName elem i
+    if (action.splitOn name).length > 1 then
+      acc ++ s!"let {name} : Runtime.Span := {spans}.getD {i} Runtime.Span.dummy; "
+    else acc) ""
+
+/-- Emit the semantic-action dispatcher `semV : Nat → List Span → List V → V` and
+    `sem := Runtime.Exec.spanSem semV`.
 
     Productions are numbered in surface order; the final production (index
     `augProd`) is the augmented `S' → S $` and returns the start value while
     ignoring the end marker.
     For each original production we emit an arm that pattern-matches the popped
-    argument list (left-to-right RHS order), unwrapping bound elements to their
+    argument values (left-to-right RHS order), unwrapping bound elements to their
     typed values, then wraps the user's verbatim action body in the LHS type's
-    constructor. With `split`, `sem p args` is `(semS p args, semV p (args.map Prod.snd))`:
-    the same patterns, with the span fold in `semS` and the action in `semV`, which sees
-    only the values. -/
-def emitSem (s : Surface) (e : TyEnv) (augProd : Nat) (split : Bool := false) :
+    constructor. An action that names `<binder>_span` (or `__s<i>`) reads it from the
+    span list `__spans`. The node span is not computed here: `Runtime.Exec.spanSem`
+    folds it from the argument spans (`Span.fold`). -/
+def emitSem (s : Surface) (e : TyEnv) (augProd : Nat) :
     EmitM (Array (TSyntax `command)) := do
-  let semId := mkIdent `sem
   let natId := mkIdent `Nat
-  let vpId := mkIdent `VP
-  let listVP ← `($(mkIdent `List) $vpId)
-  -- Span name for element `i`: the user's `<binder>_span` when bound, else a fresh
-  -- `__s{i}` so the RHS span fold can still reference it.
-  let spanName := fun (elem : Frontend.Elem) (i : Nat) =>
-    match elem.binder with
-    | some nm => s!"{nm}_span"
-    | none => s!"__s{i}"
-  -- The production's span: merge(first symbol span, last symbol span); a single
-  -- symbol is its own span; an empty RHS gets the dummy span (Menhir uses the
-  -- lookahead point for empties; the value dispatcher has no lookahead, so dummy).
-  let foldSpan := fun (elems : Array Frontend.Elem) =>
-    if elems.size == 0 then "Runtime.Span.dummy"
-    else if elems.size == 1 then spanName elems[0]! 0
-    else s!"Runtime.Span.merge {spanName elems[0]! 0} {spanName elems[elems.size-1]! (elems.size-1)}"
-  -- One dispatcher over `(pattern, body)` texts per production, then the augmented
-  -- `S' → S $` arm and the fallback.
-  let mkSem := fun (id : Ident) (argTy resTy : TSyntax `term)
-      (arm : Frontend.Alt → String → String × String)
-      (aug : String × String) (fallback : String) => do
-    let mut arms : Array (TSyntax `Lean.Parser.Term.matchAltExpr) := #[]
-    let mut p := 0
-    for r in s.rules do
-      let lhsCtor := e.ctorFor r.ty
-      for alt in r.alts do
-        let (pat, body) := arm alt lhsCtor
-        let pLit := Syntax.mkNumLit (toString p)
-        let patLeaf ← freshLeaf pat
-        let bodyLeaf ← freshLeaf body
-        arms := arms.push (← `(Lean.Parser.Term.matchAltExpr| | $pLit, $patLeaf => $bodyLeaf))
-        p := p + 1
-    let augLit := Syntax.mkNumLit (toString augProd)
-    let augLeaf ← freshLeaf aug.1
-    let augBody ← freshLeaf aug.2
-    arms := arms.push (← `(Lean.Parser.Term.matchAltExpr| | $augLit, $augLeaf => $augBody))
-    let fallLeaf ← freshLeaf fallback
-    arms := arms.push (← `(Lean.Parser.Term.matchAltExpr| | _, _ => $fallLeaf))
-    `(command| def $id : $natId → $argTy → $resTy $arms:matchAlt*)
-  -- Left-to-right RHS cell patterns: `(<span>, .<ctor> <binder>)` when bound,
-  -- `(<span>, _)` when unbound (span still named for the fold).
-  let cellPat := fun (alt : Frontend.Alt) =>
-    let cells := alt.elems.zipIdx.map (fun (elem, i) =>
-      match elem.binder with
-      | some nm => s!"({spanName elem i}, .{e.ctorFor (symTy s elem.sym)} {nm})"
-      | none => s!"({spanName elem i}, _)")
-    "[" ++ joinWith ", " cells.toList ++ "]"
-  if !split then
-    -- Augmented `S' → S $`: return the start value cell (with its span), drop `$`.
-    let cmd ← mkSem semId listVP vpId
-      (fun alt lhsCtor => (cellPat alt, s!"({foldSpan alt.elems}, .{lhsCtor} ({alt.action}))"))
-      ("[x, _]", "x") "(Runtime.Span.dummy, .unit ())"
-    return #[cmd]
-  -- Split form: `semS` folds the span, `semV` computes the value from the values only.
   let vId := mkIdent `V
-  let spanTy ← `($(mkIdent `Runtime.Span))
+  let spanTy ← `($(mkIdent `List) $(mkIdent `Runtime.Span))
   let listV ← `($(mkIdent `List) $vId)
-  let semS ← mkSem (mkIdent `semS) listVP spanTy
-    (fun alt _ => (cellPat alt, foldSpan alt.elems))
-    ("[x, _]", "x.1") "Runtime.Span.dummy"
   let valPat := fun (alt : Frontend.Alt) =>
     let cells := alt.elems.map (fun elem =>
       match elem.binder with
       | some nm => s!".{e.ctorFor (symTy s elem.sym)} {nm}"
       | none => "_")
     "[" ++ joinWith ", " cells.toList ++ "]"
-  let semV ← mkSem (mkIdent `semV) listV vId
-    (fun alt lhsCtor => (valPat alt, s!".{lhsCtor} ({alt.action})"))
-    ("[x, _]", "x") ".unit ()"
-  let pId := mkIdent `p
-  let argsId := mkIdent `args
-  let semBody ← freshLeaf "(semS p args, semV p (args.map Prod.snd))"
-  let semDef ← `(command| def $semId ($pId : $natId) ($argsId : $listVP) : $vpId := $semBody)
-  return #[semS, semV, semDef]
+  let mut arms : Array (TSyntax `Lean.Parser.Term.matchAltExpr) := #[]
+  let mut p := 0
+  for r in s.rules do
+    let lhsCtor := e.ctorFor r.ty
+    for alt in r.alts do
+      let lets := spanLets alt.elems alt.action "__spans"
+      let spansPat := if lets.isEmpty then "_" else "__spans"
+      let pLit := Syntax.mkNumLit (toString p)
+      let spLeaf ← freshLeaf spansPat
+      let patLeaf ← freshLeaf (valPat alt)
+      let bodyLeaf ← freshLeaf s!"{lets}.{lhsCtor} ({alt.action})"
+      arms := arms.push (← `(Lean.Parser.Term.matchAltExpr| | $pLit, $spLeaf, $patLeaf => $bodyLeaf))
+      p := p + 1
+  let augLit := Syntax.mkNumLit (toString augProd)
+  let augLeaf ← freshLeaf "[x, _]"
+  let augBody ← freshLeaf "x"
+  arms := arms.push (← `(Lean.Parser.Term.matchAltExpr| | $augLit, _, $augLeaf => $augBody))
+  let fallLeaf ← freshLeaf ".unit ()"
+  arms := arms.push (← `(Lean.Parser.Term.matchAltExpr| | _, _, _ => $fallLeaf))
+  let semV ← `(command| def $(mkIdent `semV) : $natId → $spanTy → $listV → $vId $arms:matchAlt*)
+  let semSig ← freshLeaf "Nat → Runtime.Exec.Stack VP → List VP → VP"
+  let semBody ← freshLeaf "Runtime.Exec.spanSem semV"
+  let semDef ← `(command| def $(mkIdent `sem) : $semSig := $semBody)
+  return #[semV, semDef]
 
 /-- Whether some action names a span variable (`<binder>_span` or `__s<i>`), so its value
     may depend on token spans. -/
 def actionsReadSpans (s : Surface) : Bool :=
   s.rules.any fun r => r.alts.any fun alt =>
     alt.elems.zipIdx.any fun (elem, i) =>
-      let name := match elem.binder with
-        | some nm => s!"{nm}_span"
-        | none => s!"__s{i}"
-      (alt.action.splitOn name).length > 1
+      (alt.action.splitOn (spanVarName elem i)).length > 1
 
 /-- The `Stk` cell constructor for a `V` constructor: `cUnit` for `unit`, `c<i>` for
     `v<i>`. -/
@@ -301,6 +274,8 @@ def emitStack (s : Surface) (e : TyEnv) : String × String :=
   let ofListArms := tyCtors.map (fun (c, v, _) =>
     s!"  | (st, (sp, .{v} x)) :: tl => .{c} st sp.startPos sp.endPos x (Stk.ofList tl)")
   let topArms := tyCtors.map (fun (c, _, _) => s!"  | .{c} st _ _ _ _ => st")
+  let endArms := tyCtors.map (fun (c, _, _) => s!"  | .{c} _ _ e _ _ => e")
+  let withTopArms := tyCtors.map (fun (c, _, _) => s!"  | .{c} st _ e _ _ => k st e")
   let acceptArms := tyCtors.map (fun (c, v, _) => s!"  | .{c} _ b e x _ => .ok (⟨b, e⟩, .{v} x)")
   let pushArms := s.tokens.toList.map (fun t =>
     if t.hasVal && e.ctorFor t.ty != "unit" then
@@ -341,6 +316,24 @@ def emitStack (s : Surface) (e : TyEnv) : String × String :=
       "  | .fail _ => start",
       "  | .cUnit st _ _ _ => st"] ++ topArms),
     lines ([
+      "/-- The end of the span of the top cell, byte 0 when empty (`Runtime.Exec.stackEnd`). -/",
+      "@[inline] def Stk.endPos : Stk → String.Pos.Raw",
+      "  | .nil => ⟨0⟩",
+      "  | .fail _ => ⟨0⟩",
+      "  | .cUnit _ _ e _ => e"] ++ endArms),
+    lines ([
+      "/-- The top state and the end of the top cell, read with one match on the stack (an",
+      "    empty right-hand side needs both). -/",
+      "@[inline] def Stk.withTop (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) : Stk :=",
+      "  match s with",
+      "  | .nil => k start ⟨0⟩",
+      "  | .fail _ => k start ⟨0⟩",
+      "  | .cUnit st _ e _ => k st e"] ++ withTopArms),
+    lines ([
+      "theorem Stk.withTop_eq (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) :",
+      "    Stk.withTop start s k = k (Stk.top start s) (Stk.endPos s) := by",
+      "  cases s <;> rfl"]),
+    lines ([
       "@[inline] def Stk.isFail : Stk → Bool",
       "  | .fail _ => true",
       "  | _ => false"]),
@@ -367,7 +360,8 @@ def emitStack (s : Surface) (e : TyEnv) : String × String :=
       s!"  pushEof := fun st tl => Stk.pushTok st ⟨.{s.eof}, Runtime.Span.dummy⟩ tl",
       "  accept := Stk.accept",
       "  toList := Stk.toList",
-      "  ofList := Stk.ofList"])]
+      "  ofList := Stk.ofList",
+      "  endPos := Stk.endPos"])]
   let lawful := lines [
     "theorem stackLawful : stackOps.Lawful valOf flat.eof.2 where",
     "  toList_nil := rfl",
@@ -377,7 +371,8 @@ def emitStack (s : Surface) (e : TyEnv) : String × String :=
     "  pushTok_eq := by intro st tok s; obtain ⟨v, sp⟩ := tok; cases v <;> rfl",
     "  pushEof_eq := by intro st s; rfl",
     "  accept_eq := by intro s; cases s <;> rfl",
-    "  toList_ofList := Stk.toList_ofList"]
+    "  toList_ofList := Stk.toList_ofList",
+    "  endPos_eq := by intro s; cases s <;> rfl"]
   (defs, lawful)
 
 /-- Emit the fused reduces: one `fuse<p> : Stk V → Stk V` per production (as
@@ -409,9 +404,10 @@ def emitFuse (s : Surface) (e : TyEnv) (g' : IR.Grammar) (startState augProd : N
     | none => s!"__s{i}"
   -- A cell carries its span as two offsets `<span>__b`/`<span>__e`. The production
   -- span starts where the first symbol starts and ends where the last one ends
-  -- (`Span.merge`); an empty RHS gets the dummy span `0..0`, as in `emitSem`.
+  -- (`Span.fold`); an empty RHS gets the empty span at the end of the top cell
+  -- (`__e`, bound to `Stk.endPos __tail`), as `Runtime.Exec.spanSem` computes.
   let foldSpan := fun (elems : Array Frontend.Elem) =>
-    if elems.size == 0 then "⟨0⟩ ⟨0⟩"
+    if elems.size == 0 then "__e __e"
     else s!"{spanName elems[0]! 0}__b {spanName elems[elems.size-1]! (elems.size-1)}__e"
   let numN := g'.numNonterminals
   let mut cmds : Array (TSyntax `command) := #[]
@@ -455,9 +451,14 @@ def emitFuse (s : Surface) (e : TyEnv) (g' : IR.Grammar) (startState augProd : N
         lets ++
         s!"Runtime.Exec.pushGotoWith gotoData {numN} {lhs} (Stk.top {startState} __tail) " ++
         s!"{mk} {failv}"
+      -- An empty right-hand side reads the top state and the end of the top cell with one
+      -- match (`Stk.withTop`).
+      let pushEps :=
+        s!"Stk.withTop {startState} __tail (fun __top __e => {lets}" ++
+        s!"Runtime.Exec.pushGotoWith gotoData {numN} {lhs} __top {mk} {failv})"
       let body :=
         if alt.elems.isEmpty then
-          s!"fun __tail => {push}"
+          s!"fun __tail => {pushEps}"
         else
           s!"fun stk => match stk with\n    | {pat} => {push}\n    | _ => .fail stk"
       let name := s!"fuse{p}"
@@ -470,14 +471,15 @@ def emitFuse (s : Surface) (e : TyEnv) (g' : IR.Grammar) (startState augProd : N
       -- stack, the cell, and `mk`; the remaining goals are closed by `rfl` (`hred`) or
       -- `fun _ => rfl` (`hmk`, `hmkf`). `dsimp only` removes the action's `let`s.
       let close := [
-        s!"    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat {p}",
+        if alt.elems.isEmpty then s!"    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat {p}"
+        else s!"    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat {p}",
         "    all_goals first | exact fun _ => rfl | rfl"]
       let proof :=
         if alt.elems.isEmpty then
           lines ([
             s!"theorem fuseOK{p} : Runtime.Exec.FuseOKAt stackOps flat {p} fuse{p} := by",
             "  intro stk",
-            s!"  unfold fuse{p}",
+            s!"  simp only [fuse{p}, Stk.withTop_eq]",
             "  · try dsimp only"] ++ close)
         else
           lines ([
@@ -719,7 +721,7 @@ def prepareGrammar (s : Surface) : Except String PreparedGrammar := do
 
 /-- The `%option parseStr` entry points `runStream`/`parseStr` over the lexer namespace `l`,
     and their theorems relating them to `runSrc`, `run`, `parse` and `Exec.run`. -/
-def emitStreamEntry (tokenType startTy startCtor l : String) (spanFree : Bool) : String :=
+def emitStreamEntry (tokenType startTy startCtor l : String) : String :=
   let src := s!"(Lexer.pullSource (Lexer.pullAux {l}.cbyte input.toUTF8))\n" ++
     s!"        ⟨false, input.toUTF8.size + 1, 0, [{l}.cbyte.flat.base.start]⟩"
   let args := s!"(ops := stackOps) flat fuse termOf {l}.cbyte {l}.fastActs"
@@ -769,21 +771,7 @@ def emitStreamEntry (tokenType startTy startCtor l : String) (spanFree : Bool) :
     "  · refine Or.inr ⟨ts, e, hF, fun tail => ?_⟩",
     "    rcases hr tail with h | h",
     "    · left; rw [h]",
-    "    · right; rw [h]" ] ++
-  (if spanFree then "\n" ++ lines [
-    "",
-    "theorem semSpanFree : Runtime.Exec.SemSpanFree sem :=",
-    "  Runtime.Exec.SemSpanFree.of_split semS semV",
-    "",
-    "theorem parse_spanIndependent : Runtime.Exec.SpanIndependent (fun ts k => parse ts k) :=",
-    "  Runtime.Exec.SpanIndependent.of_run flat.toExecTable semSpanFree termOf valOf",
-    s!"    (fun r => match r with | .ok (.{startCtor} x) => some x | _ => none) (by",
-    "      intro ts k",
-    "      unfold parse run",
-    "      rw [Runtime.Exec.runFast_eq_run stackOps flat fuse termOf valOf stackLawful fuseOK]",
-    "      cases Runtime.Exec.run flat.toExecTable (ts.map (Runtime.Exec.decodeWith termOf valOf)) k with",
-    "      | ok v => obtain ⟨_, v⟩ := v; cases v <;> rfl",
-    "      | _ => rfl)" ] else "")
+    "    · right; rw [h]" ]
 
 /-- Render the parser backend from shared prepared construction data.
 
@@ -817,10 +805,7 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
   Quote.emitModule do
     let valueTypeCmd ← emitValueType e
     let decodeCmds ← emitDecoder s e g.numTerminals
-    -- `sem` in split form, with the span-independence theorems, for a `%option parseStr` grammar
-    -- whose actions read no span.
-    let spanFree := s.options.parseStr && lexerModule.isSome && !actionsReadSpans s
-    let semCmds ← emitSem s e augProd spanFree
+    let semCmds ← emitSem s e augProd
     let (fuseCmds, fuseDispatch, fuseProofs) ← emitFuse s e g' startState augProd
     let (stackDefs, stackLawful) := emitStack s e
     let (tablePrefix, dataStr, tableTail) ← emitTable g' tables startState s.eof s.options.compressTables
@@ -882,7 +867,7 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
       s!"  | .ok (_, .{startCtor} r) => some r",
       s!"  | _ => none" ]
     let streamEntry := match streamLexer with
-      | some l => emitStreamEntry s.tokenType startTy startCtor l spanFree
+      | some l => emitStreamEntry s.tokenType startTy startCtor l
       | none => ""
     -- Menhir-style diagnostics over the positioned engine: terminalName / diagnose
     -- / diagnoseSpanned / errorMessage. EOF terminal index is `g.numTerminals`; the

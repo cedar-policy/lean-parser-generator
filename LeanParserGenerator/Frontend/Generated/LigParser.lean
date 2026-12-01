@@ -88,36 +88,39 @@ def valOf : LigTok → V
 def decode : Runtime.Positioned LigTok → Nat × VP :=
   Runtime.Exec.decodeWith termOf valOf
 
-def sem : Nat → List VP → VP
-  | 0, [(ds_span, .v1 ds), (__s1, _), (rs_span, .v5 rs)] => (Runtime.Span.merge ds_span rs_span, .v0 (Frontend.assembleSurface ds rs))
-  | 1, [(ds_span, .v1 ds), (d_span, .v2 d)] => (Runtime.Span.merge ds_span d_span, .v1 (ds.push d))
-  | 2, [(d_span, .v2 d)] => (d_span, .v1 (#[d]))
-  | 3, [(h_span, .v11 h)] => (h_span, .v2 (.header h))
-  | 4, [(h_span, .v11 h)] => (h_span, .v2 (.lexerHeader h))
-  | 5, [(__s0, _), (n_span, .v11 n)] => (Runtime.Span.merge __s0 n_span, .v2 (.tokenType n))
-  | 6, [(__s0, _), (b_span, .v3 b)] => (Runtime.Span.merge __s0 b_span, .v2 (.tokens b))
-  | 7, [(__s0, _), (n_span, .v11 n)] => (Runtime.Span.merge __s0 n_span, .v2 (.eof n))
-  | 8, [(__s0, _), (n_span, .v11 n)] => (Runtime.Span.merge __s0 n_span, .v2 (.start n))
-  | 9, [(__s0, _), (n_span, .v11 n), (v_span, .v11 v)] => (Runtime.Span.merge __s0 v_span, .v2 (.option n (some v)))
-  | 10, [(__s0, _), (n_span, .v11 n)] => (Runtime.Span.merge __s0 n_span, .v2 (.option n none))
-  | 11, [(l_span, .v11 l)] => (l_span, .v2 (.lexer l))
-  | 12, [(ty_span, .v11 ty), (ns_span, .v4 ns)] => (Runtime.Span.merge ty_span ns_span, .v3 (ns.map (fun n => { name := n, ty := ty, hasVal := true })))
-  | 13, [(ns_span, .v4 ns)] => (ns_span, .v3 (ns.map (fun n => { name := n, ty := "Unit", hasVal := false })))
-  | 14, [(ns_span, .v4 ns), (n_span, .v11 n)] => (Runtime.Span.merge ns_span n_span, .v4 (ns.push n))
-  | 15, [(n_span, .v11 n)] => (n_span, .v4 (#[n]))
-  | 16, [(rs_span, .v5 rs), (r_span, .v6 r)] => (Runtime.Span.merge rs_span r_span, .v5 (rs.push r))
-  | 17, [(r_span, .v6 r)] => (r_span, .v5 (#[r]))
-  | 18, [(lhs_span, .v11 lhs), (__s1, _), (ty_span, .v11 ty), (alts_span, .v7 alts)] => (Runtime.Span.merge lhs_span alts_span, .v6 ({ lhs := lhs, ty := ty, alts := alts }))
-  | 19, [(as_span, .v7 as), (a_span, .v8 a)] => (Runtime.Span.merge as_span a_span, .v7 (as.push a))
-  | 20, [(a_span, .v8 a)] => (a_span, .v7 (#[a]))
-  | 21, [(__s0, _), (es_span, .v9 es), (act_span, .v11 act)] => (Runtime.Span.merge __s0 act_span, .v8 ({ elems := es, action := act }))
-  | 22, [(__s0, _), (act_span, .v11 act)] => (Runtime.Span.merge __s0 act_span, .v8 ({ elems := #[], action := act }))
-  | 23, [(es_span, .v9 es), (e_span, .v10 e)] => (Runtime.Span.merge es_span e_span, .v9 (es.push e))
-  | 24, [(e_span, .v10 e)] => (e_span, .v9 (#[e]))
-  | 25, [(b_span, .v11 b), (__s1, _), (s_span, .v11 s)] => (Runtime.Span.merge b_span s_span, .v10 ({ binder := some b, sym := s }))
-  | 26, [(s_span, .v11 s)] => (s_span, .v10 ({ binder := none, sym := s }))
-  | 27, [x, _] => x
-  | _, _ => (Runtime.Span.dummy, .unit ())
+def semV : Nat → List Runtime.Span → List V → V
+  | 0, _, [.v1 ds, _, .v5 rs] => .v0 (Frontend.assembleSurface ds rs)
+  | 1, _, [.v1 ds, .v2 d] => .v1 (ds.push d)
+  | 2, _, [.v2 d] => .v1 (#[d])
+  | 3, _, [.v11 h] => .v2 (.header h)
+  | 4, _, [.v11 h] => .v2 (.lexerHeader h)
+  | 5, _, [_, .v11 n] => .v2 (.tokenType n)
+  | 6, _, [_, .v3 b] => .v2 (.tokens b)
+  | 7, _, [_, .v11 n] => .v2 (.eof n)
+  | 8, _, [_, .v11 n] => .v2 (.start n)
+  | 9, _, [_, .v11 n, .v11 v] => .v2 (.option n (some v))
+  | 10, _, [_, .v11 n] => .v2 (.option n none)
+  | 11, _, [.v11 l] => .v2 (.lexer l)
+  | 12, _, [.v11 ty, .v4 ns] => .v3 (ns.map (fun n => { name := n, ty := ty, hasVal := true }))
+  | 13, _, [.v4 ns] => .v3 (ns.map (fun n => { name := n, ty := "Unit", hasVal := false }))
+  | 14, _, [.v4 ns, .v11 n] => .v4 (ns.push n)
+  | 15, _, [.v11 n] => .v4 (#[n])
+  | 16, _, [.v5 rs, .v6 r] => .v5 (rs.push r)
+  | 17, _, [.v6 r] => .v5 (#[r])
+  | 18, _, [.v11 lhs, _, .v11 ty, .v7 alts] => .v6 ({ lhs := lhs, ty := ty, alts := alts })
+  | 19, _, [.v7 as, .v8 a] => .v7 (as.push a)
+  | 20, _, [.v8 a] => .v7 (#[a])
+  | 21, _, [_, .v9 es, .v11 act] => .v8 ({ elems := es, action := act })
+  | 22, _, [_, .v11 act] => .v8 ({ elems := #[], action := act })
+  | 23, _, [.v9 es, .v10 e] => .v9 (es.push e)
+  | 24, _, [.v10 e] => .v9 (#[e])
+  | 25, _, [.v11 b, _, .v11 s] => .v10 ({ binder := some b, sym := s })
+  | 26, _, [.v11 s] => .v10 ({ binder := none, sym := s })
+  | 27, _, [x, _] => x
+  | _, _, _ => .unit ()
+
+def sem : Nat → Runtime.Exec.Stack VP → List VP → VP :=
+  Runtime.Exec.spanSem semV
 
 /-- The parser stack: one cell constructor per semantic type (`cUnit` for `Unit`),
     each holding the state, the span offsets, and the unwrapped value. -/
@@ -196,6 +199,48 @@ theorem Stk.toList_ofList (l : Runtime.Exec.Stack VP) : (Stk.ofList l).toList = 
   | .c10 st _ _ _ _ => st
   | .c11 st _ _ _ _ => st
 
+/-- The end of the span of the top cell, byte 0 when empty (`Runtime.Exec.stackEnd`). -/
+@[inline] def Stk.endPos : Stk → String.Pos.Raw
+  | .nil => ⟨0⟩
+  | .fail _ => ⟨0⟩
+  | .cUnit _ _ e _ => e
+  | .c0 _ _ e _ _ => e
+  | .c1 _ _ e _ _ => e
+  | .c2 _ _ e _ _ => e
+  | .c3 _ _ e _ _ => e
+  | .c4 _ _ e _ _ => e
+  | .c5 _ _ e _ _ => e
+  | .c6 _ _ e _ _ => e
+  | .c7 _ _ e _ _ => e
+  | .c8 _ _ e _ _ => e
+  | .c9 _ _ e _ _ => e
+  | .c10 _ _ e _ _ => e
+  | .c11 _ _ e _ _ => e
+
+/-- The top state and the end of the top cell, read with one match on the stack (an
+    empty right-hand side needs both). -/
+@[inline] def Stk.withTop (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) : Stk :=
+  match s with
+  | .nil => k start ⟨0⟩
+  | .fail _ => k start ⟨0⟩
+  | .cUnit st _ e _ => k st e
+  | .c0 st _ e _ _ => k st e
+  | .c1 st _ e _ _ => k st e
+  | .c2 st _ e _ _ => k st e
+  | .c3 st _ e _ _ => k st e
+  | .c4 st _ e _ _ => k st e
+  | .c5 st _ e _ _ => k st e
+  | .c6 st _ e _ _ => k st e
+  | .c7 st _ e _ _ => k st e
+  | .c8 st _ e _ _ => k st e
+  | .c9 st _ e _ _ => k st e
+  | .c10 st _ e _ _ => k st e
+  | .c11 st _ e _ _ => k st e
+
+theorem Stk.withTop_eq (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) :
+    Stk.withTop start s k = k (Stk.top start s) (Stk.endPos s) := by
+  cases s <;> rfl
+
 @[inline] def Stk.isFail : Stk → Bool
   | .fail _ => true
   | _ => false
@@ -252,6 +297,7 @@ instance stackOps : Runtime.Exec.StackOps V LigTok Stk where
   accept := Stk.accept
   toList := Stk.toList
   ofList := Stk.ofList
+  endPos := Stk.endPos
 
 def actionData : Array Runtime.Exec.Act :=
   #[.shift 3, .shift 4, .shift 10, .error, .error, .error, .error, .shift 5, .shift 6, .shift 7, .shift 8, .shift 9,
@@ -526,6 +572,7 @@ theorem stackLawful : stackOps.Lawful valOf flat.eof.2 where
   pushEof_eq := by intro st s; rfl
   accept_eq := by intro s; cases s <;> rfl
   toList_ofList := Stk.toList_ofList
+  endPos_eq := by intro s; cases s <;> rfl
 
 theorem fuseOK0 : Runtime.Exec.FuseOKAt stackOps flat 0 fuse0 := by
   intro stk
