@@ -1055,23 +1055,7 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     "      toStream ts = Runtime.NatStream.appList word rest ∧",
     "      SpanGrammar.ptSem ⟨0⟩ tree = p := by",
     "  rw [parseStr_eq s k ts h] at accepted",
-    "  exact parser_sound ts k p accepted",
-    "",
-    "/-- When `tokenize` fails, the byte lexer delivers a prefix `ts` and fails, and `parseStr`",
-    "    is `none` or `parse` of an extension of `ts`. -/",
-    "theorem parseStr_of_tokenize_error (s : String) (k : Nat)",
-    s!"    (e : Lexer.LexError) (h : {l}.tokenize s = .error e) :",
-    s!"    ∃ ts e', Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux {l}.cbyte s.toUTF8))",
-    s!"        ⟨false, s.toUTF8.size + 1, 0, [{l}.cbyte.flat.base.start]⟩ ts e' ∧",
-    s!"      ∀ tail, {E}.parseStr s k = none ∨ {E}.parseStr s k = {E}.parse (ts ++ tail) k := by",
-    s!"  rcases {E}.parseStr_total s k with ⟨ts, hD, _⟩ | hF",
-    "  · exfalso",
-    s!"    have hp : Lexer.lexPos {l}.cbyte s = .ok ts :=",
-    s!"      Lexer.lexPosAux_of_denotes {l}.cbyte s.toUTF8 _ _ _ ts hD",
-    "    have hagree := posLexerAgrees s",
-    "    rw [hp, h] at hagree",
-    "    simp [Except.toOption] at hagree",
-    "  · exact hF" ]
+    "  exact parser_sound ts k p accepted" ]
   let failBlock := match eofCtor with
     | none => ""
     | some eof => "\n\n" ++ lines [

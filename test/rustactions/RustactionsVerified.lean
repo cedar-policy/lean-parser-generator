@@ -33,7 +33,7 @@ meta import rustactions.RustactionsParser
 public import rustactions.RustactionsLexer
 
 
-public import rustactions.RustActionsAst
+public import rustactions.RustactionsAst
 open RustActions
 
 

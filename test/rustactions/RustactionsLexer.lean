@@ -22,7 +22,7 @@ meta import LeanParserGenerator.Lexer.FlatTokenize
 meta import LeanParserGenerator.Lexer.ByteAgree
 
 
-public import rustactions.RustActionsAst
+public import rustactions.RustactionsAst
 open RustActions
 
 

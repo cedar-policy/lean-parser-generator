@@ -3,7 +3,7 @@
 -- `separated_list_trailing(…)` is a macro (a call accepts a trailing comma): its Rust
 -- counterpart is a `Vec` (docs/RUST_PARSER.md, D21).
 %header {
-import rustactions.RustActionsAst
+import rustactions.RustactionsAst
 open RustActions
 }
 %option module_prefix rustactions

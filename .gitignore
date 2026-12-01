@@ -17,9 +17,6 @@ __pycache__/
 .vscode/
 *.swp
 
-# local build logs and agent/tooling state
+# local build logs
 *.log
-.kiro/
-.research/
-next.md
 test/asm/large/

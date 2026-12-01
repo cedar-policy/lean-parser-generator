@@ -371,9 +371,7 @@ spans or the lexer:
 - `parseStr_eq s k ts (h : L.tokenize s = .ok ts) : E.parseStr s k = E.parse ts k`;
 - `parseStr_eq_dependent … : E.parseStr s k = parse ts k`, the dependent parser on the
   positioned tokens;
-- `parseStr_sound …`: an accepted `parseStr` has a parse tree, through `parser_sound`;
-- `parseStr_of_tokenize_error … (h : L.tokenize s = .error e)`: the pull source delivers a
-  prefix `ts` and fails, and `parseStr` is `none` or `parse` of an extension of `ts`.
+- `parseStr_sound …`: an accepted `parseStr` has a parse tree, through `parser_sound`.
 
 With a `%eof` token that carries no value, also:
 

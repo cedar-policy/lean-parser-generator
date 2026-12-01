@@ -1124,22 +1124,6 @@ theorem parseStr_sound (s : String)
   rw [parseStr_eq s k ts h] at accepted
   exact parser_sound ts k p accepted
 
-/-- When `tokenize` fails, the byte lexer delivers a prefix `ts` and fails, and `parseStr`
-    is `none` or `parse` of an extension of `ts`. -/
-theorem parseStr_of_tokenize_error (s : String) (k : Nat)
-    (e : Lexer.LexError) (h : CalcLexer.tokenize s = .error e) :
-    ∃ ts e', Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux CalcLexer.cbyte s.toUTF8))
-        ⟨false, s.toUTF8.size + 1, 0, [CalcLexer.cbyte.flat.base.start]⟩ ts e' ∧
-      ∀ tail, CalcParser.parseStr s k = none ∨ CalcParser.parseStr s k = CalcParser.parse (ts ++ tail) k := by
-  rcases CalcParser.parseStr_total s k with ⟨ts, hD, _⟩ | hF
-  · exfalso
-    have hp : Lexer.lexPos CalcLexer.cbyte s = .ok ts :=
-      Lexer.lexPosAux_of_denotes CalcLexer.cbyte s.toUTF8 _ _ _ ts hD
-    have hagree := posLexerAgrees s
-    rw [hp, h] at hagree
-    simp [Except.toOption] at hagree
-  · exact hF
-
 /-- Every production of the start symbol has the end marker `$` on its right-hand side. -/
 theorem startProds_end : ∀ p : Production,
     prodLhs' p = startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState) →

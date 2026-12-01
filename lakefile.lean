@@ -235,7 +235,7 @@ lean_lib «VerifiedMid» where
     `cedarentities.CedarEntitiesLexerRoundtripSupport,
     `cedarentities.CedarEntitiesLexerRoundtrip,
     -- Rust actions (the Lean side)
-    `rustactions.RustActionsAst, `rustactions.RustactionsLexer,
+    `rustactions.RustactionsAst, `rustactions.RustactionsLexer,
     `rustactions.RustactionsParser, `rustactions.RustactionsVerified,
   ]
   needs := #[parsers]
@@ -254,7 +254,7 @@ lean_lib «VerifiedHeavy» where
 @[default_target]
 lean_lib «RustActions» where
   srcDir := "test"
-  roots := #[`rustactions.RustActionsAst, `rustactions.RustactionsLexer, `rustactions.RustactionsParser]
+  roots := #[`rustactions.RustactionsAst, `rustactions.RustactionsLexer, `rustactions.RustactionsParser]
   needs := #[parsers]
 
 /-- The `asm` fixture (long unterminated lists, Lean and Rust backends): its Lean AST, the
