@@ -28,6 +28,7 @@ public import LeanParserGenerator.Runtime.Safety
 public import LeanParserGenerator.Runtime.Correct
 public import LeanParserGenerator.Runtime.Complete
 public import LeanParserGenerator.Runtime.Refinement
+public import LeanParserGenerator.Runtime.ParseEnd
 public import LeanParserGenerator.Runtime.GrammarView
 public import LeanParserGenerator.Lexer.Engine
 public import LeanParserGenerator.Lexer.DFA
@@ -36,8 +37,11 @@ public import LeanParserGenerator.Lexer.StringScan
 public import LeanParserGenerator.Lexer.FlatTokenize
 public import LeanParserGenerator.Lexer.ByteScan
 public import LeanParserGenerator.Lexer.ByteValidator
+public import LeanParserGenerator.Lexer.ByteUnicode
 public import LeanParserGenerator.Lexer.ByteTokenize
 public import LeanParserGenerator.Lexer.FastAct
 public import LeanParserGenerator.Lexer.BytePull
+public import LeanParserGenerator.Lexer.ByteAgree
+public import LeanParserGenerator.Lexer.LexerSound
 public import LeanParserGenerator.Lexer.StreamRun
 public import LeanParserGenerator.Lexer.Roundtrip

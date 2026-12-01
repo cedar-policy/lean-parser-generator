@@ -28,6 +28,8 @@ public import cedar.CedarParser
 import all cedar.CedarParser
 meta import cedar.CedarParser
 public import LeanParserGenerator.Lexer.StreamRun
+public import LeanParserGenerator.Lexer.LexerSound
+public import LeanParserGenerator.Runtime.ParseEnd
 
 public import cedar.CedarLexer
 
@@ -7568,8 +7570,11 @@ theorem parser_unambiguous {word : List grammarInst.Token}
   exact Runtime.unambiguity (G := grammarInst) (A := automatonInst)
     completeness (⟨0, of_decide_eq_true rfl⟩ : InitState) tree1 tree2
 
-/-- `lexPos` and `CedarLexer.tokenize` succeed on the same inputs with the same tokens. Stated, not proved. -/
+/-- `lexPos` and `CedarLexer.tokenize` succeed on the same inputs with the same tokens. Proved as
+    `posLexerAgrees`. -/
 abbrev PosLexerAgrees : Prop := Lexer.PosLexerAgrees CedarLexer.cbyte CedarLexer.tokenize
+
+theorem posLexerAgrees : PosLexerAgrees := CedarLexer.posLexerAgrees
 
 /-- `CedarParser.parse` ignores token spans. Proved as `spanIndependent`. -/
 abbrev SpanIndependent : Prop := Runtime.Exec.SpanIndependent (fun ts k => CedarParser.parse ts k)
@@ -7583,26 +7588,29 @@ theorem parse_eq_dependent_spans (input : List (Runtime.Positioned Tok)) (k : Na
   rw [hs, ← parse_eq_dependent (input.map (·.val)) k, List.map_map]
   rfl
 
-theorem parseStr_eq (hlex : PosLexerAgrees) (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+theorem lexPos_eq_of_tokenize (s : String) (ts : List (Runtime.Positioned Tok)) (h : CedarLexer.tokenize s = .ok ts) :
+    Lexer.lexPos CedarLexer.cbyte s = .ok ts := by
+  have hagree := posLexerAgrees s
+  rw [h] at hagree
+  revert hagree
+  cases Lexer.lexPos CedarLexer.cbyte s with
+  | error e => intro hc; simp [Except.toOption] at hc
+  | ok v => intro hc; simp [Except.toOption] at hc; rw [hc]
+
+theorem parseStr_eq (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
     (h : CedarLexer.tokenize s = .ok ts) : CedarParser.parseStr s k = CedarParser.parse ts k := by
-  have hp : Lexer.lexPos CedarLexer.cbyte s = .ok ts := by
-    have hagree := hlex s
-    rw [h] at hagree
-    revert hagree
-    cases Lexer.lexPos CedarLexer.cbyte s with
-    | error e => intro hc; simp [Except.toOption] at hc
-    | ok v => intro hc; simp [Except.toOption] at hc; rw [hc]
+  have hp : Lexer.lexPos CedarLexer.cbyte s = .ok ts := lexPos_eq_of_tokenize s ts h
   exact CedarParser.parseStr_eq_lexPos s k ts hp
 
-theorem parseStr_eq_dependent (hlex : PosLexerAgrees) (s : String)
+theorem parseStr_eq_dependent (s : String)
     (k : Nat) (ts : List (Runtime.Positioned Tok)) (h : CedarLexer.tokenize s = .ok ts) :
     CedarParser.parseStr s k = parse (ts.map (·.val)) k := by
   have hs : CedarParser.parse ts k = CedarParser.parse (ts.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
     spanIndependent ts k
-  rw [parseStr_eq hlex s k ts h, hs, ← parse_eq_dependent (ts.map (·.val)) k, List.map_map]
+  rw [parseStr_eq s k ts h, hs, ← parse_eq_dependent (ts.map (·.val)) k, List.map_map]
   rfl
 
-theorem parseStr_sound (hlex : PosLexerAgrees) (s : String)
+theorem parseStr_sound (s : String)
     (k : Nat) (ts : List (Runtime.Positioned Tok)) (h : CedarLexer.tokenize s = .ok ts) (p : Policies)
     (accepted : CedarParser.parseStr s k = some p) :
     ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)
@@ -7611,13 +7619,13 @@ theorem parseStr_sound (hlex : PosLexerAgrees) (s : String)
       Grammar.ptSem tree = p := by
   have hs : CedarParser.parse ts k = CedarParser.parse (ts.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
     spanIndependent ts k
-  rw [parseStr_eq hlex s k ts h, hs] at accepted
+  rw [parseStr_eq s k ts h, hs] at accepted
   exact parser_sound (ts.map (·.val)) k p
     (by simpa [List.map_map, Function.comp_def] using accepted)
 
 /-- When `tokenize` fails, the byte lexer delivers a prefix `ts` and fails, and `parseStr`
     is `none` or `parse` of an extension of `ts`. -/
-theorem parseStr_of_tokenize_error (hlex : PosLexerAgrees) (s : String) (k : Nat)
+theorem parseStr_of_tokenize_error (s : String) (k : Nat)
     (e : Lexer.LexError) (h : CedarLexer.tokenize s = .error e) :
     ∃ ts e', Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux CedarLexer.cbyte s.toUTF8))
         ⟨false, s.toUTF8.size + 1, 0, [CedarLexer.cbyte.flat.base.start]⟩ ts e' ∧
@@ -7626,10 +7634,182 @@ theorem parseStr_of_tokenize_error (hlex : PosLexerAgrees) (s : String) (k : Nat
   · exfalso
     have hp : Lexer.lexPos CedarLexer.cbyte s = .ok ts :=
       Lexer.lexPosAux_of_denotes CedarLexer.cbyte s.toUTF8 _ _ _ ts hD
-    have hagree := hlex s
+    have hagree := posLexerAgrees s
     rw [hp, h] at hagree
     simp [Except.toOption] at hagree
   · exact hF
+
+/-- Every production of the start symbol has the end marker `$` on its right-hand side. -/
+theorem startProds_end : ∀ p : Production,
+    prodLhs' p = startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState) →
+      Symbol.T (⟨51, of_decide_eq_true rfl⟩ : Terminal) ∈ prodRhsRev' p := by
+  native_decide
+
+theorem tokenTerm_eq_end (t : Tok)
+    (h : tokenTerm' t = (⟨51, of_decide_eq_true rfl⟩ : Terminal)) : t = .EOF := by
+  cases t <;> first | rfl | exact absurd (congrArg Fin.val h) (Nat.ne_of_beq_eq_false rfl)
+
+/-- The dependent parser does not accept a token list with no `EOF` that is longer than
+    `2^k`: it has not reached the end marker. -/
+theorem dependent_ne_parsed_of_no_eof (input : List Tok) (k : Nat)
+    (hin : ∀ t ∈ input, t ≠ .EOF) (hlen : 2 ^ k < input.length) (r : Policies)
+    (rest : Runtime.NatStream grammarInst.Token) :
+    Runtime.parse (S := Runtime.NatStream _) (⟨0, of_decide_eq_true rfl⟩ : InitState)
+      (toStream input) k ≠ .Parsed r rest :=
+  Runtime.parse_ne_parsed_of_no_end (G := grammarInst) (A := automatonInst) _ _
+    startProds_end input .EOF rfl (fun t ht he => hin t ht (tokenTerm_eq_end t he)) k hlen r rest
+
+theorem parse_eq_none_of_no_eof (input : List Tok) (k : Nat)
+    (hin : ∀ t ∈ input, t ≠ .EOF) (hlen : 2 ^ k < input.length) : parse input k = none := by
+  unfold parse
+  cases hp : Runtime.parse (S := Runtime.NatStream _) (⟨0, of_decide_eq_true rfl⟩ : InitState)
+      (toStream input) k with
+  | Parsed r rest => exact absurd hp (dependent_ne_parsed_of_no_eof input k hin hlen r rest)
+  | _ => rfl
+
+/-- A prefix of lexed tokens with no `EOF`, padded with copies of its first token. -/
+theorem no_eof_pad (t0 : Runtime.Positioned Tok) (ts : List (Runtime.Positioned Tok))
+    (hts : ∀ t ∈ t0 :: ts, t.val ≠ .EOF) (k : Nat) :
+    (∀ t ∈ (t0 :: ts ++ List.replicate (2 ^ k + 1) t0).map (·.val), t ≠ .EOF) ∧
+      2 ^ k < ((t0 :: ts ++ List.replicate (2 ^ k + 1) t0).map (·.val)).length := by
+  constructor
+  · intro t ht
+    simp only [List.mem_map] at ht
+    obtain ⟨x, hx, rfl⟩ := ht
+    rcases List.mem_append.mp hx with hx | hx
+    · exact hts x hx
+    · rw [List.eq_of_mem_replicate hx]; exact hts t0 (List.mem_cons_self ..)
+  · simp only [List.length_map, List.length_append, List.length_replicate, List.length_cons]
+    omega
+
+/-- **Lex failure.** When the positioned byte lexer fails, `parseStr` is `none`. -/
+theorem parseStr_eq_none_of_lexPos (s : String) (k : Nat)
+    (h : ∀ ts, Lexer.lexPos CedarLexer.cbyte s ≠ .ok ts) : CedarParser.parseStr s k = none := by
+  rcases CedarParser.parseStr_total s k with ⟨ts, hD, _⟩ | ⟨ts, e, hF, hr⟩
+  · exact absurd (Lexer.lexPosAux_of_denotes CedarLexer.cbyte s.toUTF8 _ _ _ ts hD) (h ts)
+  · have htoks : ∀ t ∈ ts, t.val ≠ .EOF :=
+      Lexer.pullSource_fails_tokens CedarLexer.cbyte CedarLexer.fastActs CedarLexer.fastActs_agree_byte
+        (fun t => t ≠ .EOF) CedarLexer.noEofEmit s.toUTF8 _ ts e hF
+    cases ts with
+    | nil =>
+      cases hF with
+      | err hn =>
+        unfold CedarParser.parseStr
+        rw [CedarParser.runStream_eq_runSrc]
+        unfold Runtime.Exec.runSrc
+        rw [hn]
+    | cons t0 rest =>
+      rcases hr (List.replicate (2 ^ k + 1) t0) with h1 | h1
+      · exact h1
+      · rw [h1]
+        have hs : CedarParser.parse (t0 :: rest ++ List.replicate (2 ^ k + 1) t0) k = CedarParser.parse ((t0 :: rest ++ List.replicate (2 ^ k + 1) t0).map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
+          spanIndependent (t0 :: rest ++ List.replicate (2 ^ k + 1) t0) k
+        rw [hs]
+        refine Eq.trans (b := parse ((t0 :: rest ++ List.replicate (2 ^ k + 1) t0).map (·.val)) k) ?_ ?_
+        · rw [← parse_eq_dependent _ k, List.map_map]; rfl
+        obtain ⟨hin, hlen⟩ := no_eof_pad t0 rest htoks k
+        exact parse_eq_none_of_no_eof _ k hin hlen
+
+/-- **Lex failure.** When `tokenize` fails, `parseStr` is `none`. -/
+theorem parseStr_eq_none_of_tokenize_error (s : String) (k : Nat)
+    (e : Lexer.LexError) (h : CedarLexer.tokenize s = .error e) : CedarParser.parseStr s k = none :=
+  parseStr_eq_none_of_lexPos s k (fun ts hts => by
+    have hagree := posLexerAgrees s
+    rw [hts, h] at hagree
+    simp [Except.toOption] at hagree)
+
+/-- **Lex failure, stream engine.** When `tokenize` fails, `runStream` does not accept. It may
+    reject or run out of steps before it reaches the lex error, so the result need not be
+    `.err`. -/
+theorem runStream_ne_ok_of_tokenize_error (s : String) (k : Nat) (e : Lexer.LexError)
+    (h : CedarLexer.tokenize s = .error e) : ∀ v, CedarParser.runStream s k ≠ .ok v := by
+  intro v hok
+  have hlex : ∀ ts, Lexer.lexPos CedarLexer.cbyte s ≠ .ok ts := fun ts hts => by
+    have hagree := posLexerAgrees s
+    rw [hts, h] at hagree
+    simp [Except.toOption] at hagree
+  unfold CedarParser.runStream at hok
+  rcases Lexer.runStreamFast_total (ops := CedarParser.stackOps) CedarParser.flat CedarParser.fuse CedarParser.termOf CedarLexer.cbyte
+      CedarLexer.fastActs CedarLexer.fastActs_agree_byte s (2 ^ k) with ⟨ts, hD, _⟩ | ⟨ts, e', hF, hr⟩
+  · exact hlex ts (Lexer.lexPosAux_of_denotes CedarLexer.cbyte s.toUTF8 _ _ _ ts hD)
+  · have htoks : ∀ t ∈ ts, t.val ≠ .EOF :=
+      Lexer.pullSource_fails_tokens CedarLexer.cbyte CedarLexer.fastActs CedarLexer.fastActs_agree_byte
+        (fun t => t ≠ .EOF) CedarLexer.noEofEmit s.toUTF8 _ ts e' hF
+    cases ts with
+    | nil =>
+      cases hF with
+      | err hn =>
+        rw [Lexer.runStreamFast_eq_runSrc (ops := CedarParser.stackOps) CedarParser.flat CedarParser.fuse CedarParser.termOf
+          CedarLexer.cbyte CedarLexer.fastActs CedarLexer.fastActs_agree_byte] at hok
+        unfold Runtime.Exec.runSrc at hok
+        rw [hn] at hok
+        cases hok
+    | cons t0 rest =>
+      rcases hr (List.replicate (2 ^ k + 1) t0) with h1 | h1
+      · rw [h1] at hok; cases hok
+      · rw [h1] at hok
+        obtain ⟨w, hw⟩ := Runtime.Exec.runFast_ok_dummy CedarParser.stackOps CedarParser.flat CedarParser.fuse CedarParser.termOf
+          CedarParser.valOf CedarParser.stackLawful CedarParser.fuseOK CedarParser.semSpanFree _ k v hok
+        obtain ⟨hin, hlen⟩ := no_eof_pad t0 rest htoks k
+        have related := parserRunRefines ((t0 :: rest ++ List.replicate (2 ^ k + 1) t0).map (·.val)) k
+        have hw' : CedarParser.run (((t0 :: rest ++ List.replicate (2 ^ k + 1) t0).map (·.val)).map
+            (fun t => ⟨t, Runtime.Span.dummy⟩)) k = .ok w := by
+          rw [List.map_map]; exact hw
+        rw [hw'] at related
+        generalize hdep : Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)
+          (Runtime.Refinement.listStream executableRefinement
+            ((t0 :: rest ++ List.replicate (2 ^ k + 1) t0).map (·.val))) k = dep at related
+        cases related with
+        | parsed value stream =>
+          exact dependent_ne_parsed_of_no_eof _ k hin hlen value stream hdep
+/-- **End to end.** If `parseStr` accepts `s` with value `p`, then `tokenize` lexes `s` to
+    `ts`, and the token values have a parse tree whose semantics is `p`. -/
+theorem parseStr_sound_tokenize (s : String) (k : Nat) (p : Policies)
+    (accepted : CedarParser.parseStr s k = some p) :
+    ∃ ts, CedarLexer.tokenize s = .ok ts ∧
+      ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)
+        (rest : Runtime.NatStream grammarInst.Token),
+        toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧
+        Grammar.ptSem tree = p := by
+  cases ht : CedarLexer.tokenize s with
+  | error e =>
+    rw [parseStr_eq_none_of_tokenize_error s k e ht] at accepted
+    cases accepted
+  | ok ts => exact ⟨ts, rfl, parseStr_sound s k ts ht p accepted⟩
+
+/-- **End to end, with the lexer specification.** If `parseStr` accepts `s` with value `p`,
+    then `s` has a maximal-munch tokenization (`Lexer.Tokenization`), the spec tokenizer
+    returns the token values of `ts = tokenize s`, and those values have a parse tree whose
+    semantics is `p`. -/
+theorem parseStr_sound_tokenization (s : String) (k : Nat) (p : Policies)
+    (accepted : CedarParser.parseStr s k = some p) :
+    ∃ ts, CedarLexer.tokenize s = .ok ts ∧ Lexer.Tokenization CedarLexer.rules0 s.toList ∧
+      Lexer.tokenize CedarLexer.lexer s = .ok (ts.map (·.val)) ∧
+      ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)
+        (rest : Runtime.NatStream grammarInst.Token),
+        toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧
+        Grammar.ptSem tree = p := by
+  obtain ⟨ts, ht, hp⟩ := parseStr_sound_tokenize s k p accepted
+  obtain ⟨htok, hspec⟩ := CedarLexer.tokenize_sound ht
+  exact ⟨ts, ht, htok, hspec, hp⟩
+
+/-- **`tokenize` then `parse`.** If `tokenize` lexes `s` to `ts` and `parse` accepts `ts` with
+    value `p`, then `s` has a maximal-munch tokenization, the spec tokenizer returns the token
+    values of `ts`, and those values have a parse tree whose semantics is `p`. -/
+theorem tokenize_parse_sound (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok)) (p : Policies)
+    (h : CedarLexer.tokenize s = .ok ts) (accepted : CedarParser.parse ts k = some p) :
+    Lexer.Tokenization CedarLexer.rules0 s.toList ∧ Lexer.tokenize CedarLexer.lexer s = .ok (ts.map (·.val)) ∧
+      ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)
+        (rest : Runtime.NatStream grammarInst.Token),
+        toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧
+        Grammar.ptSem tree = p := by
+  obtain ⟨htok, hspec⟩ := CedarLexer.tokenize_sound h
+  refine ⟨htok, hspec, ?_⟩
+  have hs : CedarParser.parse ts k = CedarParser.parse (ts.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
+    spanIndependent ts k
+  rw [hs] at accepted
+  exact parser_sound (ts.map (·.val)) k p
+    (by simpa [List.map_map, Function.comp_def] using accepted)
 
 end CedarVerified
 

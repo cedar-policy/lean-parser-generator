@@ -123,4 +123,6 @@ The generated module does not state constructor coverage or synthesize reachabil
 
 ## Byte runtime
 
-`FooLexer.tokenizeByte` is the byte-oriented path. Its tables are derived from the validated flat character tables, and `byteValidatedN` checks their agreement. This path is separate from the current roundtrip theorem, which is stated about `tokenizeBare`.
+`FooLexer.tokenizeByte` is the byte-oriented path. Its tables are derived from the validated flat character tables. `byteValidatedN` checks their agreement at one character per class. `byteUnicodeValidated` (`Lexer.byteValidAll`, all modes) checks it at every character, and `posLexerAgrees` proves from it that `Lexer.lexPos cbyte`, the positioned byte lexer that `parseStr` pulls from, returns what `tokenize` returns (tokens and spans), or both fail. This path is separate from the current roundtrip theorem, which is stated about `tokenizeBare`.
+
+A lexer module also emits `noEofEmit` (no rule emits the `%eof` token) when that token carries no value, and, for one mode whose rules all stay, `tokenize_sound`: a successful `tokenize` is a maximal-munch `Lexer.Tokenization` of the input and the spec `Lexer.tokenize lexer` returns the same token values. A rule whose action calls a helper (for example keyword folding) gets a `noEofEmit` proof that unfolds the helper and splits on its branches; if the helper's branches are not constructor applications, that proof fails to compile.

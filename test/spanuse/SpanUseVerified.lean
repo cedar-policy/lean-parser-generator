@@ -28,6 +28,8 @@ public import spanuse.SpanUseParser
 import all spanuse.SpanUseParser
 meta import spanuse.SpanUseParser
 public import LeanParserGenerator.Lexer.StreamRun
+public import LeanParserGenerator.Lexer.LexerSound
+public import LeanParserGenerator.Runtime.ParseEnd
 
 public import spanuse.SpanUseLexer
 
@@ -639,32 +641,38 @@ theorem parser_unambiguous {word : List grammarInst.Token}
   exact Runtime.unambiguity (G := grammarInst) (A := automatonInst)
     completeness (⟨0, of_decide_eq_true rfl⟩ : InitState) tree1 tree2
 
-/-- `lexPos` and `SpanUseLexer.tokenize` succeed on the same inputs with the same tokens. Stated, not proved. -/
+/-- `lexPos` and `SpanUseLexer.tokenize` succeed on the same inputs with the same tokens. Proved as
+    `posLexerAgrees`. -/
 abbrev PosLexerAgrees : Prop := Lexer.PosLexerAgrees SpanUseLexer.cbyte SpanUseLexer.tokenize
+
+theorem posLexerAgrees : PosLexerAgrees := SpanUseLexer.posLexerAgrees
 
 /-- `SpanUseParser.parse` ignores token spans. Stated, not proved; false when an action reads `x_span`. -/
 abbrev SpanIndependent : Prop := Runtime.Exec.SpanIndependent (fun ts k => SpanUseParser.parse ts k)
 
-theorem parseStr_eq (hlex : PosLexerAgrees) (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
+theorem lexPos_eq_of_tokenize (s : String) (ts : List (Runtime.Positioned Tok)) (h : SpanUseLexer.tokenize s = .ok ts) :
+    Lexer.lexPos SpanUseLexer.cbyte s = .ok ts := by
+  have hagree := posLexerAgrees s
+  rw [h] at hagree
+  revert hagree
+  cases Lexer.lexPos SpanUseLexer.cbyte s with
+  | error e => intro hc; simp [Except.toOption] at hc
+  | ok v => intro hc; simp [Except.toOption] at hc; rw [hc]
+
+theorem parseStr_eq (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
     (h : SpanUseLexer.tokenize s = .ok ts) : SpanUseParser.parseStr s k = SpanUseParser.parse ts k := by
-  have hp : Lexer.lexPos SpanUseLexer.cbyte s = .ok ts := by
-    have hagree := hlex s
-    rw [h] at hagree
-    revert hagree
-    cases Lexer.lexPos SpanUseLexer.cbyte s with
-    | error e => intro hc; simp [Except.toOption] at hc
-    | ok v => intro hc; simp [Except.toOption] at hc; rw [hc]
+  have hp : Lexer.lexPos SpanUseLexer.cbyte s = .ok ts := lexPos_eq_of_tokenize s ts h
   exact SpanUseParser.parseStr_eq_lexPos s k ts hp
 
-theorem parseStr_eq_dependent (hspan : SpanIndependent) (hlex : PosLexerAgrees) (s : String)
+theorem parseStr_eq_dependent (hspan : SpanIndependent) (s : String)
     (k : Nat) (ts : List (Runtime.Positioned Tok)) (h : SpanUseLexer.tokenize s = .ok ts) :
     SpanUseParser.parseStr s k = parse (ts.map (·.val)) k := by
   have hs : SpanUseParser.parse ts k = SpanUseParser.parse (ts.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
     hspan ts k
-  rw [parseStr_eq hlex s k ts h, hs, ← parse_eq_dependent (ts.map (·.val)) k, List.map_map]
+  rw [parseStr_eq s k ts h, hs, ← parse_eq_dependent (ts.map (·.val)) k, List.map_map]
   rfl
 
-theorem parseStr_sound (hspan : SpanIndependent) (hlex : PosLexerAgrees) (s : String)
+theorem parseStr_sound (hspan : SpanIndependent) (s : String)
     (k : Nat) (ts : List (Runtime.Positioned Tok)) (h : SpanUseLexer.tokenize s = .ok ts) (p : Nat)
     (accepted : SpanUseParser.parseStr s k = some p) :
     ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)
@@ -673,13 +681,13 @@ theorem parseStr_sound (hspan : SpanIndependent) (hlex : PosLexerAgrees) (s : St
       Grammar.ptSem tree = p := by
   have hs : SpanUseParser.parse ts k = SpanUseParser.parse (ts.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
     hspan ts k
-  rw [parseStr_eq hlex s k ts h, hs] at accepted
+  rw [parseStr_eq s k ts h, hs] at accepted
   exact parser_sound (ts.map (·.val)) k p
     (by simpa [List.map_map, Function.comp_def] using accepted)
 
 /-- When `tokenize` fails, the byte lexer delivers a prefix `ts` and fails, and `parseStr`
     is `none` or `parse` of an extension of `ts`. -/
-theorem parseStr_of_tokenize_error (hlex : PosLexerAgrees) (s : String) (k : Nat)
+theorem parseStr_of_tokenize_error (s : String) (k : Nat)
     (e : Lexer.LexError) (h : SpanUseLexer.tokenize s = .error e) :
     ∃ ts e', Runtime.Exec.Fails (Lexer.pullSource (Lexer.pullAux SpanUseLexer.cbyte s.toUTF8))
         ⟨false, s.toUTF8.size + 1, 0, [SpanUseLexer.cbyte.flat.base.start]⟩ ts e' ∧
@@ -688,10 +696,138 @@ theorem parseStr_of_tokenize_error (hlex : PosLexerAgrees) (s : String) (k : Nat
   · exfalso
     have hp : Lexer.lexPos SpanUseLexer.cbyte s = .ok ts :=
       Lexer.lexPosAux_of_denotes SpanUseLexer.cbyte s.toUTF8 _ _ _ ts hD
-    have hagree := hlex s
+    have hagree := posLexerAgrees s
     rw [hp, h] at hagree
     simp [Except.toOption] at hagree
   · exact hF
+
+/-- Every production of the start symbol has the end marker `$` on its right-hand side. -/
+theorem startProds_end : ∀ p : Production,
+    prodLhs' p = startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState) →
+      Symbol.T (⟨3, of_decide_eq_true rfl⟩ : Terminal) ∈ prodRhsRev' p := by
+  native_decide
+
+theorem tokenTerm_eq_end (t : Tok)
+    (h : tokenTerm' t = (⟨3, of_decide_eq_true rfl⟩ : Terminal)) : t = .EOF := by
+  cases t <;> first | rfl | exact absurd (congrArg Fin.val h) (Nat.ne_of_beq_eq_false rfl)
+
+/-- The dependent parser does not accept a token list with no `EOF` that is longer than
+    `2^k`: it has not reached the end marker. -/
+theorem dependent_ne_parsed_of_no_eof (input : List Tok) (k : Nat)
+    (hin : ∀ t ∈ input, t ≠ .EOF) (hlen : 2 ^ k < input.length) (r : Nat)
+    (rest : Runtime.NatStream grammarInst.Token) :
+    Runtime.parse (S := Runtime.NatStream _) (⟨0, of_decide_eq_true rfl⟩ : InitState)
+      (toStream input) k ≠ .Parsed r rest :=
+  Runtime.parse_ne_parsed_of_no_end (G := grammarInst) (A := automatonInst) _ _
+    startProds_end input .EOF rfl (fun t ht he => hin t ht (tokenTerm_eq_end t he)) k hlen r rest
+
+theorem parse_eq_none_of_no_eof (input : List Tok) (k : Nat)
+    (hin : ∀ t ∈ input, t ≠ .EOF) (hlen : 2 ^ k < input.length) : parse input k = none := by
+  unfold parse
+  cases hp : Runtime.parse (S := Runtime.NatStream _) (⟨0, of_decide_eq_true rfl⟩ : InitState)
+      (toStream input) k with
+  | Parsed r rest => exact absurd hp (dependent_ne_parsed_of_no_eof input k hin hlen r rest)
+  | _ => rfl
+
+/-- A prefix of lexed tokens with no `EOF`, padded with copies of its first token. -/
+theorem no_eof_pad (t0 : Runtime.Positioned Tok) (ts : List (Runtime.Positioned Tok))
+    (hts : ∀ t ∈ t0 :: ts, t.val ≠ .EOF) (k : Nat) :
+    (∀ t ∈ (t0 :: ts ++ List.replicate (2 ^ k + 1) t0).map (·.val), t ≠ .EOF) ∧
+      2 ^ k < ((t0 :: ts ++ List.replicate (2 ^ k + 1) t0).map (·.val)).length := by
+  constructor
+  · intro t ht
+    simp only [List.mem_map] at ht
+    obtain ⟨x, hx, rfl⟩ := ht
+    rcases List.mem_append.mp hx with hx | hx
+    · exact hts x hx
+    · rw [List.eq_of_mem_replicate hx]; exact hts t0 (List.mem_cons_self ..)
+  · simp only [List.length_map, List.length_append, List.length_replicate, List.length_cons]
+    omega
+
+/-- **Lex failure.** When the positioned byte lexer fails, `parseStr` is `none`. -/
+theorem parseStr_eq_none_of_lexPos (hspan : SpanIndependent) (s : String) (k : Nat)
+    (h : ∀ ts, Lexer.lexPos SpanUseLexer.cbyte s ≠ .ok ts) : SpanUseParser.parseStr s k = none := by
+  rcases SpanUseParser.parseStr_total s k with ⟨ts, hD, _⟩ | ⟨ts, e, hF, hr⟩
+  · exact absurd (Lexer.lexPosAux_of_denotes SpanUseLexer.cbyte s.toUTF8 _ _ _ ts hD) (h ts)
+  · have htoks : ∀ t ∈ ts, t.val ≠ .EOF :=
+      Lexer.pullSource_fails_tokens SpanUseLexer.cbyte SpanUseLexer.fastActs SpanUseLexer.fastActs_agree_byte
+        (fun t => t ≠ .EOF) SpanUseLexer.noEofEmit s.toUTF8 _ ts e hF
+    cases ts with
+    | nil =>
+      cases hF with
+      | err hn =>
+        unfold SpanUseParser.parseStr
+        rw [SpanUseParser.runStream_eq_runSrc]
+        unfold Runtime.Exec.runSrc
+        rw [hn]
+    | cons t0 rest =>
+      rcases hr (List.replicate (2 ^ k + 1) t0) with h1 | h1
+      · exact h1
+      · rw [h1]
+        have hs : SpanUseParser.parse (t0 :: rest ++ List.replicate (2 ^ k + 1) t0) k = SpanUseParser.parse ((t0 :: rest ++ List.replicate (2 ^ k + 1) t0).map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
+          hspan (t0 :: rest ++ List.replicate (2 ^ k + 1) t0) k
+        rw [hs]
+        refine Eq.trans (b := parse ((t0 :: rest ++ List.replicate (2 ^ k + 1) t0).map (·.val)) k) ?_ ?_
+        · rw [← parse_eq_dependent _ k, List.map_map]; rfl
+        obtain ⟨hin, hlen⟩ := no_eof_pad t0 rest htoks k
+        exact parse_eq_none_of_no_eof _ k hin hlen
+
+/-- **Lex failure.** When `tokenize` fails, `parseStr` is `none`. -/
+theorem parseStr_eq_none_of_tokenize_error (hspan : SpanIndependent) (s : String) (k : Nat)
+    (e : Lexer.LexError) (h : SpanUseLexer.tokenize s = .error e) : SpanUseParser.parseStr s k = none :=
+  parseStr_eq_none_of_lexPos hspan s k (fun ts hts => by
+    have hagree := posLexerAgrees s
+    rw [hts, h] at hagree
+    simp [Except.toOption] at hagree)
+
+/-- **End to end.** If `parseStr` accepts `s` with value `p`, then `tokenize` lexes `s` to
+    `ts`, and the token values have a parse tree whose semantics is `p`. -/
+theorem parseStr_sound_tokenize (hspan : SpanIndependent) (s : String) (k : Nat) (p : Nat)
+    (accepted : SpanUseParser.parseStr s k = some p) :
+    ∃ ts, SpanUseLexer.tokenize s = .ok ts ∧
+      ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)
+        (rest : Runtime.NatStream grammarInst.Token),
+        toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧
+        Grammar.ptSem tree = p := by
+  cases ht : SpanUseLexer.tokenize s with
+  | error e =>
+    rw [parseStr_eq_none_of_tokenize_error hspan s k e ht] at accepted
+    cases accepted
+  | ok ts => exact ⟨ts, rfl, parseStr_sound hspan s k ts ht p accepted⟩
+
+/-- **End to end, with the lexer specification.** If `parseStr` accepts `s` with value `p`,
+    then `s` has a maximal-munch tokenization (`Lexer.Tokenization`), the spec tokenizer
+    returns the token values of `ts = tokenize s`, and those values have a parse tree whose
+    semantics is `p`. -/
+theorem parseStr_sound_tokenization (hspan : SpanIndependent) (s : String) (k : Nat) (p : Nat)
+    (accepted : SpanUseParser.parseStr s k = some p) :
+    ∃ ts, SpanUseLexer.tokenize s = .ok ts ∧ Lexer.Tokenization SpanUseLexer.rules0 s.toList ∧
+      Lexer.tokenize SpanUseLexer.lexer s = .ok (ts.map (·.val)) ∧
+      ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)
+        (rest : Runtime.NatStream grammarInst.Token),
+        toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧
+        Grammar.ptSem tree = p := by
+  obtain ⟨ts, ht, hp⟩ := parseStr_sound_tokenize hspan s k p accepted
+  obtain ⟨htok, hspec⟩ := SpanUseLexer.tokenize_sound ht
+  exact ⟨ts, ht, htok, hspec, hp⟩
+
+/-- **`tokenize` then `parse`.** If `tokenize` lexes `s` to `ts` and `parse` accepts `ts` with
+    value `p`, then `s` has a maximal-munch tokenization, the spec tokenizer returns the token
+    values of `ts`, and those values have a parse tree whose semantics is `p`. -/
+theorem tokenize_parse_sound (hspan : SpanIndependent) (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok)) (p : Nat)
+    (h : SpanUseLexer.tokenize s = .ok ts) (accepted : SpanUseParser.parse ts k = some p) :
+    Lexer.Tokenization SpanUseLexer.rules0 s.toList ∧ Lexer.tokenize SpanUseLexer.lexer s = .ok (ts.map (·.val)) ∧
+      ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)
+        (rest : Runtime.NatStream grammarInst.Token),
+        toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧
+        Grammar.ptSem tree = p := by
+  obtain ⟨htok, hspec⟩ := SpanUseLexer.tokenize_sound h
+  refine ⟨htok, hspec, ?_⟩
+  have hs : SpanUseParser.parse ts k = SpanUseParser.parse (ts.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=
+    hspan ts k
+  rw [hs] at accepted
+  exact parser_sound (ts.map (·.val)) k p
+    (by simpa [List.map_map, Function.comp_def] using accepted)
 
 end SpanUseVerified
 

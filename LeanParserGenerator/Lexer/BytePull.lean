@@ -348,7 +348,8 @@ theorem pullSource_total (cb : CompiledByte Tk) (bytes : ByteArray) :
 
 /-- The positioned byte lexer `lexPos` and a tokenizer agree on which inputs lex and on the
     tokens. Stated on `toOption` because the error payloads differ (`lexPos` reports a byte
-    offset and no character). Not proved here. -/
+    offset and no character). `posLexerAgrees_of_byteValidAll` (`Lexer/ByteAgree.lean`)
+    proves it for `tokenizeFlatStrPos cb.flat` from a Boolean check. -/
 def PosLexerAgrees (cb : CompiledByte Tk)
     (tokenize : String → Except LexError (List (Positioned Tk))) : Prop :=
   ∀ s, (lexPos cb s).toOption = (tokenize s).toOption

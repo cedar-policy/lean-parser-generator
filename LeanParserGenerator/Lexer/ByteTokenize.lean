@@ -21,8 +21,8 @@ The runtime byte tokenizer over `String.toUTF8`.
 `Lexer/ByteScan.lean` gives the `ByteDFA` and `DFA.byteScan`. This file wraps a
 `CompiledFlat` with per-mode `ByteDFA`s (`CompiledByte`) and runs the tokenizer over
 `input.toUTF8` by byte index, slicing lexemes with `ByteArray.extract` +
-`String.fromUTF8!`. It is the fast runtime path; `Lexer/ByteValidator.lean` carries
-the equivalence to the flat/spec tokenizer (in progress).
+`String.fromUTF8!`. It is the fast runtime path; `Lexer/ByteAgree.lean` proves the
+positioned form `lexPos` equal to the positioned flat tokenizer.
 -/
 public import LeanParserGenerator.Lexer.ByteScan
 public import LeanParserGenerator.Lexer.FlatTokenize

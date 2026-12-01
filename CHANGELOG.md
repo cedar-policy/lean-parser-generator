@@ -14,11 +14,29 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 - a streaming parser option, `%option parseStr`. When a `%lexer` block is also present,
  `<Base>Parser` also defines `parseStr : String → …`, which pulls one token at a time from the
   byte lexer instead of building the token list. `<Base>Verified` relates `parseStr` to
-  `tokenize`, `parse_eq_dependent` and `parser_sound` under the hypothesis `PosLexerAgrees`,
-  and under `SpanIndependent` when an action reads a span. The stream stops at the first
-  error, lex or parse.
+  `tokenize`, `parse_eq_dependent` and `parser_sound`, under `SpanIndependent` only when an
+  action reads a span. The stream stops at the first error, lex or parse.
+- `PosLexerAgrees` (the positioned byte lexer `lexPos` and `tokenize` succeed on the same
+  inputs with the same tokens and spans) is proved for every generated lexer, multi-mode
+  lexers included: `<Base>Lexer.posLexerAgrees`, from a Boolean check over every Unicode
+  scalar value, `<Base>Lexer.byteUnicodeValidated : Lexer.byteValidAll cbyte = true`
+  (`native_decide`, 70 ms for Cedar). Library: `Lexer/ByteUnicode.lean`,
+  `Lexer/ByteAgree.lean`.
+- End-to-end theorems in `<Base>Verified` for `%option parseStr`:
+  `parseStr_eq_none_of_tokenize_error` (lexing fails → `parseStr` is `none`),
+  `runStream_ne_ok_of_tokenize_error` (when spans are ignored), `parseStr_sound_tokenize`,
+  and, for a lexer with one mode whose rules all stay, `parseStr_sound_tokenization` (an
+  accepted `parseStr s` comes with a maximal-munch `Lexer.Tokenization` of `s`, the spec
+  tokenizer's tokens and a parse tree) and `tokenize_parse_sound` (the same for `tokenize`
+  then `parse`). Library: `Lexer/LexerSound.lean`, `Runtime/ParseEnd.lean`.
+- Lexer modules emit `noEofEmit` (no rule emits the `%eof` token) and, for one mode whose
+  rules all stay, `stay0`, `textIndep0` and `tokenize_sound`.
 
 ### Changed
+
+- `parseStr_eq`, `parseStr_eq_dependent`, `parseStr_sound` and `parseStr_of_tokenize_error`
+  in `<Base>Verified` no longer take `hlex : PosLexerAgrees`; callers drop that argument.
+  `PosLexerAgrees` stays as an `abbrev`, with `posLexerAgrees : PosLexerAgrees`.
 
 - The list macros (`list`, `nonempty_list`, `separated_list`, `separated_nonempty_list`)
   are left-recursive and produce an `Array` in Lean and a `Vec` in Rust, instead of a

@@ -105,6 +105,7 @@ LeanParserGenerator/
 │  ├─ Validator/Complete.lean
 │  ├─ Exec.lean                 # native non-dependent engine
 │  ├─ ExecStream.lean           # Source, goSrc/runSrc: the LR engine over a pull source = goFast
+│  ├─ ParseEnd.lean             # parse consumes ≤ 1 token per step; no accept before `$`
 │  ├─ Span.lean                 # source spans on tokens/values, line:col rendering
 │  ├─ Diagnostic.lean           # Menhir-style syntax-error diagnostics (unverified)
 │  └─ Refinement.lean           # generic native/dependent simulation
@@ -132,6 +133,9 @@ LeanParserGenerator/
    ├─ FlatTokenize.lean         # tokenizeFlatStr = tokenize (the emitted runtime)
    ├─ FastAct.lean              # FastActs action table, lexemeAt, tokenizeFlatStrPosF = tokenizeFlatStrPos
    ├─ BytePull.lean             # pullAux/pullAuxF byte pull step, pullSource, PosLexerAgrees
+   ├─ ByteUnicode.lean          # byteUnicodeValid → byte agreements for every Char
+   ├─ ByteAgree.lean            # byteScan = flatScanStr, lexPosAux = tokenizeFlatStrPosAux
+   ├─ LexerSound.lean           # tokenizeFlatStrPos_sound, pullSource_fails_tokens
    └─ StreamRun.lean            # goStream/runStream (specialized stream engine) = goSrc, runStreamFast
 ```
 
@@ -264,28 +268,47 @@ The dependent specification output contains:
 - a kernel-reducible parser entry point.
 
 With `%option parseStr`, a `%lexer` block and a paired executable module, the
-specification module also states two hypotheses and the theorems that take them
-(§13, "The stream engines"):
+specification module also relates `parseStr` to `tokenize`, the dependent parser and the
+lexer specification (§13, "The stream engines"):
 
-- `abbrev PosLexerAgrees : Prop := Lexer.PosLexerAgrees L.cbyte L.tokenize`: the
+- `abbrev PosLexerAgrees : Prop := Lexer.PosLexerAgrees L.cbyte L.tokenize` and
+  `posLexerAgrees : PosLexerAgrees`, from `L.posLexerAgrees` in the lexer module: the
   positioned byte lexer `lexPos` and `tokenize` give the same `toOption` on every input;
 - `abbrev SpanIndependent : Prop := Runtime.Exec.SpanIndependent (fun ts k => E.parse ts k)`:
   `parse` gives the same result when every token span is replaced by `Span.dummy`. When
   no action names a span variable, it is proved: `spanIndependent` (from
   `E.parse_spanIndependent`, §6.2), with the corollary
   `parse_eq_dependent_spans input k : E.parse input k = parse (input.map (·.val)) k` for
-  any spans, and the two theorems below do not take `hspan`;
-- `parseStr_eq (hlex) s k ts (h : L.tokenize s = .ok ts) : E.parseStr s k = E.parse ts k`;
-- `parseStr_eq_dependent (hspan) (hlex) …`: `E.parseStr s k = parse (ts.map (·.val)) k`,
+  any spans, and the theorems below do not take `hspan`;
+- `parseStr_eq s k ts (h : L.tokenize s = .ok ts) : E.parseStr s k = E.parse ts k`;
+- `parseStr_eq_dependent (hspan) …`: `E.parseStr s k = parse (ts.map (·.val)) k`,
   the dependent parser on the token values;
-- `parseStr_sound (hspan) (hlex) …`: an accepted `parseStr` has a parse tree, through
+- `parseStr_sound (hspan) …`: an accepted `parseStr` has a parse tree, through
   `parser_sound`;
-- `parseStr_of_tokenize_error (hlex) … (h : L.tokenize s = .error e)`: the pull source
-  delivers a prefix `ts` and fails, and `parseStr` is `none` or `parse` of an extension of
-  `ts`.
+- `parseStr_of_tokenize_error … (h : L.tokenize s = .error e)`: the pull source delivers a
+  prefix `ts` and fails, and `parseStr` is `none` or `parse` of an extension of `ts`;
+- `parseStr_eq_none_of_tokenize_error (hspan) s k e (h : L.tokenize s = .error e) :
+  E.parseStr s k = none`, and `parseStr_eq_none_of_lexPos` for a failing `lexPos`;
+- `runStream_ne_ok_of_tokenize_error s k e h : ∀ v, E.runStream s k ≠ .ok v` (only when
+  `SpanIndependent` is proved). The result can be `.reject` or `.timeout` as well as `.err`:
+  the parser can stop on a syntax error before it reaches the lex error;
+- `parseStr_sound_tokenize (hspan) s k p (accepted : E.parseStr s k = some p)`: some
+  `ts` with `L.tokenize s = .ok ts`, and a parse tree over `ts.map (·.val)` with semantics
+  `p`;
+- for a lexer with one mode whose rules all `stay`, `parseStr_sound_tokenization (hspan)`
+  adds `Lexer.Tokenization L.rules0 s.toList` (a maximal-munch tokenization of the input,
+  `Lexer/Spec.lean`) and `Lexer.tokenize L.lexer s = .ok (ts.map (·.val))` (the spec
+  tokenizer over `DFA.scan`), and `tokenize_parse_sound (hspan) s k ts p h accepted` is the
+  same for `L.tokenize s = .ok ts` followed by `E.parse ts k = some p`.
+
+The lex-failure theorems use `startProds_end` (every production of `S'` has `$` on its
+right-hand side, by `native_decide`), `tokenTerm_eq_end` (only the `%eof` token has
+terminal `$`, by a case split on the token type) and the lexer module's `L.noEofEmit`.
+They are emitted when the `%eof` token carries no value.
 
 Here `L` is the lexer namespace and `E` the parser namespace. The transfer theorems
-use `parse_eq_dependent` and `parser_sound` and add no axiom.
+use `parse_eq_dependent` and `parser_sound`; `#print axioms` on them shows the standard
+axioms and per-grammar `native_decide` axioms only.
 
 ### 6.2 Parser module
 
@@ -776,7 +799,7 @@ intermediate `List Tok` is one file-sized allocation; that is a
 memory-residency question a 49 KB corpus cannot surface, and fusion there should be
 re-measured before committing.
 
-### 9.6.3 A byte-level scanner (implemented; proved-default pending)
+### 9.6.3 A byte-level scanner (implemented and proved)
 
 The `~72 us` Lean lex figure and the `~1.65x` fused gap both *exclude* the
 bytes-to-`Char` decode layer (§2, §9.6.1), which is a separate pass over the input
@@ -792,10 +815,11 @@ refinement: the parser theorem still begins at tokens.
 The scanner is implemented as a byte-expansion of the already-verified `FlatDFA`,
 not a fresh automaton against `Regex` semantics, so the soundness chain
 (`FlatDFA = DFA.scan = MatchStep`) is inherited rather than rebuilt. The runtime and
-construction are done, the byte↔flat scan simulation is proved up to a Boolean
-agreement, and the scanner is emitted into every lexer as a `native_decide`-validated
-fast path; the one remaining piece is deriving that Boolean agreement for all `Char`,
-so `tokenizeByte` can become the proved default. The details follow.
+construction are done, and the byte scanner is proved equal to the flat scanner on every
+input, given a per-lexer Boolean check over all of Unicode (`byteUnicodeValid`,
+`Lexer/ByteUnicode.lean`) that the lexer module discharges by `native_decide`. The
+positioned byte lexer `lexPos` is therefore proved equal to `tokenize`
+(`PosLexerAgrees`, §13). The details follow.
 
 `Lexer/ByteScan.lean` defines `ByteDFA` (a flat `state × 256` byte-transition table
 plus a boundary/intermediate state split — boundary states are the char-DFA states
@@ -816,20 +840,20 @@ lifts this by induction over the input to show the byte scan and the flat char s
 record the same rule. These are proved with no `sorry` and only the standard axiom
 budget, up to `byteScan_rule_eq_flatScanArr`: given the agreements, the byte scan over
 `s.toUTF8` records the same rule as the flat scan over `s.toList` (which
-`flatScanArr_eq_scan` ties to `DFA.scan`). The remaining piece is a Boolean validator
-deriving the abstract byte agreements (`ByteStepAgree`/`ByteNoMidAccept`, quantified
-over all `Char`) that these theorems assume. The obstacle is real and is the "real
-work" flagged above: a flat class holds code points with different UTF-8 byte
-sequences, so a single class-representative check does not cover the class the way it
-does for the char-level `FlatDFA`, and the byte run is not constant across a class at
-the byte level. Full code-point enumeration is not a way out — validating
-`runList = f.step` at every scalar value for every state measures ~250 s of native
-evaluation on Cedar (57 states × ~1.1M code points), far past what `native_decide` can
-discharge. The provable route is to certify the byte automaton recognizes each class's
-UTF-8 byte ranges (`Utf8Ranges.compile` correctness). The ASCII fragment of this is
-proved (`runList_utf8EncodeChar_ascii`: a single-byte code point's run is one validated
-byte step); the multi-byte fragment (byte-range coverage of the non-ASCII classes — for
-Cedar the single catch-all class) is what remains. The runtime `String.toUTF8`
+`flatScanArr_eq_scan` ties to `DFA.scan`). The abstract byte agreements
+(`ByteStepAgree`/`ByteNoMidAccept`, quantified over all `Char`) do not follow from
+`byteValidate`: a flat class holds code points with different UTF-8 byte sequences, so
+one representative per class does not cover the class. Full code-point enumeration is
+too slow (validating `runList = f.step` at every scalar value for every state measured
+~250 s of native evaluation on Cedar, 57 states × ~1.1M code points). The check that is
+used, `byteUnicodeValid` (`Lexer/ByteUnicode.lean`), walks the UTF-8 prefix tree from each
+flat state and stops at any node whose code points lie in one flat class and whose byte
+state reaches that class's target uniformly over all continuations; it does not prove
+`Utf8Ranges.compile` correct, it checks its output. `agreements_of_byteUnicodeValid`
+derives all four agreements from it, and `Lexer/ByteAgree.lean` extends the scan
+simulation to the end positions, to scans from any position, and to the tokenizer loop
+(§13, "The two hypotheses"). On Cedar the check takes 70 ms of `native_decide`
+interpretation. The runtime `String.toUTF8`
 input is bridged to the `encodeChars` list model by `toUTF8_size_eq`/`toUTF8_getElem_eq`
 (via `String.utf8Encode_toList`), the one place `String`/`ByteArray` internals appear.
 
@@ -847,21 +871,18 @@ byte-for-byte identical (Cedar 28/28):
 So folding the UTF-8 decode into the scan removes ~15% of lex time on these ASCII
 corpora, where the `String.Pos` cursor's per-char UTF-8 stepping is pure overhead. The
 win would be larger on multi-byte input (the byte scanner reads each byte once; the
-`String.Pos` path decodes a code point per step). This is the throughput half of the
-goal; the verified half (the byte validator deriving the agreements) is the remaining
-work noted above.
+`String.Pos` path decodes a code point per step).
 
 The emitter (`Emit/CodegenLexer.lean`) now generates the byte scanner into every
 lexer: per mode a `ByteDFA` (`FooLexer.cbyte = CompiledByte.ofFlat cflat`), a
 `FooLexer.byteValidated{m} : byteValidate … = true := by native_decide` check, and a
 `FooLexer.tokenizeByte` entry point. The proven `FooLexer.tokenize` stays on the flat
-`String.Pos` scanner, so all existing guarantees are unchanged; the byte path is an
-additional, per-lexer `native_decide`-validated fast path (the same a-posteriori
-discharge the flat tables use). The generated lexers (calculator, Cedar,
-CedarSchema, CedarEntities) regenerate, compile, and discharge `byteValidated{m}`, and their
-`Verified` proofs (Cedar checked directly) still check. Making `tokenizeByte` the
-proved default awaits `agreements_of_byteValidate` (the derivation noted above); until
-then `tokenize` remains the proved path and `tokenizeByte` the validated fast path.
+`String.Pos` scanner. Every lexer module also emits `FooLexer.byteUnicodeValidated :
+Lexer.byteValidAll FooLexer.cbyte = true` (all modes, `native_decide`) and
+`FooLexer.posLexerAgrees : Lexer.PosLexerAgrees FooLexer.cbyte FooLexer.tokenize`, which
+is what `parseStr` (the stream engine over `lexPos`) uses. `byteValidated{m}` is still
+emitted; no theorem depends on it. `tokenizeByte` (bare tokens, no spans) has no theorem
+of its own; `lexPos` is its positioned form.
 
 ### 9.6.4 Further lexer optimization candidates
 
@@ -1159,10 +1180,12 @@ code points — so no code-point budget gate is needed.
   `Lexer/ByteTokenize.lean`) is emitted into every lexer as `FooLexer.tokenizeByte`
   and validated per lexer by `FooLexer.byteValidated⟨m⟩` (`native_decide`, same axiom
   budget as `flatValidated⟨m⟩`). It is ~1.17x faster than the flat scanner on
-  Cedar (tokens identical). The byte↔flat scan simulation is proved up to that
-  Boolean (`byteScan_rule_eq_flatScanArr`, `Lexer/ByteValidator.lean`); the proved
-  `tokenize` stays on the flat scanner and `tokenizeByte` is the validated fast path.
-  Making it the proved default awaits `agreements_of_byteValidate` (§9.6.3).
+  Cedar (tokens identical). `byteValidated⟨m⟩` checks one character per class and
+  does not imply the agreements. `FooLexer.byteUnicodeValidated` (`byteValidAll`, every
+  mode, `Lexer/ByteUnicode.lean`) checks every `Char`, and from it
+  `posLexerAgrees_of_byteValidAll` (`Lexer/ByteAgree.lean`) proves that the positioned
+  byte lexer `lexPos` returns what `tokenize` returns, spans included, or both fail
+  (§13). `tokenize` stays on the flat scanner.
 
 - **Action table and pull step** (`Lexer/FastAct.lean`, `Lexer/BytePull.lean`,
   `Lexer/ByteTokenize.lean`).
@@ -1205,6 +1228,19 @@ code points — so no code-point budget gate is needed.
     `pullSource_denotes` (if `lexPosAux` returns `ts`, the source denotes `ts`),
     `lexPosAux_of_denotes` (the converse), and `pullSource_total` (every state denotes
     a list or delivers a prefix and fails, by strong induction on the fuel).
+    `pullSource_fails_tokens` (`Lexer/LexerSound.lean`): every token delivered before a
+    lex error was emitted by a rule.
+
+- **Lexer soundness from `tokenize`** (`Lexer/LexerSound.lean`).
+  `tokenizeFlatStrPos_sound` chains `tokenizeFlatStrPos_val`,
+  `tokenizeFlatStr_eq_tokenize` and `tokenize_sound`: for a validated start mode whose
+  rules all `stay`, a successful positioned flat tokenization is a maximal-munch
+  `Tokenization`, and the spec `tokenize` returns the same token values. The per-rule
+  premises are stated over `FastActs` and proved one rule at a time (`AllL`,
+  `FastActs.get_of_allL`, `FastActs.textIndep_of_forall₂`). Each single-mode lexer whose
+  rules all `stay` emits `FooLexer.stay0`, `FooLexer.textIndep0` and
+  `FooLexer.tokenize_sound`; every lexer with a valueless `%eof` token emits
+  `FooLexer.noEofEmit` (no rule emits it).
 
 ## 10. Build and validation
 
@@ -1319,6 +1355,16 @@ split: `CalcParser` 1.49 → 1.55 s, `CalcVerified` 2.04 → 2.04 s, `CedarParse
 `CedarEntitiesVerified` 4.13 → 4.23 s, `AsmParser` 6.83 → 7.2–7.3 s, `AsmVerified`
 7.63 → 7.95 s. The new library modules (`ExecStream`, `FastAct`, `BytePull`,
 `StreamRun`, and `ByteTokenize` with `lexPos`) check in 1.5–1.6 s each.
+
+Closing `PosLexerAgrees` and the lex-failure case (§13) adds `byteUnicodeValidated`,
+`posLexerAgrees`, `noEofEmit` and `tokenize_sound` to each lexer module and the
+end-to-end theorems to each verified module. Cold time as reported by Lake under
+`taskset -c 0-7`, before → after: `CalcLexer` 0.66 → 0.72 s, `CedarLexer` 1.9 → 2.2 s,
+`AsmLexer` 3.7 → 3.0 s, `CedarEntitiesLexer` 0.92 → 1.0 s, `CalcVerified` 1.5 → 1.5 s,
+`CedarEntitiesVerified` 5.0 → 4.6 s, `AsmVerified` 8.3 → 8.4 s, `CedarVerified` 17 → 17 s.
+The `native_decide` interpretation of `byteUnicodeValidated` is 143 ms for asm, 71 ms for
+Cedar, 29 ms for CedarEntities and 8 ms for calc. The new library modules
+`ByteUnicode`, `ByteAgree`, `LexerSound` and `ParseEnd` check in 1.5, 0.9, 0.6 and 0.7 s.
 
 ## 11. Parser refinement against the dependent specification
 
@@ -1663,26 +1709,53 @@ differs from `tokenize` followed by `parse` in three ways:
 It also differs from the Rust `parse_str`, which lexes the rest of the input after a
 parse error.
 
-**The two hypotheses.** The `*Verified` theorems that relate `parseStr` to
-`tokenize` and the dependent parser (§6.1) take the hypotheses they need as explicit
-arguments. They are `def`s in the library and `abbrev`s in the generated module, not
-axioms, so `#print axioms` on these theorems shows only the standard axioms and the
-`native_decide` axioms `parser_sound` already has. `SpanIndependent` is proved for every
-grammar whose actions name no span variable; `PosLexerAgrees` is not proved for any
-grammar.
+**The two hypotheses.** The `*Verified` theorems that relate `parseStr` to `tokenize`
+and the dependent parser (§6.1) used to take `PosLexerAgrees` and `SpanIndependent` as
+arguments. `PosLexerAgrees` is now a theorem for every generated lexer, multi-mode ones
+included. `SpanIndependent` is proved for every grammar whose actions name no span
+variable, and stays an argument (`hspan`) otherwise.
 
 - `PosLexerAgrees` is `Lexer.PosLexerAgrees L.cbyte L.tokenize`:
   `∀ s, (lexPos L.cbyte s).toOption = (L.tokenize s).toOption`. It relates the byte
   scanner to the flat `String.Pos` scanner `tokenize` runs. It compares `toOption`
   because the error payloads differ (`lexPos` reports a byte offset and
   `char := none`, `tokenize` a character count and `char := some c`), so equality of
-  the `Except` values would be false on inputs that fail to lex.
-  `byteScan_rule_eq_flatScanArr` (§9.6.3) is the scan-level piece of a proof. The rest is
-  open: the byte agreements `ByteStepAgree`/`ByteNoMidAccept` for all `Char` (the
-  `Utf8Ranges.compile` coverage noted in §9.6.3), agreement of the scan end positions
-  (byte offset against the UTF-8 length of the character prefix), and a loop-level
-  simulation of `lexPosAux` against `tokenizeFlatStrPosAux` with modes, lexemes
-  (`String.fromUTF8!` of a byte slice against `String.extract`) and the EOF token.
+  the `Except` values would be false on inputs that fail to lex. The lexer module proves
+  it as `L.posLexerAgrees`, one application of `Lexer.posLexerAgrees_of_byteValidAll`
+  (`Lexer/ByteAgree.lean`) to the Boolean check `L.byteUnicodeValidated :
+  Lexer.byteValidAll L.cbyte = true` (`native_decide`). The proof has three layers:
+  1. *Byte agreements for every `Char`* (`Lexer/ByteUnicode.lean`,
+     `agreements_of_byteUnicodeValid`): `ByteStepAgree`, `ByteNoMidAccept`,
+     `ByteAcceptAgree`, `ByteStatesInRange`. `byteValidate` (§9.6.3) checks one character
+     per flat class, which does not cover a class, because characters of one class have
+     different bytes. `byteUnicodeValid` walks the UTF-8 prefix tree from every flat
+     state instead: the 128 one-byte characters, then for each 2-, 3- and 4-byte lead
+     byte the continuation bytes, where a node at depth `r` stands for a block of `64^r`
+     code points. A node is accepted without descending when none of its code points is
+     a scalar value of that length, or when all of them lie in one flat class
+     (`FlatDFA.clsOfRange`, sound for sorted boundaries through a `bsearch` lemma) and
+     every `r`-byte continuation from the node's byte state ends at that class's target
+     through non-accepting states (per-state tables `uniTable` for `r = 1, 2, 3`,
+     computed once per byte table). The byte values come from core's
+     `String.utf8EncodeChar_eq_cons_cons` and siblings, restated as `Nat` arithmetic
+     (`Utf8.enc2`–`enc4`). The construction `byteOfFlat` and `Utf8Ranges.compile` stay
+     untrusted.
+  2. *One scan from any position* (`byteScan_eq_flatScanStr`): the byte scan from byte
+     `p.offset.byteIdx` returns the flat scan from `p`, with the end position as a byte
+     offset. The induction consumes one character per flat step
+     (`byteScanListGo_consume`); `encodeChars_drop_offset` identifies the bytes from `p`
+     with the encoding of `charsFrom p`.
+  3. *The loop* (`lexPosAux_toOption_eq`): `lexPosAux` from `p.offset.byteIdx` and
+     `tokenizeFlatStrPosAux` from `p` take the same branch at every step, for any mode
+     stack, since every mode's byte table is checked against that mode's flat table. The
+     scans match, `len = 0` exactly when the byte end does not pass the start
+     (`flatScanStr_len_zero_iff`), the lexemes are equal (`fromUTF8_extract_eq`:
+     `String.fromUTF8!` of the byte slice `[p, q)` is `String.extract p q`), the spans are
+     equal, and so is the EOF token's span. Both loops spend one fuel per token from the
+     same starting fuel (`utf8ByteSize + 1`).
+
+  `byteUnicodeValidated` takes 70 ms of `native_decide` interpretation for Cedar (57 flat
+  states, 59 classes, 71 byte states).
 - `SpanIndependent` is `Runtime.Exec.SpanIndependent (fun ts k => E.parse ts k)`:
   `∀ ts k, E.parse ts k = E.parse (ts.map fun t => ⟨t.val, Span.dummy⟩) k`. It is needed
   because the dependent specification has no spans (§6.2). The library proves it from
@@ -1697,12 +1770,32 @@ grammar.
   list and value constructors took 12 minutes for Cedar. `SpanIndependent` is false for a
   grammar whose actions read `x_span`: `test/spanuse` returns the width of `w_span`, so
   its `sem` keeps the one-match form, it keeps `hspan`, and its `parseStr_eq_dependent`
-  and `parseStr_sound` are vacuous.
+  and `parseStr_sound` are vacuous. (`test/spanuse/SpanUseVerified.lean` does not compile,
+  before or after this change, because its dependent `semanticAction` reads `w_span`; no
+  build target includes it.)
 
-`parseStr_eq` and `parseStr_of_tokenize_error` need only `PosLexerAgrees`, and so
-do `parseStr_eq_dependent` and `parseStr_sound` when `SpanIndependent` is proved.
-`runStream_eq_lexPos`, `runStream_eq_run` and `parseStr_total` in the parser module
-need neither: they are stated over `lexPos` directly.
+**Lex failure.** If the lexer fails, `parseStr` is `none`
+(`parseStr_eq_none_of_tokenize_error`). `parseStr_total` gives, in that case, a prefix `ts`
+that the pull lexer delivered before the error and, for every continuation `tail`,
+`parseStr = none` or `parseStr = E.parse (ts ++ tail) k`. Take `tail` to be `2^k + 1`
+copies of the first token. No token of `ts` is the `%eof` token
+(`Lexer.pullSource_fails_tokens` with `L.noEofEmit`, one proof per rule; a rule that calls
+a helper is proved by unfolding the helper and splitting on its branches), so the padded
+list has no `$` token and more than `2^k` tokens. `Runtime.parse_ne_parsed_of_no_end`
+(`Runtime/ParseEnd.lean`) shows that `parse` does not accept it: `parse` reads at most one
+token per step (`parseFix_consumed`), and every word a start tree yields contains a `$`
+token, because `S' → S $` is the only production of `S'` (`parseTree_has_end`), so by
+`parseCorrect` an accepted run would have read past the list. For `runStream` the same
+argument gives `runStream_ne_ok_of_tokenize_error` when `SpanIndependent` is proved
+(through `runFast_ok_dummy` and the refinement). The result is not always `.err`: a
+syntax error before the lex error is `.reject`.
+
+If a rule emits the `%eof` token, the lex-failure theorems are false (the parser can
+accept on that token before the lexer reaches the error), and `L.noEofEmit` does not
+compile.
+
+`runStream_eq_lexPos`, `runStream_eq_run` and `parseStr_total` in the parser module are
+stated over `lexPos` directly.
 
 ### `%option compress_tables`: compressed table literals for the executable parser
 
