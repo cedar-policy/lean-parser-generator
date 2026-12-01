@@ -26,7 +26,7 @@ expose semireducible class-field projections.
 The `weak.` prefix is required because linter options are registered after Lake
 startup. -/
 package «LeanParserGenerator» where
-  version := v!"0.1.0-alpha.1"
+  version := v!"0.1.0-alpha.2"
   description := "A generator of validated LR(1) parsers in Lean"
   keywords := #["parser", "parser-generator", "lr1", "verification"]
   homepage := "https://github.com/cedar-policy/lean-parser-generator"

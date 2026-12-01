@@ -48,7 +48,7 @@ public section
 open Frontend Emit Construct
 
 /-- The release version. Keep in sync with `version` in `lakefile.lean`. -/
-def toolVersion : String := "0.1.0-alpha.1"
+def toolVersion : String := "0.1.0-alpha.2"
 
 inductive GrammarViewFormat where
   | bnf
