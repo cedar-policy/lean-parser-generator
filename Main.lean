@@ -252,16 +252,16 @@ def generate (cfg : GenConfig) : IO UInt32 := do
             match Emit.generateLexerFrom surface lexerModule with
             | .error e => return ← fail s!"{ligPath}: lexer generation failed: {e}"
             | .ok lexSource =>
-                writeOutput (dir ++ lexerModule ++ ".lean") lexSource s!"module {lexerModule}"
+                writeOutput (dir ++ lexerModule ++ ".lean") lexSource s!"module {qualify prefix_ lexerModule}"
           if wants .verified then
-            writeOutput (dir ++ verifiedModule ++ ".lean") verifiedSource s!"module {verifiedModule}"
+            writeOutput (dir ++ verifiedModule ++ ".lean") verifiedSource s!"module {qualify prefix_ verifiedModule}"
           if wants .parser then
-            writeOutput (dir ++ executableModule ++ ".lean") executableSource s!"module {executableModule}"
+            writeOutput (dir ++ executableModule ++ ".lean") executableSource s!"module {qualify prefix_ executableModule}"
     else if genLexer && wants .lexer then
       match Emit.generateLexerFrom surface lexerModule with
       | .error e => return ← fail s!"{ligPath}: lexer generation failed: {e}"
       | .ok lexSource =>
-          writeOutput (dir ++ lexerModule ++ ".lean") lexSource s!"module {lexerModule}"
+          writeOutput (dir ++ lexerModule ++ ".lean") lexSource s!"module {qualify prefix_ lexerModule}"
     -- Rust.
     if wants .rust then
       if let some rp := rustPath then
@@ -276,7 +276,7 @@ def generate (cfg : GenConfig) : IO UInt32 := do
         match Emit.generateRoundtripFrom surface lexerImport lexerModule rtModule with
         | .error e => return ← fail s!"{ligPath}: roundtrip generation failed: {e}"
         | .ok rtSource =>
-            writeOutput (dir ++ rtModule ++ ".lean") rtSource s!"module {rtModule}"
+            writeOutput (dir ++ rtModule ++ ".lean") rtSource s!"module {qualify prefix_ rtModule}"
       -- The handwritten `<Base>Unparse` module defines `unparse`; a generated lexer
       -- is needed only for `%option roundtrip_format`.
       if surface.options.roundtripParser.isSome then
@@ -286,7 +286,7 @@ def generate (cfg : GenConfig) : IO UInt32 := do
                 executableImport executableModule unparseImport prtModule with
         | .error e => return ← fail s!"{ligPath}: parser roundtrip generation failed: {e}"
         | .ok prtSource =>
-            writeOutput (dir ++ prtModule ++ ".lean") prtSource s!"module {prtModule}"
+            writeOutput (dir ++ prtModule ++ ".lean") prtSource s!"module {qualify prefix_ prtModule}"
     conflictExitCode ligPath prepared.tables
 
 /-- Print an inspectable view built from the same augmented grammar data emitted

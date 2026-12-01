@@ -156,6 +156,8 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 
 ### Fixed
 
+- The CLI's `wrote …` lines name the generated module with its module prefix
+  (`module MyProject.ExprParser`).
 - The language server reported `serverInfo.version` `0.1.0`; it now reports the tool
   version, `0.1.0-alpha.1`.
 

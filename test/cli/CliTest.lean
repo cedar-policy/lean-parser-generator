@@ -224,6 +224,12 @@ def main : IO UInt32 := do
   let r ← run d ["sub/expr.lig"]
   check "%option gen_rust is relative to the .lig" (r.code == 0 && (← has d "sub/rust/gen.rs") && (← has d "sub/ExprParser.lean")) r.err
 
+  -- The `wrote` lines name the module with its prefix.
+  let d ← fresh [("expr.lig", "%option module_prefix MyProject\n" ++ lexerGrammar)]
+  let r ← run d ["expr.lig"]
+  check "wrote lines give the dotted module name"
+    (r.code == 0 && contains r.out "(module MyProject.ExprParser)" && contains r.out "(module MyProject.ExprLexer)") r.out
+
   -- Grammar inspection writes no files.
   let d ← fresh [("expr.lig", lexerGrammar)]
   let r ← run d ["--print-grammar", "bnf", "expr.lig"]
