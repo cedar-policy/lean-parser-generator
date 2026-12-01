@@ -130,6 +130,7 @@ The generator infers the outputs from the input path and writes them next to the
 ```text
 leanparsergenerator [options] <input.lig>
 leanparsergenerator --print-grammar bnf|markdown <input.lig>
+leanparsergenerator --list-errors <input.lig>
 leanparsergenerator --rust-report [-v] <input.lig>
 leanparsergenerator --help | --version
 ```
@@ -141,6 +142,7 @@ leanparsergenerator --help | --version
 | `--rust-out <file>` | Also write the Rust parser to `<file>`. Overrides `%option gen_rust`. Experimental. |
 | `--only <output>` | Write only this output: `verified`, `parser`, `lexer`, or `rust`. Repeat the flag to select several. Roundtrip modules are written only without `--only`. |
 | `--print-grammar bnf\|markdown` | Print the grammar that the proofs are about. Writes no files. See [`docs/GUARANTEES.md`](docs/GUARANTEES.md). |
+| `--list-errors` | Print the parser states that can reject a token, as a template for per-state error messages. Writes no files. See [`docs/ERROR_MESSAGES.md`](docs/ERROR_MESSAGES.md). |
 | `--rust-report [-v]` | Report which semantic actions the Rust backend can emit. Writes no files. Experimental. |
 | `-h`, `--help`, `--version` | Show the usage text or the version. |
 

@@ -88,25 +88,11 @@ spanned variant, the offending `Span`) if you want to build your own message.
 ## Custom per-state messages
 
 To attach hand-written messages (Menhir's `.messages` step), first list the
-error states. The command line has no flag for this. The enumerator is the library
-function `Emit.renderErrorList` (`LeanParserGenerator/Emit/ErrorList.lean`), which can
-be run from a scratch Lean file in this repository with `lake env lean`:
+error states with `leanparsergenerator --list-errors <input.lig>`. It writes no files.
+The library function behind it is `Emit.renderErrorList`
+(`LeanParserGenerator/Emit/ErrorList.lean`).
 
-```lean
-import LeanParserGenerator.Emit.ErrorList
-import LeanParserGenerator.Frontend.File
-open Frontend Emit
-
-#eval show IO Unit from do
-  let src ← IO.FS.readFile "test/calc/calc.lig"
-  match parseLig src with
-  | .ok s => match prepareGrammar s with
-    | .ok p => IO.println (renderErrorList s p)
-    | .error e => IO.println e
-  | .error e => IO.println e
-```
-
-For `test/calc/calc.lig` this prints:
+For `leanparsergenerator --list-errors test/calc/calc.lig` this prints:
 
 ```text
 # Syntax-error states for this grammar (9 state(s) can reject).

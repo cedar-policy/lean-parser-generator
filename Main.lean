@@ -25,7 +25,7 @@ leanparsergenerator [options] <input.lig>
 One invocation generates every module for the grammar from one parse and one Pager
 construction. Output names come from the `.lig` stem, and the `.lig`'s `%option`s
 decide which optional modules are written. The flags below adjust the defaults.
-`--print-grammar` and `--rust-report` inspect a grammar without writing files.
+`--print-grammar`, `--list-errors` and `--rust-report` inspect a grammar without writing files.
 
 Exit codes: 0 on success, 1 on any error (bad arguments, unreadable input, `.lig`
 parse or generation error), 2 when Pager reports LR(1) conflicts. With exit code 2
@@ -36,6 +36,7 @@ public import LeanParserGenerator.Emit.CodegenVerified
 public import LeanParserGenerator.Emit.CodegenLexer
 public import LeanParserGenerator.Emit.CodegenRust
 public import LeanParserGenerator.Emit.Rust.Report
+public import LeanParserGenerator.Emit.ErrorList
 public import LeanParserGenerator.Emit.CodegenLexerRoundtrip
 public import LeanParserGenerator.Emit.CodegenParserRoundtrip
 public import LeanParserGenerator.Frontend.File
@@ -302,6 +303,15 @@ def printGrammarView (format : GrammarViewFormat) (ligPath : String) : IO UInt32
       IO.println rendered
       conflictExitCode ligPath prepared.tables
 
+/-- Print the parser states that can reject a token, as a Menhir `.messages`-style template
+    to fill with per-state messages for `errorMessage` (docs/ERROR_MESSAGES.md). -/
+def listErrors (ligPath : String) : IO UInt32 := do
+  match ← prepareFile ligPath with
+  | .error error => fail error
+  | .ok (surface, prepared) =>
+      IO.println (Emit.renderErrorList surface prepared)
+      conflictExitCode ligPath prepared.tables
+
 /-- Report which semantic actions the Rust backend could emit (docs/RUST_PARSER.md). The
     resolver imports the header's modules, so run this under `lake env` with those
     modules built. -/
@@ -319,6 +329,7 @@ def rustReport (verbose : Bool) (ligPath : String) : IO UInt32 := do
 private def usageText : String :=
 "usage: leanparsergenerator [options] <input.lig>
        leanparsergenerator --print-grammar bnf|markdown <input.lig>
+       leanparsergenerator --list-errors <input.lig>
        leanparsergenerator --rust-report [-v] <input.lig>
        leanparsergenerator --help | --version
 
@@ -335,6 +346,8 @@ options:
   --only <output>          write only this output; repeat to select several.
                            <output> is verified, parser, lexer, or rust.
   --print-grammar <fmt>    print the checked grammar as bnf or markdown; writes no files
+  --list-errors            print the parser states that can reject a token, as a template
+                           for per-state error messages; writes no files
   --rust-report [-v]       report which actions the Rust backend can emit; writes no files
   -h, --help               show this help
   --version                show the version
@@ -356,6 +369,7 @@ inductive Command where
   | version
   | generate (cfg : GenConfig)
   | printGrammar (format : GrammarViewFormat) (ligPath : String)
+  | listErrors (ligPath : String)
   | rustReport (verbose : Bool) (ligPath : String)
 
 /-- Split `--flag=value` into `(flag, some value)`. -/
@@ -374,6 +388,7 @@ private partial def parseArgs (args : List String) : Except String Command := do
   let mut positional : Array String := #[]
   let mut view : Option GrammarViewFormat := none
   let mut report : Option Bool := none
+  let mut errorList := false
   let mut verbose := false
   let mut help := false
   let mut version := false
@@ -394,6 +409,7 @@ private partial def parseArgs (args : List String) : Except String Command := do
     | "--version" => version := true
     | "-v" | "--verbose" => verbose := true
     | "--rust-report" => report := some true
+    | "--list-errors" => errorList := true
     | "--out-dir" =>
         cfg := { cfg with outDir := some (← value ()) }
         if consume then rest := rest.tail!
@@ -424,6 +440,12 @@ private partial def parseArgs (args : List String) : Except String Command := do
     throw s!"expected one input file, got {positional.size}: {" ".intercalate positional.toList}"
   let some lig := positional[0]? | throw "missing input file"
   if verbose && report.isNone then throw "`-v` is only meaningful with `--rust-report`"
+  let inspections := [view.isSome, errorList, report.isSome].filter id
+  if inspections.length > 1 then
+    if view.isSome && report.isSome && !errorList then
+      throw "`--print-grammar` and `--rust-report` cannot be combined"
+    throw "only one of `--print-grammar`, `--list-errors` and `--rust-report` can be given"
+  if errorList then return .listErrors lig
   match view, report with
   | some _, some _ => throw "`--print-grammar` and `--rust-report` cannot be combined"
   | some f, none => return .printGrammar f lig
@@ -437,6 +459,7 @@ def run (args : List String) : IO UInt32 := do
   | .ok .version => IO.println s!"leanparsergenerator {toolVersion} (Lean {Lean.versionString})"; return 0
   | .ok (.generate cfg) => generate cfg
   | .ok (.printGrammar f lig) => printGrammarView f lig
+  | .ok (.listErrors lig) => listErrors lig
   | .ok (.rustReport v lig) => rustReport v lig
 
 def main (args : List String) : IO UInt32 := do

@@ -8,6 +8,8 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 
 ### Added
 
+- `leanparsergenerator --list-errors <input.lig>` prints the parser states that can reject a
+  token, as a template for per-state messages to `errorMessage`. Writes no files.
 - the list macro `separated_list_trailing(sep, X)`: zero or more `X` separated by `sep`,
   with an optional trailing `sep`, built as a left-recursive `Array` (`Vec` in Rust). It
   accepts what `separated_list` accepted before this release.
