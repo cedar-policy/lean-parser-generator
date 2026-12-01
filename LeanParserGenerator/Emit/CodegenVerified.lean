@@ -183,7 +183,7 @@ def emitVerifiedGrammarView (view : Runtime.VerifiedGrammarView) : String :=
     read off one table indexed by symbol number (terminals first, then nonterminals).
 
     Each table entry pairs the symbol's declared Lean type with its encoder into the
-    executable parser's value type `VP` (or into `Unit` when no executable module is
+    executable parser's value type `V` (or into `Unit` when no executable module is
     paired with this specification). Both `semT'` and the refinement's
     `refinementEncodeValue` project from the same entry, so the encoder's argument
     type is `semT' s` by definition, with no cast.
@@ -199,10 +199,10 @@ def emitSemTable (s : Surface) (g' : IR.Grammar) (ntNames : Array String)
   let e := collectTypes s
   let realStart := (s.ntIdx s.start).getD 0
   let target := match execModule with
-    | some m => s!"{m}.VP"
+    | some m => s!"{m}.V"
     | none => "Unit"
   let enc := fun (ty : String) => match execModule with
-    | some _ => s!"fun v => (Runtime.Span.dummy, .{e.ctorFor ty} v)"
+    | some _ => s!"fun v => .{e.ctorFor ty} v"
     | none => "fun _ => ()"
   -- The ascription fixes the expected type: a bare user type name such as `And` can
   -- otherwise be ambiguous with a root-namespace `Prop` connective.
@@ -238,8 +238,8 @@ def emitGrammar
   let numT' := g'.numTerminals   -- includes augmented `$`
   let nP' := g'.prods.size
   let pairTy := "NonTerminal × List (Symbol Terminal NonTerminal)"
-  let sigmaTy := s!"(pr : {pairTy}) × arrowsRight (semT' (.NT pr.1)) (pr.2.map semT')"
-  let boxSigLeaf ← freshLeaf s!"(pr : {pairTy}) → (act : arrowsRight (semT' (.NT pr.1)) (pr.2.map semT')) → ({sigmaTy})"
+  let sigmaTy := s!"(pr : {pairTy}) × (List Runtime.Span → arrowsRight (semT' (.NT pr.1)) (pr.2.map semT'))"
+  let boxSigLeaf ← freshLeaf s!"(pr : {pairTy}) → (act : List Runtime.Span → arrowsRight (semT' (.NT pr.1)) (pr.2.map semT')) → ({sigmaTy})"
   let boxBodyLeaf ← freshLeaf "fun pr act => ⟨pr, act⟩"
   let boxDef ← `(command| def $(mkIdent `box) : $boxSigLeaf := $boxBodyLeaf)
   let mut cmds : Array (TSyntax `command) := #[boxDef]
@@ -276,18 +276,23 @@ def emitGrammar
           let realStart := (s.ntIdx s.start).getD 0
           if prod.lhs == g'.start then nontermTy s ntNames realStart
           else nontermTy s ntNames prod.lhs
+        -- The action receives the right-hand-side spans first; it binds the span
+        -- variables it names (`x_span := __spans.getD i …`), as the executable `semV`.
+        let lets := Emit.spanLets elems action "__spans"
+        let spanLam := if lets.isEmpty then "fun (_ : List Runtime.Span) => "
+          else s!"fun (__spans : List Runtime.Span) => {lets}"
         if binders.isEmpty then
           -- Empty RHS: ascribe to the LHS type so a bare literal action (e.g. `{ 1 }`)
           -- sees its real `OfNat`, not the stuck `arrowsRight (semT' NT) []` match.
-          return s!"(({action}) : {lhsTy})"
+          return s!"{spanLam}(({action}) : {lhsTy})"
         else
-          return s!"{lam}({action})"
+          return s!"{spanLam}{lam}({action})"
       else if pi == augProd then
-        return "fun (_ : Unit) x => x"
+        return "fun (_ : List Runtime.Span) (_ : Unit) x => x"
       else
-        return "()"
+        return "fun (_ : List Runtime.Span) => ()"
     let actNameId := mkIdent (Name.mkSimple actionName)
-    let actSigLeaf ← freshLeaf s!"arrowsRight (semT' (.NT {lhsLit})) ({rhsLit}.map semT')"
+    let actSigLeaf ← freshLeaf s!"List Runtime.Span → arrowsRight (semT' (.NT {lhsLit})) ({rhsLit}.map semT')"
     let actBodyLeaf ← freshLeaf actionExpr
     cmds := cmds.push (← `(command| def $actNameId : $actSigLeaf := $actBodyLeaf))
     let prodPat ← freshLeaf s!"⟨{pi}, _⟩"
@@ -306,7 +311,7 @@ def emitGrammar
   let prodRhsSig ← freshLeaf "Production → List (Symbol Terminal NonTerminal)"
   let prodRhsBody ← freshLeaf "fun p => (prodContents' p).1.2"
   cmds := cmds.push (← `(command| def $(mkIdent `prodRhsRev') : $prodRhsSig := $prodRhsBody))
-  let prodActSig ← freshLeaf "(p : Production) → arrowsRight (semT' (.NT (prodLhs' p))) ((prodRhsRev' p).map semT')"
+  let prodActSig ← freshLeaf "(p : Production) → List Runtime.Span → arrowsRight (semT' (.NT (prodLhs' p))) ((prodRhsRev' p).map semT')"
   let prodActBody ← freshLeaf "fun p => (prodContents' p).2"
   cmds := cmds.push (← `(command| def $(mkIdent `prodAction') : $prodActSig := $prodActBody))
   return cmds
@@ -579,7 +584,7 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
   let numP := g'.prods.size
   let realStart := (s.ntIdx s.start).getD 0
   let encode := #[
-    s!"def refinementEncodeValue (s : Symbol Terminal NonTerminal) (v : semT' s) : {execModule}.VP :=",
+    s!"def refinementEncodeValue (s : Symbol Terminal NonTerminal) (v : semT' s) : {execModule}.V :=",
     "  (semTbl.getD (symIdx s) semDefault).2 v"]
   let valuesPattern := fun (length : Nat) =>
     (List.range length).foldr (fun _ rest => s!".cons _ ({rest})") ".nil"
@@ -591,22 +596,22 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
     let prod := s!"(⟨{p}, of_decide_eq_true rfl⟩ : Production)"
     semantic := semantic ++ #[
       s!"theorem refinementSemanticAgrees{p} :",
-      s!"    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' {prod})),",
-      s!"      {execModule}.table.sem {p} (values.encode refinementEncodeValue).reverse =",
+      s!"    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' {prod})),",
+      s!"      {execModule}.semV {p} spans (values.encode refinementEncodeValue).reverse =",
       s!"        refinementEncodeValue (.NT (prodLhs' {prod}))",
-      s!"          (values.apply (prodAction' {prod}))",
-      s!"  | {valuesPattern (g'.prods[p]!).rhs.length} => rfl",
+      s!"          (values.apply (prodAction' {prod} spans))",
+      s!"  | _, {valuesPattern (g'.prods[p]!).rhs.length} => rfl",
       ""]
   semantic := semantic ++ #[
     "theorem refinementSemanticAgrees :",
-    "    ∀ (production : Production)",
-    "      (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' production)),",
-    s!"      {execModule}.table.sem production.val (values.encode refinementEncodeValue).reverse =",
+    "    ∀ (production : Production) (spans : List Runtime.Span)",
+    "      (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' production)),",
+    s!"      {execModule}.semV production.val spans (values.encode refinementEncodeValue).reverse =",
     "        refinementEncodeValue (.NT (prodLhs' production))",
-    "          (values.apply (prodAction' production))"]
+    "          (values.apply (prodAction' production spans))"]
   for p in [0:numP] do
-    semantic := semantic.push s!"  | ⟨{p}, _⟩, values => refinementSemanticAgrees{p} values"
-  semantic := semantic.push s!"  | ⟨n + {numP}, h⟩, _ => absurd h (by omega)"
+    semantic := semantic.push s!"  | ⟨{p}, _⟩, spans, values => refinementSemanticAgrees{p} spans values"
+  semantic := semantic.push s!"  | ⟨n + {numP}, h⟩, _, _ => absurd h (by omega)"
 
   let fixed := lines [
     s!"def refinementStateIndex : St → Nat",
@@ -714,17 +719,19 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
     "  simp only [Bool.and_eq_true] at checked",
     "  exact of_decide_eq_true checked.2",
     "",
-    "theorem refinementDecodeAgrees (token : grammarInst.Token) :",
-    s!"    {execModule}.decode ⟨token, Runtime.Span.dummy⟩ =",
-    "      (refinementTerminalIndex (tokenTerm' token),",
-    "        refinementEncodeValue (.T (tokenTerm' token)) (tokenSem' token)) := by",
+    s!"theorem refinementDecodeAgrees (token : Runtime.Positioned {s.tokenType}) :",
+    s!"    {execModule}.decode token =",
+    "      (refinementTerminalIndex (tokenTerm' token.val),",
+    "        (token.span, refinementEncodeValue (.T (tokenTerm' token.val)) (tokenSem' token.val))) := by",
+    "  obtain ⟨token, span⟩ := token",
     "  cases token <;> rfl",
     "",
-    "def executableRefinement : Runtime.Refinement.ExecRefinement (G := grammarInst)",
-    (s!"    (A := automatonInst) {execModule}.VP := " ++ "{"),
+    "def executableRefinement : Runtime.Refinement.ExecRefinement (SG := spanGrammarInst)",
+    (s!"    (A := automatonInst) {execModule}.V := " ++ "{"),
     s!"  table := {execModule}.table",
-    s!"  decode := fun t => {execModule}.decode ⟨t, Runtime.Span.dummy⟩",
-    s!"  eof := .{s.eof}",
+    s!"  semV := {execModule}.semV",
+    s!"  decode := {execModule}.decode",
+    s!"  eof := ⟨.{s.eof}, Runtime.Span.dummy⟩",
     "  encodeValue := refinementEncodeValue",
     "  stateIndex := refinementStateIndex",
     "  terminalIndex := refinementTerminalIndex",
@@ -769,13 +776,14 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
     "    have rhsDef : grammarInst.prodRhsRev production = prodRhsRev' production := rfl",
     "    simpa [refinementProductionIndex, rhsDef] using",
     "      refinementProductionLengthAgrees production",
+    "  sem_agrees := by rfl",
     "  semantic_agrees := by",
-    "    intro production values",
-    "    change Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' production) at values",
-    s!"    change {execModule}.table.sem production.val (values.encode refinementEncodeValue).reverse =",
+    "    intro production spans values",
+    "    change Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' production) at values",
+    s!"    change {execModule}.semV production.val spans (values.encode refinementEncodeValue).reverse =",
     "      refinementEncodeValue (.NT (prodLhs' production))",
-    "        (values.apply (prodAction' production))",
-    "    exact refinementSemanticAgrees production values",
+    "        (values.apply (prodAction' production spans))",
+    "    exact refinementSemanticAgrees production spans values",
     "}",
     "",
     "theorem parserRunRefines (input : List grammarInst.Token) (logNSteps : Nat) :",
@@ -783,21 +791,21 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
     "      (⟨0, of_decide_eq_true rfl⟩ : InitState)",
     "      (Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)",
     "        (Runtime.Refinement.listStream executableRefinement input) logNSteps)",
-    s!"      ({execModule}.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps) := by",
-    s!"  have hrun : {execModule}.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps",
+    s!"      ({execModule}.run input logNSteps) := by",
+    s!"  have hrun : {execModule}.run input logNSteps",
     s!"      = Runtime.Exec.run {execModule}.table (input.map executableRefinement.decode) logNSteps := by",
     s!"    simp only [{execModule}.run]",
     s!"    rw [Runtime.Exec.runFast_eq_run {execModule}.stackOps {execModule}.flat {execModule}.fuse",
     s!"      {execModule}.termOf {execModule}.valOf {execModule}.stackLawful {execModule}.fuseOK]",
-    s!"    simp only [{execModule}.table, executableRefinement, List.map_map]",
     "    rfl",
     "  rw [hrun]",
-    "  simpa [executableRefinement] using",
-    "    Runtime.Refinement.run_refines executableRefinement safety",
-    "      (⟨0, of_decide_eq_true rfl⟩ : InitState) input logNSteps",
+    "  exact Runtime.Refinement.run_refines executableRefinement safety",
+    "    (⟨0, of_decide_eq_true rfl⟩ : InitState) input logNSteps",
     "",
+    "/-- **Refinement.** The executable parser returns the value the dependent parser returns, on",
+    "    the same positioned tokens. -/",
     "theorem parse_eq_dependent (input : List grammarInst.Token) (logNSteps : Nat) :",
-    s!"    {execModule}.parse (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = parse input logNSteps := by",
+    s!"    {execModule}.parse input logNSteps = parse input logNSteps := by",
     "  have related := parserRunRefines input logNSteps",
     s!"  unfold {execModule}.parse parse",
     "  have streamEq : Runtime.Refinement.listStream executableRefinement input = toStream input := rfl",
@@ -805,49 +813,51 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
     "  generalize hDep : Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)",
     "    (Runtime.Refinement.listStream executableRefinement input) logNSteps = dependent",
     "    at related ⊢",
-    s!"  generalize hExec : {execModule}.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = executable at related ⊢",
+    s!"  generalize hExec : {execModule}.run input logNSteps = executable at related ⊢",
     "  cases related <;> rfl",
     "",
     "abbrev ParserStartTree (word : List grammarInst.Token) :=",
     "  Grammar.ParseTree (G := grammarInst)",
     "    (.NT (startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState))) word",
     "",
+    "/-- **Soundness.** An accepted token list starts with the word of a parse tree whose value,",
+    "    at the start of the input, is the result. -/",
     "theorem parser_sound (input : List grammarInst.Token) (logNSteps : Nat)",
     s!"    (semantic : {nontermTy s s.ntNames realStart})",
-    s!"    (accepted : {execModule}.parse (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = some semantic) :",
+    s!"    (accepted : {execModule}.parse input logNSteps = some semantic) :",
     "    ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)",
     "      (rest : Runtime.NatStream grammarInst.Token),",
     "      toStream input = Runtime.NatStream.appList word rest ∧",
-    "      Grammar.ptSem tree = semantic := by",
+    "      SpanGrammar.ptSem ⟨0⟩ tree = semantic := by",
     "  rw [parse_eq_dependent] at accepted",
     "  unfold parse at accepted",
+    "  have sound := SpanGrammar.parseCorrect (SG := spanGrammarInst) (A := automatonInst)",
+    "    (S := Runtime.NatStream grammarInst.Token)",
+    "    (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps",
     "  generalize hResult : Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)",
-    "    (toStream input) logNSteps = result at accepted",
+    "    (toStream input) logNSteps = result at accepted sound",
     "  cases result with",
     "  | Fail state token => cases accepted",
     "  | Timeout => cases accepted",
     "  | Err message => cases accepted",
     "  | Parsed value rest =>",
-    "      have valueEq : value = semantic := Option.some.inj accepted",
-    "      have sound := Runtime.parseCorrect (G := grammarInst) (A := automatonInst)",
-    "        (S := Runtime.NatStream grammarInst.Token)",
-    "        (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps",
-    "      rw [hResult] at sound",
+    "      have valueEq : (value ⟨0⟩).2 = semantic := Option.some.inj accepted",
     "      obtain ⟨word, tree, inputEq, semanticEq⟩ := sound",
-    "      exact ⟨word, tree, rest, inputEq, semanticEq.trans valueEq⟩",
+    "      refine ⟨word, tree, rest, inputEq, ?_⟩",
+    "      rw [← valueEq, semanticEq]",
     "",
     "theorem parser_err_free (input : List grammarInst.Token) (logNSteps : Nat) :",
-    s!"    Runtime.Exec.ResultErrFree ({execModule}.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps) := by",
+    s!"    Runtime.Exec.ResultErrFree ({execModule}.run input logNSteps) := by",
     "  have related := parserRunRefines input logNSteps",
     "  change Runtime.Refinement.ResultRel executableRefinement",
     "    (⟨0, of_decide_eq_true rfl⟩ : InitState)",
     "    (Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps)",
-    s!"    ({execModule}.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps) at related",
+    s!"    ({execModule}.run input logNSteps) at related",
     "  have dependentFree := Runtime.parse_err_free (G := grammarInst) (A := automatonInst)",
     "    safety (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps",
     "  generalize hDependent : Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)",
     "    (toStream input) logNSteps = dependent at related dependentFree",
-    s!"  generalize hParser : {execModule}.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = result at related ⊢",
+    s!"  generalize hParser : {execModule}.run input logNSteps = result at related ⊢",
     "  cases related with",
     "  | fail state token => trivial",
     "  | parsed value stream => trivial",
@@ -856,7 +866,7 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
     "",
     "theorem parser_ne_err (input : List grammarInst.Token) (logNSteps : Nat)",
     "    (message : String) :",
-    s!"    {execModule}.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps ≠ .err message := by",
+    s!"    {execModule}.run input logNSteps ≠ .err message := by",
     "  intro isError",
     "  have errorFree := parser_err_free input logNSteps",
     "  rw [isError] at errorFree",
@@ -872,13 +882,15 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
     "      | zero => rfl",
     "      | succ index => exact ih index",
     "",
+    "/-- **Completeness.** The word of a parse tree is accepted, with the tree's value, when the",
+    "    fuel covers the tree's size. -/",
     "theorem parser_complete {word : List grammarInst.Token}",
     "    (tree : ParserStartTree word) (logNSteps : Nat)",
     "    (fuel : Grammar.ptSize tree ≤ 2 ^ logNSteps) :",
-    s!"    {execModule}.parse (word.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = some (Grammar.ptSem tree) := by",
+    s!"    {execModule}.parse word logNSteps = some (SpanGrammar.ptSem ⟨0⟩ tree) := by",
     "  rw [parse_eq_dependent]",
     "  unfold parse",
-    "  have complete := Runtime.parseComplete (G := grammarInst) (A := automatonInst)",
+    "  have complete := SpanGrammar.parseComplete (SG := spanGrammarInst) (A := automatonInst)",
     "    (S := Runtime.NatStream grammarInst.Token) completeness",
     "    (⟨0, of_decide_eq_true rfl⟩ : InitState) logNSteps (toStream []) tree",
     "  rw [← toStream_eq_appList] at complete",
@@ -888,34 +900,47 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
     "  | Fail state token => exact complete.elim",
     "  | Err message => exact complete.elim",
     "  | Timeout => omega",
-    "  | Parsed semantic rest => exact congrArg some complete.1",
+    "  | Parsed semantic rest =>",
+    "      have h0 := complete.1 ⟨0⟩",
+    "      show some (semantic ⟨0⟩).2 = _",
+    "      rw [h0]",
     "",
+    "/-- **Unambiguity.** Two parse trees over the same positioned word have the same span and",
+    "    value (at every start position `pe`). -/",
     "theorem parser_unambiguous {word : List grammarInst.Token}",
-    "    (tree1 tree2 : ParserStartTree word) :",
-    "    Grammar.ptSem tree1 = Grammar.ptSem tree2 := by",
-    s!"  letI : Inhabited grammarInst.Token := ⟨.{s.eof}⟩",
-    "  exact Runtime.unambiguity (G := grammarInst) (A := automatonInst)",
-    "    completeness (⟨0, of_decide_eq_true rfl⟩ : InitState) tree1 tree2"
+    "    (tree1 tree2 : ParserStartTree word) (pe : String.Pos.Raw := ⟨0⟩) :",
+    "    SpanGrammar.ptSpan pe tree1 = SpanGrammar.ptSpan pe tree2 ∧",
+    "      SpanGrammar.ptSem pe tree1 = SpanGrammar.ptSem pe tree2 := by",
+    s!"  letI : Inhabited {s.tokenType} := ⟨.{s.eof}⟩",
+    "  exact SpanGrammar.unambiguity (SG := spanGrammarInst) (A := automatonInst)",
+    "    completeness (⟨0, of_decide_eq_true rfl⟩ : InitState) tree1 tree2 pe"
+
   ]
   paras [lines encode.toList, lines semantic.toList, fixed]
 
 /-- Emit token leaves and one source-order parse-tree constructor per production,
     with a `ptSem` equation for each production. These helpers hide terminal and
     production `Fin` witnesses plus the reversed `ParseTreeList` representation
-    from handwritten certificates. They are generated only when
-    `%option roundtrip_parser` is enabled. -/
+    from handwritten certificates. They build trees over dummy-positioned words
+    (`(w : List Tok).map Positioned.dummy`), the words a token generator produces: a
+    production constructor takes its children over `wordᵢ.map Positioned.dummy` and
+    returns a tree over `(word₀ ++ … ++ wordₙ).map Positioned.dummy`. A terminal leaf
+    takes its span as an argument (`Span.dummy` by default). They are generated only
+    when `%option roundtrip_parser` is enabled. -/
 def emitParseTreeConstructors (s : Surface) (g' : IR.Grammar) (_augProd : Nat) : String :=
   if s.options.roundtripParser.isNone then "" else
   let eofTerm := g'.numTerminals - 1
   let tokTy := s.tokenType
+  let posTy := s!"Runtime.Positioned {tokTy}"
   let tokenBlocks := s.tokens.toList.zipIdx.map fun (decl, index) =>
     let term := if decl.name == s.eof then eofTerm else index
-    let args := if decl.hasVal then s!"\n    (value : {decl.ty})" else ""
-    let token := if decl.hasVal then s!"{tokTy}.{decl.name} value" else s!"{tokTy}.{decl.name}"
+    let args := (if decl.hasVal then s!"\n    (value : {decl.ty})" else "") ++
+      "\n    (span : Runtime.Span := Runtime.Span.dummy)"
+    let token := if decl.hasVal then s!"⟨{tokTy}.{decl.name} value, span⟩" else s!"⟨{tokTy}.{decl.name}, span⟩"
     s!"/-- Terminal parse tree for `{decl.name}` with its concrete grammar index. -/\n" ++
     s!"noncomputable def parseTreeToken{decl.name}{args} :\n" ++
     s!"    Grammar.ParseTree (G := grammarInst)\n" ++
-    s!"      (.T (⟨{term}, of_decide_eq_true rfl⟩ : Terminal)) [{token}] :=\n" ++
+    s!"      (.T (⟨{term}, of_decide_eq_true rfl⟩ : Terminal)) [({token} : {posTy})] :=\n" ++
     s!"  Runtime.castPT (G := grammarInst) (by with_unfolding_all rfl)\n" ++
     s!"    (.terminal (G := grammarInst) ({token}))"
   let blocks := (List.range g'.prods.size).map fun pi => Id.run do
@@ -923,20 +948,26 @@ def emitParseTreeConstructors (s : Surface) (g' : IR.Grammar) (_augProd : Nat) :
     let production := s!"(⟨{pi}, of_decide_eq_true rfl⟩ : Production)"
     let mut args : List String := []
     let mut callArgs : List String := []
+    -- `words`: the source-level words (`List Tok`); `posWords`: the words of the
+    -- children of the inner tree, as `ParseTreeList.cons` builds them.
     let mut words : List String := []
+    let mut posWords : List String := []
     let mut trees : List String := []
     let mut semantics : List String := []
     for (sym, i) in prod.rhs.zipIdx do
+      let before := s!"([] : List ({posTy}))" ++ String.join (posWords.map (" ++ " ++ ·))
+      let pe := s!"(Runtime.Positioned.wordEnd pe ({before}))"
       match sym with
       | .nonterm nt =>
           let word := s!"word{i}"
           let tree := s!"tree{i}"
           args := args ++ ["{" ++ word ++ " : List " ++ tokTy ++ "}",
-            s!"({tree} : Grammar.ParseTree (G := grammarInst)\n      (.NT (⟨{nt}, of_decide_eq_true rfl⟩ : NonTerminal)) {word})"]
+            s!"({tree} : Grammar.ParseTree (G := grammarInst)\n      (.NT (⟨{nt}, of_decide_eq_true rfl⟩ : NonTerminal)) ({word}.map Runtime.Positioned.dummy))"]
           words := words ++ [word]
+          posWords := posWords ++ [s!"{word}.map Runtime.Positioned.dummy"]
           trees := trees ++ [tree]
           callArgs := callArgs ++ [tree]
-          semantics := semantics ++ [s!"Grammar.ptSem {tree}"]
+          semantics := semantics ++ [s!"SpanGrammar.ptSem {pe} {tree}"]
       | .term term =>
           let tokenName := if term == eofTerm then s.eof else (s.tokens[term]!).name
           let tokenDecl := if term == eofTerm then none else s.tokens[term]?
@@ -959,26 +990,30 @@ def emitParseTreeConstructors (s : Surface) (g' : IR.Grammar) (_augProd : Nat) :
              | some decl => if decl.hasVal then s!" {value}" else ""
              | none => "")
           words := words ++ [s!"[{token}]"]
+          posWords := posWords ++ [s!"[Runtime.Positioned.dummy ({token})]"]
           trees := trees ++ [s!"({tokenTree})"]
-    let word := if words.isEmpty then "[]" else String.intercalate " ++ " words
+    let word := if words.isEmpty then s!"([] : List {tokTy})" else String.intercalate " ++ " words
     let treeList := trees.foldl (fun rest tree => s!".cons ({rest}) ({tree})") ".nil"
     let argsText := if args.isEmpty then "" else "\n    " ++ String.intercalate "\n    " args
+    let semArgsText := "\n    " ++ String.intercalate "\n    " (args ++ ["(pe : String.Pos.Raw)"])
     let call := if callArgs.isEmpty then s!"parseTreeProduction{pi}"
       else s!"parseTreeProduction{pi} " ++ String.intercalate " " callArgs
     let actionArgs := semantics.reverse.map fun value => "(" ++ value ++ ")"
-    let action := String.intercalate " " ([s!"semanticAction{pi}"] ++ actionArgs)
+    let spansArg := s!"(SpanGrammar.ptlSpans (SG := spanGrammarInst) pe ({treeList}))"
+    let action := String.intercalate " " ([s!"semanticAction{pi}", spansArg] ++ actionArgs)
     let reductions := String.intercalate ", " <|
-      ["Grammar.ptSem_nonTerminal"] ++
-      List.replicate prod.rhs.length "Grammar.ptlSem_cons" ++
-      ["Grammar.ptlSem_nil"]
+      ["SpanGrammar.ptSem_castWord", "SpanGrammar.ptSem_nonTerminal"] ++
+      List.replicate prod.rhs.length "SpanGrammar.ptlSem_cons" ++
+      ["SpanGrammar.ptlSem_nil"]
     return s!"/-- Parse-tree constructor for production {pi}, in source RHS order. -/\n" ++
     s!"noncomputable def parseTreeProduction{pi}{argsText} :\n" ++
     s!"    Grammar.ParseTree (G := grammarInst)\n" ++
     s!"      (.NT (⟨{prod.lhs}, of_decide_eq_true rfl⟩ : NonTerminal))\n" ++
-    s!"      ({word}) :=\n" ++
-    s!"  .nonTerminal (G := grammarInst) {production} ({treeList})\n\n" ++
-    s!"@[simp] theorem parseTreeProduction{pi}_sem{argsText} :\n" ++
-    s!"    Grammar.ptSem ({call}) = {action} := by\n" ++
+    s!"      (({word}).map Runtime.Positioned.dummy) :=\n" ++
+    s!"  SpanGrammar.castWord (SG := spanGrammarInst) (by simp)\n" ++
+    s!"    (.nonTerminal (G := grammarInst) {production} ({treeList}))\n\n" ++
+    s!"@[simp] theorem parseTreeProduction{pi}_sem{semArgsText} :\n" ++
+    s!"    SpanGrammar.ptSem pe ({call}) = {action} := by\n" ++
     s!"  unfold parseTreeProduction{pi}\n" ++
     s!"  erw [{reductions}]\n" ++
     s!"  with_unfolding_all rfl"
@@ -990,42 +1025,18 @@ def emitParseTreeConstructors (s : Surface) (g' : IR.Grammar) (_augProd : Nat) :
     module. `eofCtor`: the end-of-input token constructor, when the lexer module proves that no
     rule emits it (`noEofEmit`); then the lex-failure case is closed. `tokSound`: the lexer
     module proves `tokenize_sound` (one mode whose rules all stay). -/
-def emitStreamTransfer (tokenType startTy E l : String) (spanFree : Bool) (eofIdx : Nat)
+def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     (eofCtor : Option String) (tokSound : Bool) : String :=
   let posToks := s!"List (Runtime.Positioned {tokenType})"
-  let hsFor (ind ts : String) := lines [
-    s!"{ind}have hs : {E}.parse {ts} k = {E}.parse ({ts}.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=",
-    if spanFree then s!"{ind}  spanIndependent {ts} k" else s!"{ind}  hspan {ts} k" ]
-  let hs := hsFor "  " "ts"
-  let hspanArg := if spanFree then "" else "(hspan : SpanIndependent) "
-  let hspanUse := if spanFree then "" else "hspan "
-  let spanDoc := if spanFree then
-      s!"/-- `{E}.parse` ignores token spans. Proved as `spanIndependent`. -/"
-    else
-      s!"/-- `{E}.parse` ignores token spans. Stated, not proved; false when an action reads `x_span`. -/"
-  let spanProof := if spanFree then [
-      "", "",
-      s!"theorem spanIndependent : SpanIndependent := {E}.parse_spanIndependent",
-      "",
-      s!"theorem parse_eq_dependent_spans (input : {posToks}) (k : Nat) :",
-      s!"    {E}.parse input k = parse (input.map (·.val)) k := by",
-      s!"  have hs : {E}.parse input k = {E}.parse (input.map fun t => ⟨t.val, Runtime.Span.dummy⟩) k :=",
-      "    spanIndependent input k",
-      "  rw [hs, ← parse_eq_dependent (input.map (·.val)) k, List.map_map]",
-      "  rfl" ]
-    else []
   let hp := lines [
     s!"  have hp : Lexer.lexPos {l}.cbyte s = .ok ts := lexPos_eq_of_tokenize s ts h" ]
+  let startSemR := "SpanGrammar.semR (SG := spanGrammarInst) (.NT (startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState)))"
   let base := lines [
     s!"/-- `lexPos` and `{l}.tokenize` succeed on the same inputs with the same tokens. Proved as",
     "    `posLexerAgrees`. -/",
     s!"abbrev PosLexerAgrees : Prop := Lexer.PosLexerAgrees {l}.cbyte {l}.tokenize",
     "",
     s!"theorem posLexerAgrees : PosLexerAgrees := {l}.posLexerAgrees",
-    "",
-    spanDoc,
-    s!"abbrev SpanIndependent : Prop := Runtime.Exec.SpanIndependent (fun ts k => {E}.parse ts k)"] ++
-    lines spanProof ++ "\n" ++ lines [
     "",
     s!"theorem lexPos_eq_of_tokenize (s : String) (ts : {posToks}) (h : {l}.tokenize s = .ok ts) :",
     s!"    Lexer.lexPos {l}.cbyte s = .ok ts := by",
@@ -1041,24 +1052,20 @@ def emitStreamTransfer (tokenType startTy E l : String) (spanFree : Bool) (eofId
     hp,
     s!"  exact {E}.parseStr_eq_lexPos s k ts hp",
     "",
-    s!"theorem parseStr_eq_dependent {hspanArg}(s : String)",
+    "theorem parseStr_eq_dependent (s : String)",
     s!"    (k : Nat) (ts : {posToks}) (h : {l}.tokenize s = .ok ts) :",
-    s!"    {E}.parseStr s k = parse (ts.map (·.val)) k := by",
-    hs,
-    "  rw [parseStr_eq s k ts h, hs, ← parse_eq_dependent (ts.map (·.val)) k, List.map_map]",
-    "  rfl",
+    s!"    {E}.parseStr s k = parse ts k := by",
+    "  rw [parseStr_eq s k ts h, parse_eq_dependent]",
     "",
-    s!"theorem parseStr_sound {hspanArg}(s : String)",
+    "theorem parseStr_sound (s : String)",
     s!"    (k : Nat) (ts : {posToks}) (h : {l}.tokenize s = .ok ts) (p : {startTy})",
     s!"    (accepted : {E}.parseStr s k = some p) :",
     "    ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)",
     "      (rest : Runtime.NatStream grammarInst.Token),",
-    "      toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧",
-    "      Grammar.ptSem tree = p := by",
-    hs,
-    "  rw [parseStr_eq s k ts h, hs] at accepted",
-    "  exact parser_sound (ts.map (·.val)) k p",
-    "    (by simpa [List.map_map, Function.comp_def] using accepted)",
+    "      toStream ts = Runtime.NatStream.appList word rest ∧",
+    "      SpanGrammar.ptSem ⟨0⟩ tree = p := by",
+    "  rw [parseStr_eq s k ts h] at accepted",
+    "  exact parser_sound ts k p accepted",
     "",
     "/-- When `tokenize` fails, the byte lexer delivers a prefix `ts` and fails, and `parseStr`",
     "    is `none` or `parse` of an extension of `ts`. -/",
@@ -1090,16 +1097,18 @@ def emitStreamTransfer (tokenType startTy E l : String) (spanFree : Bool) (eofId
     "",
     s!"/-- The dependent parser does not accept a token list with no `{eof}` that is longer than",
     "    `2^k`: it has not reached the end marker. -/",
-    s!"theorem dependent_ne_parsed_of_no_eof (input : List {tokenType}) (k : Nat)",
-    s!"    (hin : ∀ t ∈ input, t ≠ .{eof}) (hlen : 2 ^ k < input.length) (r : {startTy})",
+    s!"theorem dependent_ne_parsed_of_no_eof (input : {posToks}) (k : Nat)",
+    s!"    (hin : ∀ t ∈ input, t.val ≠ .{eof}) (hlen : 2 ^ k < input.length)",
+    s!"    (r : {startSemR})",
     "    (rest : Runtime.NatStream grammarInst.Token) :",
     "    Runtime.parse (S := Runtime.NatStream _) (⟨0, of_decide_eq_true rfl⟩ : InitState)",
     "      (toStream input) k ≠ .Parsed r rest :=",
     "  Runtime.parse_ne_parsed_of_no_end (G := grammarInst) (A := automatonInst) _ _",
-    s!"    startProds_end input .{eof} rfl (fun t ht he => hin t ht (tokenTerm_eq_end t he)) k hlen r rest",
+    s!"    startProds_end input ⟨.{eof}, Runtime.Span.dummy⟩ rfl",
+    "    (fun t ht he => hin t ht (tokenTerm_eq_end t.val he)) k hlen r rest",
     "",
-    s!"theorem parse_eq_none_of_no_eof (input : List {tokenType}) (k : Nat)",
-    s!"    (hin : ∀ t ∈ input, t ≠ .{eof}) (hlen : 2 ^ k < input.length) : parse input k = none := by",
+    s!"theorem parse_eq_none_of_no_eof (input : {posToks}) (k : Nat)",
+    s!"    (hin : ∀ t ∈ input, t.val ≠ .{eof}) (hlen : 2 ^ k < input.length) : parse input k = none := by",
     "  unfold parse",
     "  cases hp : Runtime.parse (S := Runtime.NatStream _) (⟨0, of_decide_eq_true rfl⟩ : InitState)",
     "      (toStream input) k with",
@@ -1109,20 +1118,18 @@ def emitStreamTransfer (tokenType startTy E l : String) (spanFree : Bool) (eofId
     s!"/-- A prefix of lexed tokens with no `{eof}`, padded with copies of its first token. -/",
     s!"theorem no_eof_pad (t0 : Runtime.Positioned {tokenType}) (ts : {posToks})",
     s!"    (hts : ∀ t ∈ t0 :: ts, t.val ≠ .{eof}) (k : Nat) :",
-    s!"    (∀ t ∈ (t0 :: ts ++ List.replicate (2 ^ k + 1) t0).map (·.val), t ≠ .{eof}) ∧",
-    "      2 ^ k < ((t0 :: ts ++ List.replicate (2 ^ k + 1) t0).map (·.val)).length := by",
+    s!"    (∀ t ∈ t0 :: ts ++ List.replicate (2 ^ k + 1) t0, t.val ≠ .{eof}) ∧",
+    "      2 ^ k < (t0 :: ts ++ List.replicate (2 ^ k + 1) t0).length := by",
     "  constructor",
-    "  · intro t ht",
-    "    simp only [List.mem_map] at ht",
-    "    obtain ⟨x, hx, rfl⟩ := ht",
+    "  · intro x hx",
     "    rcases List.mem_append.mp hx with hx | hx",
     "    · exact hts x hx",
     "    · rw [List.eq_of_mem_replicate hx]; exact hts t0 (List.mem_cons_self ..)",
-    "  · simp only [List.length_map, List.length_append, List.length_replicate, List.length_cons]",
+    "  · simp only [List.length_append, List.length_replicate, List.length_cons]",
     "    omega",
     "",
     "/-- **Lex failure.** When the positioned byte lexer fails, `parseStr` is `none`. -/",
-    s!"theorem parseStr_eq_none_of_lexPos {hspanArg}(s : String) (k : Nat)",
+    "theorem parseStr_eq_none_of_lexPos (s : String) (k : Nat)",
     s!"    (h : ∀ ts, Lexer.lexPos {l}.cbyte s ≠ .ok ts) : {E}.parseStr s k = none := by",
     s!"  rcases {E}.parseStr_total s k with ⟨ts, hD, _⟩ | ⟨ts, e, hF, hr⟩",
     s!"  · exact absurd (Lexer.lexPosAux_of_denotes {l}.cbyte s.toUTF8 _ _ _ ts hD) (h ts)",
@@ -1140,23 +1147,18 @@ def emitStreamTransfer (tokenType startTy E l : String) (spanFree : Bool) (eofId
     "    | cons t0 rest =>",
     "      rcases hr (List.replicate (2 ^ k + 1) t0) with h1 | h1",
     "      · exact h1",
-    "      · rw [h1]",
-    hsFor "        " "(t0 :: rest ++ List.replicate (2 ^ k + 1) t0)",
-    "        rw [hs]",
-    "        refine Eq.trans (b := parse ((t0 :: rest ++ List.replicate (2 ^ k + 1) t0).map (·.val)) k) ?_ ?_",
-    "        · rw [← parse_eq_dependent _ k, List.map_map]; rfl",
+    "      · rw [h1, parse_eq_dependent]",
     "        obtain ⟨hin, hlen⟩ := no_eof_pad t0 rest htoks k",
     "        exact parse_eq_none_of_no_eof _ k hin hlen",
     "",
     "/-- **Lex failure.** When `tokenize` fails, `parseStr` is `none`. -/",
-    s!"theorem parseStr_eq_none_of_tokenize_error {hspanArg}(s : String) (k : Nat)",
+    "theorem parseStr_eq_none_of_tokenize_error (s : String) (k : Nat)",
     s!"    (e : Lexer.LexError) (h : {l}.tokenize s = .error e) : {E}.parseStr s k = none :=",
-    s!"  parseStr_eq_none_of_lexPos {hspanUse}s k (fun ts hts => by",
+    "  parseStr_eq_none_of_lexPos s k (fun ts hts => by",
     "    have hagree := posLexerAgrees s",
     "    rw [hts, h] at hagree",
     "    simp [Except.toOption] at hagree)",
     "",
-    (if !spanFree then "" else lines [
     "/-- **Lex failure, stream engine.** When `tokenize` fails, `runStream` does not accept. It may",
     "    reject or run out of steps before it reaches the lex error, so the result need not be",
     "    `.err`. -/",
@@ -1187,69 +1189,134 @@ def emitStreamTransfer (tokenType startTy E l : String) (spanFree : Bool) (eofId
     "      rcases hr (List.replicate (2 ^ k + 1) t0) with h1 | h1",
     "      · rw [h1] at hok; cases hok",
     "      · rw [h1] at hok",
-    s!"        obtain ⟨w, hw⟩ := Runtime.Exec.runFast_ok_dummy {E}.stackOps {E}.flat {E}.fuse {E}.termOf",
-    s!"          {E}.valOf {E}.stackLawful {E}.fuseOK {E}.semSpanFree _ k v hok",
     "        obtain ⟨hin, hlen⟩ := no_eof_pad t0 rest htoks k",
-    "        have related := parserRunRefines ((t0 :: rest ++ List.replicate (2 ^ k + 1) t0).map (·.val)) k",
-    s!"        have hw' : {E}.run (((t0 :: rest ++ List.replicate (2 ^ k + 1) t0).map (·.val)).map",
-    "            (fun t => ⟨t, Runtime.Span.dummy⟩)) k = .ok w := by",
-    "          rw [List.map_map]; exact hw",
-    "        rw [hw'] at related",
+    "        have related := parserRunRefines (t0 :: rest ++ List.replicate (2 ^ k + 1) t0) k",
+    s!"        have hw : {E}.run (t0 :: rest ++ List.replicate (2 ^ k + 1) t0) k = .ok v := hok",
+    "        rw [hw] at related",
     "        generalize hdep : Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)",
     "          (Runtime.Refinement.listStream executableRefinement",
-    "            ((t0 :: rest ++ List.replicate (2 ^ k + 1) t0).map (·.val))) k = dep at related",
+    "            (t0 :: rest ++ List.replicate (2 ^ k + 1) t0)) k = dep at related",
     "        cases related with",
     "        | parsed value stream =>",
     "          exact dependent_ne_parsed_of_no_eof _ k hin hlen value stream hdep",
-    ""]) ++ lines [
+    "",
     "/-- **End to end.** If `parseStr` accepts `s` with value `p`, then `tokenize` lexes `s` to",
-    "    `ts`, and the token values have a parse tree whose semantics is `p`. -/",
-    s!"theorem parseStr_sound_tokenize {hspanArg}(s : String) (k : Nat) (p : {startTy})",
+    "    `ts`, and `ts` starts with the word of a parse tree whose value is `p`. -/",
+    s!"theorem parseStr_sound_tokenize (s : String) (k : Nat) (p : {startTy})",
     s!"    (accepted : {E}.parseStr s k = some p) :",
     s!"    ∃ ts, {l}.tokenize s = .ok ts ∧",
     "      ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)",
     "        (rest : Runtime.NatStream grammarInst.Token),",
-    "        toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧",
-    "        Grammar.ptSem tree = p := by",
+    "        toStream ts = Runtime.NatStream.appList word rest ∧",
+    "        SpanGrammar.ptSem ⟨0⟩ tree = p := by",
     s!"  cases ht : {l}.tokenize s with",
     "  | error e =>",
-    s!"    rw [parseStr_eq_none_of_tokenize_error {hspanUse}s k e ht] at accepted",
+    "    rw [parseStr_eq_none_of_tokenize_error s k e ht] at accepted",
     "    cases accepted",
-    s!"  | ok ts => exact ⟨ts, rfl, parseStr_sound {hspanUse}s k ts ht p accepted⟩" ]] ++
+    "  | ok ts => exact ⟨ts, rfl, parseStr_sound s k ts ht p accepted⟩" ] ++
     (if !tokSound then "" else "\n\n" ++ lines [
     "/-- **End to end, with the lexer specification.** If `parseStr` accepts `s` with value `p`,",
     "    then `s` has a maximal-munch tokenization (`Lexer.Tokenization`), the spec tokenizer",
-    "    returns the token values of `ts = tokenize s`, and those values have a parse tree whose",
-    "    semantics is `p`. -/",
-    s!"theorem parseStr_sound_tokenization {hspanArg}(s : String) (k : Nat) (p : {startTy})",
+    "    returns the token values of `ts = tokenize s`, and `ts` starts with the word of a parse",
+    "    tree whose value is `p`. -/",
+    s!"theorem parseStr_sound_tokenization (s : String) (k : Nat) (p : {startTy})",
     s!"    (accepted : {E}.parseStr s k = some p) :",
     s!"    ∃ ts, {l}.tokenize s = .ok ts ∧ Lexer.Tokenization {l}.rules0 s.toList ∧",
     s!"      Lexer.tokenize {l}.lexer s = .ok (ts.map (·.val)) ∧",
     "      ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)",
     "        (rest : Runtime.NatStream grammarInst.Token),",
-    "        toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧",
-    "        Grammar.ptSem tree = p := by",
-    s!"  obtain ⟨ts, ht, hp⟩ := parseStr_sound_tokenize {hspanUse}s k p accepted",
+    "        toStream ts = Runtime.NatStream.appList word rest ∧",
+    "        SpanGrammar.ptSem ⟨0⟩ tree = p := by",
+    "  obtain ⟨ts, ht, hp⟩ := parseStr_sound_tokenize s k p accepted",
     s!"  obtain ⟨htok, hspec⟩ := {l}.tokenize_sound ht",
     "  exact ⟨ts, ht, htok, hspec, hp⟩"])
   let tokParse := if !tokSound then "" else "\n\n" ++ lines [
     "/-- **`tokenize` then `parse`.** If `tokenize` lexes `s` to `ts` and `parse` accepts `ts` with",
     "    value `p`, then `s` has a maximal-munch tokenization, the spec tokenizer returns the token",
-    "    values of `ts`, and those values have a parse tree whose semantics is `p`. -/",
-    s!"theorem tokenize_parse_sound {hspanArg}(s : String) (k : Nat) (ts : {posToks}) (p : {startTy})",
+    "    values of `ts`, and `ts` starts with the word of a parse tree whose value is `p`. -/",
+    s!"theorem tokenize_parse_sound (s : String) (k : Nat) (ts : {posToks}) (p : {startTy})",
     s!"    (h : {l}.tokenize s = .ok ts) (accepted : {E}.parse ts k = some p) :",
     s!"    Lexer.Tokenization {l}.rules0 s.toList ∧ Lexer.tokenize {l}.lexer s = .ok (ts.map (·.val)) ∧",
     "      ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)",
     "        (rest : Runtime.NatStream grammarInst.Token),",
-    "        toStream (ts.map (·.val)) = Runtime.NatStream.appList word rest ∧",
-    "        Grammar.ptSem tree = p := by",
+    "        toStream ts = Runtime.NatStream.appList word rest ∧",
+    "        SpanGrammar.ptSem ⟨0⟩ tree = p := by",
     s!"  obtain ⟨htok, hspec⟩ := {l}.tokenize_sound h",
-    "  refine ⟨htok, hspec, ?_⟩",
-    hs,
-    "  rw [hs] at accepted",
-    "  exact parser_sound (ts.map (·.val)) k p",
-    "    (by simpa [List.map_map, Function.comp_def] using accepted)" ]
-  base ++ failBlock ++ tokParse
+    "  exact ⟨htok, hspec, parser_sound ts k p accepted⟩",
+    "",
+    "/-- **Completeness.** If `tokenize` lexes `s` to `ts` and a parse tree of the start symbol",
+    "    spans exactly `ts`, within the fuel, `parseStr` returns the tree's value. -/",
+    s!"theorem parseStr_complete (s : String) (k : Nat) (ts : {posToks})",
+    s!"    (h : {l}.tokenize s = .ok ts) (tree : ParserStartTree ts)",
+    "    (fuel : Grammar.ptSize tree ≤ 2 ^ k) :",
+    s!"    {E}.parseStr s k = some (SpanGrammar.ptSem ⟨0⟩ tree) := by",
+    "  rw [parseStr_eq s k ts h]",
+    "  exact parser_complete tree k fuel",
+    "",
+    "/-- **Completeness from a tokenization (value level).** A maximal-munch `Lexer.Lexing` of `s`",
+    "    gives the tokens `ts` of `tokenize s`, whose values are the tokens of its steps, and",
+    "    `parseStr` accepts every parse tree over `ts` within the fuel, with the tree's value. -/",
+    s!"theorem parseStr_complete_lexing (s : String) (k : Nat) (steps : List (Nat × Nat))",
+    s!"    (hsteps : Lexer.Lexing {l}.rules0 s.toList steps) :",
+    s!"    ∃ ts, {l}.tokenize s = .ok ts ∧",
+    s!"      ts.map (·.val) = Lexer.lexingTokens {l}.lexer {l}.lexer.start s.toList steps ∧",
+    "      ∀ tree : ParserStartTree ts, Grammar.ptSize tree ≤ 2 ^ k →",
+    s!"        {E}.parseStr s k = some (SpanGrammar.ptSem ⟨0⟩ tree) := by",
+    s!"  obtain ⟨ts, ht, hv⟩ := {l}.tokenize_complete hsteps",
+    "  exact ⟨ts, ht, hv, fun tree fuel => parseStr_complete s k ts ht tree fuel⟩",
+    "",
+    "/-- **Unambiguity (value level).** Two maximal-munch tokenizations of `s` have the same",
+    "    steps, and two parse trees over the same tokens have the same value. -/",
+    "theorem parseStr_unambiguous (s : String) {steps₁ steps₂ : List (Nat × Nat)}",
+    s!"    (h₁ : Lexer.Lexing {l}.rules0 s.toList steps₁) (h₂ : Lexer.Lexing {l}.rules0 s.toList steps₂)",
+    s!"    \{ts : {posToks}} (tree₁ tree₂ : ParserStartTree ts) :",
+    "    steps₁ = steps₂ ∧ SpanGrammar.ptSem ⟨0⟩ tree₁ = SpanGrammar.ptSem ⟨0⟩ tree₂ :=",
+    "  ⟨Lexer.Lexing.unique h₁ h₂, (parser_unambiguous tree₁ tree₂).2⟩",
+    "",
+    "/-- **Completeness over positioned tokens.** If `ts` is the positioned tokenization of `s`",
+    s!"    (`{l}.Lexes`) and a parse tree of the start symbol spans exactly `ts`, within the fuel,",
+    "    `parseStr` returns the tree's value. -/",
+    s!"theorem parseStr_complete_lexes (s : String) (k : Nat) (ts : {posToks})",
+    s!"    (h : {l}.Lexes s ts) (tree : ParserStartTree ts) (fuel : Grammar.ptSize tree ≤ 2 ^ k) :",
+    s!"    {E}.parseStr s k = some (SpanGrammar.ptSem ⟨0⟩ tree) :=",
+    s!"  parseStr_complete s k ts (({l}.tokenize_iff_lexes s ts).mpr h) tree fuel",
+    "",
+    "/-- **Unambiguity over positioned tokens.** Two derivations of `s`, each a positioned",
+    "    tokenization and a parse tree over it, have the same tokens, and their trees have the",
+    "    same span and value. -/",
+    s!"theorem parseStr_unambiguous_lexes (s : String) \{ts₁ ts₂ : {posToks}}",
+    s!"    (h₁ : {l}.Lexes s ts₁) (h₂ : {l}.Lexes s ts₂)",
+    "    (tree₁ : ParserStartTree ts₁) (tree₂ : ParserStartTree ts₂) :",
+    "    ts₁ = ts₂ ∧ SpanGrammar.ptSpan ⟨0⟩ tree₁ = SpanGrammar.ptSpan ⟨0⟩ tree₂ ∧",
+    "      SpanGrammar.ptSem ⟨0⟩ tree₁ = SpanGrammar.ptSem ⟨0⟩ tree₂ := by",
+    s!"  have he := {l}.lexes_unique h₁ h₂",
+    "  subst he",
+    "  exact ⟨rfl, parser_unambiguous tree₁ tree₂⟩",
+    "",
+    "/-- **Node spans.** In a parse tree over the positioned tokenization `ts` of `s`, every",
+    "    token's span delimits its lexeme in `s` and skip rules consume the bytes between tokens",
+    s!"    (`{l}.Lexes`, `Lexer.PosLexing`); every node's span ends at the end of its last token and",
+    "    starts at the start of its first token, or, when its word is empty or its leftmost",
+    "    children derive the empty word, at the end of the token before it",
+    "    (`SpanGrammar.AllSpanFacts`). -/",
+    s!"theorem parseStr_node_spans (s : String) (ts : {posToks}) (h : {l}.Lexes s ts)",
+    "    (tree : ParserStartTree ts) :",
+    s!"    {l}.Lexes s ts ∧ SpanGrammar.AllSpanFacts ⟨0⟩ tree :=",
+    "  ⟨h, SpanGrammar.allSpanFacts _ tree⟩" ]
+  let lexesSound := if tokSound && eofCtor.isSome then "\n\n" ++ lines [
+    "/-- **End to end over positioned tokens.** If `parseStr` accepts `s` with value `p`, then",
+    s!"    `s` has a positioned tokenization `ts` (`{l}.Lexes`), and `ts` starts with the word of a",
+    "    parse tree whose value is `p`. -/",
+    s!"theorem parseStr_sound_lexes (s : String) (k : Nat) (p : {startTy})",
+    s!"    (accepted : {E}.parseStr s k = some p) :",
+    s!"    ∃ ts, {l}.Lexes s ts ∧",
+    "      ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)",
+    "        (rest : Runtime.NatStream grammarInst.Token),",
+    "        toStream ts = Runtime.NatStream.appList word rest ∧",
+    "        SpanGrammar.ptSem ⟨0⟩ tree = p := by",
+    "  obtain ⟨ts, ht, hp⟩ := parseStr_sound_tokenize s k p accepted",
+    s!"  exact ⟨ts, ({l}.tokenize_iff_lexes s ts).mp ht, hp⟩" ] else ""
+  base ++ failBlock ++ tokParse ++ lexesSound
 
 /-- Render the dependent specification from shared prepared construction data. -/
 def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
@@ -1283,13 +1350,18 @@ def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
     "  Production := Production",
     "  prodLhs := prodLhs'",
     "  prodRhsRev := prodRhsRev'" ]
+  -- The span grammar: actions receive the right-hand-side spans. The verified
+  -- interpreter runs on its derived grammar `grammarInst`, whose tokens are positioned
+  -- (`Runtime.SpanGrammar.toGrammar`).
   let grammarWiring := lines [
-    "instance grammarInst : Grammar := { sigInst with",
+    "instance spanGrammarInst : SpanGrammar := { sigInst with",
     "  semT := semT'",
     "  prodAction := prodAction'",
-    "  Token := " ++ s.tokenType,
+    "  Tok := " ++ s.tokenType,
     "  tokenTerm := tokenTerm'",
-    "  tokenSem := tokenSem' }" ]
+    "  tokenSem := tokenSem' }",
+    "",
+    "instance grammarInst : Grammar := SpanGrammar.toGrammar (SG := spanGrammarInst)" ]
   let autWiring := lines [
     "instance automatonInst : Automaton (G := sigInst) where",
     "  InitState := InitState",
@@ -1315,12 +1387,14 @@ def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
     "",
     "theorem completeness : Complete := complete_of_completeValidator completenessValidation" ]
   let startTy := (s.rules.find? (·.lhs == s.start)).map (·.ty) |>.getD "Unit"
+  -- `parse` returns the value of the start symbol at the start of the input (byte 0):
+  -- the derived value `r` maps a position to a span and a value.
   let parseEntry := lines [
-    s!"def toStream (input : List {s.tokenType}) : Runtime.NatStream {s.tokenType} :=",
-    s!"  fun n => input.getD n .{s.eof}",
-    s!"def parse (input : List {s.tokenType}) (logNSteps : Nat := 40) : Option {startTy} :=",
+    s!"def toStream (input : List (Runtime.Positioned {s.tokenType})) : Runtime.NatStream (Runtime.Positioned {s.tokenType}) :=",
+    s!"  fun n => input.getD n ⟨.{s.eof}, Runtime.Span.dummy⟩",
+    s!"def parse (input : List (Runtime.Positioned {s.tokenType})) (logNSteps : Nat := 40) : Option {startTy} :=",
     "  match Runtime.parse (S := Runtime.NatStream _) (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps with",
-    "  | .Parsed r _ => some r",
+    "  | .Parsed r _ => some (r ⟨0⟩).2",
     "  | _ => none" ]
   let refinementImports := match executable with
     | some (importName, _) =>
@@ -1343,7 +1417,7 @@ def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
     | some (_, execModule) => emitRefinement s g' execModule ++
         (match streamLexer with
          | some l => "\n\n" ++ emitStreamTransfer s.tokenType startTy execModule l
-             (!Emit.actionsReadSpans s) eofIdx
+             eofIdx
              ((Emit.eofCtor s).map (fun _ => s.eof))
              (s.lexer.any Emit.singleModeStay)
          | none => "")
@@ -1370,6 +1444,7 @@ def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
       "public import LeanParserGenerator.Runtime.Correct",
       "public import LeanParserGenerator.Runtime.Complete",
       "public import LeanParserGenerator.Runtime.GrammarView",
+      "public import LeanParserGenerator.Runtime.SpanGrammar",
       -- `native_decide` reduces the validators, the grammar view, and the flat
       -- parser tables at the meta phase, so those modules are also `meta`-imported
       -- (the plain imports above keep them available to ordinary generated defs).
@@ -1388,6 +1463,9 @@ def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
       "open Runtime",
       "set_option maxRecDepth 1000000",
       "set_option maxHeartbeats 40000000",
+      -- A dependent action receives the right-hand-side spans and may ignore them or
+      -- some of its values, as the executable `semV` does.
+      "set_option linter.unusedVariables false",
       "namespace " ++ moduleName,
       s!"abbrev Terminal := Fin {numT'}",
       s!"abbrev NonTerminal := Fin {numN'}",

@@ -12,6 +12,7 @@ public import LeanParserGenerator.Lexer.ByteScan
 public import LeanParserGenerator.Lexer.FastAct
 public import LeanParserGenerator.Lexer.ByteAgree
 public import LeanParserGenerator.Lexer.LexerSound
+public import LeanParserGenerator.Lexer.Lexing
 meta import LeanParserGenerator.Lexer.Validator
 meta import LeanParserGenerator.Lexer.ByteTokenize
 meta import LeanParserGenerator.Lexer.ByteValidator
@@ -180,3 +181,38 @@ theorem CalcLexer.tokenize_sound {input : String} {ts : List (Runtime.Positioned
   Lexer.tokenizeFlatStrPos_sound CalcLexer.cflat CalcLexer.fastActs CalcLexer.fastActs_agree
     CalcLexer.validated0 rfl CalcLexer.flatValidated0 (by decide) CalcLexer.stay0
     CalcLexer.textIndep0 (by rw [← CalcLexer.tokenize_eq_flat]; exact h)
+
+/-- **Completeness.** A maximal-munch `Lexer.Lexing` of the input makes `tokenize` succeed,
+    and the token values are the tokens of its steps. -/
+theorem CalcLexer.tokenize_complete {input : String} {steps : List (Nat × Nat)}
+    (h : Lexer.Lexing CalcLexer.rules0 input.toList steps) :
+    ∃ ts, CalcLexer.tokenize input = .ok ts ∧
+      ts.map (·.val) = Lexer.lexingTokens CalcLexer.lexer CalcLexer.lexer.start input.toList steps := by
+  rw [CalcLexer.tokenize_eq_flat]
+  exact Lexer.tokenizeFlatStrPos_complete CalcLexer.cflat CalcLexer.fastActs CalcLexer.fastActs_agree
+    CalcLexer.validated0 rfl CalcLexer.flatValidated0 (by decide) CalcLexer.stay0
+    CalcLexer.textIndep0 h
+
+/-- The positioned maximal-munch tokenization of `s` by this lexer (`Lexer.PosLexing`): each
+    token's span delimits its lexeme, and skip rules consume the bytes between tokens. -/
+abbrev CalcLexer.Lexes (s : String) (ts : List (Runtime.Positioned Tok)) : Prop :=
+  Lexer.PosLexing CalcLexer.rules0 (Lexer.modeAct CalcLexer.lexer CalcLexer.lexer.start)
+    CalcLexer.lexer.eofToken s s.startPos ts
+
+/-- `tokenize` computes the positioned tokenization. -/
+theorem CalcLexer.tokenize_iff_lexes (s : String) (ts : List (Runtime.Positioned Tok)) :
+    CalcLexer.tokenize s = .ok ts ↔ CalcLexer.Lexes s ts := by
+  rw [CalcLexer.tokenize_eq_flat]
+  exact Lexer.tokenizeFlatStrPos_iff_posLexing' CalcLexer.cflat CalcLexer.fastActs
+    CalcLexer.fastActs_agree CalcLexer.validated0 rfl CalcLexer.flatValidated0 (by decide)
+    CalcLexer.stay0 CalcLexer.textIndep0 s ts
+
+/-- The byte lexer `lexPos` computes the positioned tokenization. -/
+theorem CalcLexer.lexPos_iff_lexes (s : String) (ts : List (Runtime.Positioned Tok)) :
+    Lexer.lexPos CalcLexer.cbyte s = .ok ts ↔ CalcLexer.Lexes s ts :=
+  (Lexer.lexPos_ok_iff CalcLexer.posLexerAgrees s ts).trans (CalcLexer.tokenize_iff_lexes s ts)
+
+/-- The positioned tokenization of a string is unique. -/
+theorem CalcLexer.lexes_unique {s : String} {ts₁ ts₂ : List (Runtime.Positioned Tok)}
+    (h₁ : CalcLexer.Lexes s ts₁) (h₂ : CalcLexer.Lexes s ts₂) : ts₁ = ts₂ :=
+  Lexer.PosLexing.unique h₁ h₂

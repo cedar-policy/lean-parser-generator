@@ -12,6 +12,7 @@ public import LeanParserGenerator.Lexer.ByteScan
 public import LeanParserGenerator.Lexer.FastAct
 public import LeanParserGenerator.Lexer.ByteAgree
 public import LeanParserGenerator.Lexer.LexerSound
+public import LeanParserGenerator.Lexer.Lexing
 meta import LeanParserGenerator.Lexer.Validator
 meta import LeanParserGenerator.Lexer.ByteTokenize
 meta import LeanParserGenerator.Lexer.ByteValidator
@@ -521,3 +522,38 @@ theorem AsmLexer.tokenize_sound {input : String} {ts : List (Runtime.Positioned 
   Lexer.tokenizeFlatStrPos_sound AsmLexer.cflat AsmLexer.fastActs AsmLexer.fastActs_agree
     AsmLexer.validated0 rfl AsmLexer.flatValidated0 (by decide) AsmLexer.stay0
     AsmLexer.textIndep0 (by rw [← AsmLexer.tokenize_eq_flat]; exact h)
+
+/-- **Completeness.** A maximal-munch `Lexer.Lexing` of the input makes `tokenize` succeed,
+    and the token values are the tokens of its steps. -/
+theorem AsmLexer.tokenize_complete {input : String} {steps : List (Nat × Nat)}
+    (h : Lexer.Lexing AsmLexer.rules0 input.toList steps) :
+    ∃ ts, AsmLexer.tokenize input = .ok ts ∧
+      ts.map (·.val) = Lexer.lexingTokens AsmLexer.lexer AsmLexer.lexer.start input.toList steps := by
+  rw [AsmLexer.tokenize_eq_flat]
+  exact Lexer.tokenizeFlatStrPos_complete AsmLexer.cflat AsmLexer.fastActs AsmLexer.fastActs_agree
+    AsmLexer.validated0 rfl AsmLexer.flatValidated0 (by decide) AsmLexer.stay0
+    AsmLexer.textIndep0 h
+
+/-- The positioned maximal-munch tokenization of `s` by this lexer (`Lexer.PosLexing`): each
+    token's span delimits its lexeme, and skip rules consume the bytes between tokens. -/
+abbrev AsmLexer.Lexes (s : String) (ts : List (Runtime.Positioned Tok)) : Prop :=
+  Lexer.PosLexing AsmLexer.rules0 (Lexer.modeAct AsmLexer.lexer AsmLexer.lexer.start)
+    AsmLexer.lexer.eofToken s s.startPos ts
+
+/-- `tokenize` computes the positioned tokenization. -/
+theorem AsmLexer.tokenize_iff_lexes (s : String) (ts : List (Runtime.Positioned Tok)) :
+    AsmLexer.tokenize s = .ok ts ↔ AsmLexer.Lexes s ts := by
+  rw [AsmLexer.tokenize_eq_flat]
+  exact Lexer.tokenizeFlatStrPos_iff_posLexing' AsmLexer.cflat AsmLexer.fastActs
+    AsmLexer.fastActs_agree AsmLexer.validated0 rfl AsmLexer.flatValidated0 (by decide)
+    AsmLexer.stay0 AsmLexer.textIndep0 s ts
+
+/-- The byte lexer `lexPos` computes the positioned tokenization. -/
+theorem AsmLexer.lexPos_iff_lexes (s : String) (ts : List (Runtime.Positioned Tok)) :
+    Lexer.lexPos AsmLexer.cbyte s = .ok ts ↔ AsmLexer.Lexes s ts :=
+  (Lexer.lexPos_ok_iff AsmLexer.posLexerAgrees s ts).trans (AsmLexer.tokenize_iff_lexes s ts)
+
+/-- The positioned tokenization of a string is unique. -/
+theorem AsmLexer.lexes_unique {s : String} {ts₁ ts₂ : List (Runtime.Positioned Tok)}
+    (h₁ : AsmLexer.Lexes s ts₁) (h₂ : AsmLexer.Lexes s ts₂) : ts₁ = ts₂ :=
+  Lexer.PosLexing.unique h₁ h₂

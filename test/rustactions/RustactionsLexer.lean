@@ -12,6 +12,7 @@ public import LeanParserGenerator.Lexer.ByteScan
 public import LeanParserGenerator.Lexer.FastAct
 public import LeanParserGenerator.Lexer.ByteAgree
 public import LeanParserGenerator.Lexer.LexerSound
+public import LeanParserGenerator.Lexer.Lexing
 meta import LeanParserGenerator.Lexer.Validator
 meta import LeanParserGenerator.Lexer.ByteTokenize
 meta import LeanParserGenerator.Lexer.ByteValidator
@@ -267,3 +268,38 @@ theorem RustactionsLexer.tokenize_sound {input : String} {ts : List (Runtime.Pos
   Lexer.tokenizeFlatStrPos_sound RustactionsLexer.cflat RustactionsLexer.fastActs RustactionsLexer.fastActs_agree
     RustactionsLexer.validated0 rfl RustactionsLexer.flatValidated0 (by decide) RustactionsLexer.stay0
     RustactionsLexer.textIndep0 (by rw [← RustactionsLexer.tokenize_eq_flat]; exact h)
+
+/-- **Completeness.** A maximal-munch `Lexer.Lexing` of the input makes `tokenize` succeed,
+    and the token values are the tokens of its steps. -/
+theorem RustactionsLexer.tokenize_complete {input : String} {steps : List (Nat × Nat)}
+    (h : Lexer.Lexing RustactionsLexer.rules0 input.toList steps) :
+    ∃ ts, RustactionsLexer.tokenize input = .ok ts ∧
+      ts.map (·.val) = Lexer.lexingTokens RustactionsLexer.lexer RustactionsLexer.lexer.start input.toList steps := by
+  rw [RustactionsLexer.tokenize_eq_flat]
+  exact Lexer.tokenizeFlatStrPos_complete RustactionsLexer.cflat RustactionsLexer.fastActs RustactionsLexer.fastActs_agree
+    RustactionsLexer.validated0 rfl RustactionsLexer.flatValidated0 (by decide) RustactionsLexer.stay0
+    RustactionsLexer.textIndep0 h
+
+/-- The positioned maximal-munch tokenization of `s` by this lexer (`Lexer.PosLexing`): each
+    token's span delimits its lexeme, and skip rules consume the bytes between tokens. -/
+abbrev RustactionsLexer.Lexes (s : String) (ts : List (Runtime.Positioned Tok)) : Prop :=
+  Lexer.PosLexing RustactionsLexer.rules0 (Lexer.modeAct RustactionsLexer.lexer RustactionsLexer.lexer.start)
+    RustactionsLexer.lexer.eofToken s s.startPos ts
+
+/-- `tokenize` computes the positioned tokenization. -/
+theorem RustactionsLexer.tokenize_iff_lexes (s : String) (ts : List (Runtime.Positioned Tok)) :
+    RustactionsLexer.tokenize s = .ok ts ↔ RustactionsLexer.Lexes s ts := by
+  rw [RustactionsLexer.tokenize_eq_flat]
+  exact Lexer.tokenizeFlatStrPos_iff_posLexing' RustactionsLexer.cflat RustactionsLexer.fastActs
+    RustactionsLexer.fastActs_agree RustactionsLexer.validated0 rfl RustactionsLexer.flatValidated0 (by decide)
+    RustactionsLexer.stay0 RustactionsLexer.textIndep0 s ts
+
+/-- The byte lexer `lexPos` computes the positioned tokenization. -/
+theorem RustactionsLexer.lexPos_iff_lexes (s : String) (ts : List (Runtime.Positioned Tok)) :
+    Lexer.lexPos RustactionsLexer.cbyte s = .ok ts ↔ RustactionsLexer.Lexes s ts :=
+  (Lexer.lexPos_ok_iff RustactionsLexer.posLexerAgrees s ts).trans (RustactionsLexer.tokenize_iff_lexes s ts)
+
+/-- The positioned tokenization of a string is unique. -/
+theorem RustactionsLexer.lexes_unique {s : String} {ts₁ ts₂ : List (Runtime.Positioned Tok)}
+    (h₁ : RustactionsLexer.Lexes s ts₁) (h₂ : RustactionsLexer.Lexes s ts₂) : ts₁ = ts₂ :=
+  Lexer.PosLexing.unique h₁ h₂

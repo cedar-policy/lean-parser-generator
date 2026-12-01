@@ -4,7 +4,7 @@ This page states what Lean proves about a generated parser, how to read the gram
 
 ## Proven parser properties
 
-The theorems are about the `Grammar` in the generated specification module (`ExprVerified` in the README example). They are exported from that module:
+The theorems are about the grammar in the generated specification module (`ExprVerified` in the README example), a `Runtime.SpanGrammar`. Its parse trees have positioned tokens (`Runtime.Positioned Tok`) as leaves, and each production action receives the spans of its right-hand-side symbols. The value of a tree is `Runtime.SpanGrammar.ptSem ⟨0⟩ tree`, and its span is `Runtime.SpanGrammar.ptSpan ⟨0⟩ tree` ([`DESIGN.md`](DESIGN.md) §4.4). The theorems are exported from that module:
 
 ```text
 parser_sound
@@ -15,9 +15,9 @@ parser_unambiguous
 parse_eq_dependent
 ```
 
-If `ExprParser.parse` returns a value, `parser_sound` gives a parse tree for the input whose semantics is that value. `parser_err_free` and its equality form `parser_ne_err` state that `ExprParser.run`, the internal function that `parse` is built on, never returns `.err`, the result that would mean the generated tables are inconsistent.
+The theorems are stated on the positioned tokens `ExprParser.parse` reads, with their real spans. If `ExprParser.parse` returns a value, `parser_sound` gives a parse tree for the input whose semantics is that value. `parser_err_free` and its equality form `parser_ne_err` state that `ExprParser.run`, the internal function that `parse` is built on, never returns `.err`, the result that would mean the generated tables are inconsistent.
 
-In the other direction, `parser_complete` says that the parser accepts any input that has a start parse tree (`ParserStartTree`), as long as `2 ^ logNSteps` is at least the size of the tree. The README section "Fuel" shows what this means for the size of the input. The type `ParserStartTree` is rooted at the augmented start symbol `S'`, so its word includes EOF. `parser_unambiguous` says that two start parse trees for the same token word have equal semantics. `parse_eq_dependent` says that `ExprParser` and the dependent specification parser return the same result at the same fuel.
+In the other direction, `parser_complete` says that the parser accepts any input that has a start parse tree (`ParserStartTree`), as long as `2 ^ logNSteps` is at least the size of the tree. The README section "Fuel" shows what this means for the size of the input. The type `ParserStartTree` is rooted at the augmented start symbol `S'`, so its word includes EOF. `parser_unambiguous` says that two start parse trees for the same token word have equal spans and semantics. `parse_eq_dependent` says that `ExprParser` and the dependent specification parser return the same result at the same fuel.
 
 A caller does not have to assemble a validator proof or a refinement witness. The lower-level declarations are still available for proofs that need them.
 
@@ -25,7 +25,7 @@ A caller does not have to assemble a validator proof or a refinement witness. Th
 
 The `.lig` frontend is not verified. The theorems are about the grammar that the frontend emitted into the Lean file. If the frontend misreads the `.lig` file, the proofs hold for the grammar it misread. The generator parses `.lig` files with a hand-written parser. A second parser, generated from `lig.lig`, reads the structure of a `.lig` file (directives, rules, alternatives) and has the proofs that every generated parser has. The Lean code inside `%header`, `%lexer` and the action bodies is still read by a hand-written scanner, so the generated parser covers the structure only. `lig-bootstrap-test` checks that the two parsers give the same result on the `.lig` files in this repository. That is a test on those files, not a proof. To check what the generator read, use the grammar view in the next section. [`DESIGN.md`](DESIGN.md) §15 has the details.
 
-The parser theorems start at tokens, not characters. The generated lexer has its own maximal-munch soundness theorem against its DFA tables, checked with `native_decide` (see [`LEXER.md`](LEXER.md)). For a grammar with `%option parseStr` and a lexer with one mode whose rules all stay in it, the specification module connects the two: `parseStr_sound_tokenization` states that when `parseStr s k = some v`, the input `s` has a maximal-munch tokenization, the lexer's `tokenize s` returns the tokens, and their values have a parse tree with semantics `v`. `parseStr_eq_none_of_tokenize_error` states that `parseStr` returns `none` when `tokenize` fails. These theorems take no hypothesis, except `SpanIndependent` when a grammar action reads a token span ([`DESIGN.md`](DESIGN.md) §6.1, §13). Without `%option parseStr` the connection is not emitted, though `tokenize_sound` is emitted in the lexer module. The `lexre` regex frontend is not verified.
+The parser theorems start at tokens, not characters. The generated lexer has its own maximal-munch soundness theorem against its DFA tables, checked with `native_decide` (see [`LEXER.md`](LEXER.md)). For a grammar with `%option parseStr` and a lexer with one mode whose rules all stay in it, the specification module connects the two: `parseStr_sound_tokenization` states that when `parseStr s k = some v`, the input `s` has a maximal-munch tokenization, the lexer's `tokenize s` returns the tokens, and their values have a parse tree with semantics `v`. `parseStr_eq_none_of_tokenize_error` states that `parseStr` returns `none` when `tokenize` fails. For such a lexer the module also proves completeness and unambiguity at the string level: `parseStr_complete_lexing` (a maximal-munch tokenization of `s` and a parse tree over its tokens within the fuel make `parseStr` return the tree's value), `parseStr_unambiguous` (two tokenizations of `s` have the same steps, and two trees over the same tokens have the same value), and the same over positioned tokens with `L.Lexes s ts` (the positioned tokenization, in which each token's span delimits its lexeme in `s`): `parseStr_sound_lexes`, `parseStr_complete_lexes`, `parseStr_unambiguous_lexes` and `parseStr_node_spans` (every node's span ends at its last token and starts at its first token, or at the end of the token before it for a node whose word is empty or whose leftmost children derive the empty word, the convention of the Rust backend). These theorems take no hypothesis, also when an action reads a token span ([`DESIGN.md`](DESIGN.md) §6.1, §13). The soundness theorems give a tree over a prefix of the token stream padded with EOF, not over the tokens of `s` exactly. Without `%option parseStr` the connection is not emitted, though `tokenize_sound` is emitted in the lexer module. The `lexre` regex frontend is not verified.
 
 ## Looking at the grammar that was checked
 
@@ -54,7 +54,8 @@ The large checks are discharged with `native_decide`. This is what makes Cedar-s
 
 The repository contains no `sorry`. I checked the axioms of the six exported theorems on the calc grammar with `#print axioms`:
 
-- `parser_sound`, `parser_err_free`, `parser_ne_err`, `parser_unambiguous` and `parse_eq_dependent` depend on `propext`, `Quot.sound`, and the `native_decide` axioms of the generated safety and refinement checks.
+- `parser_sound`, `parser_err_free`, `parser_ne_err` and `parse_eq_dependent` depend on `propext`, `Quot.sound`, and the `native_decide` axioms of the generated safety and refinement checks.
+- `parser_unambiguous` depends on `propext`, `Quot.sound`, and the `native_decide` axiom of the generated completeness check.
 - `parser_complete` additionally depends on `Classical.choice` and on the `native_decide` axiom of the generated completeness check.
 
 ## The module system

@@ -283,28 +283,3 @@ theorem parse_ne_parsed_of_no_end (init : A.InitState) (e : G.Terminal)
   exact this hpad
 
 end Runtime
-
-namespace Runtime.Exec
-
-variable {W T S : Type}
-
-/-- Whether the engine accepts does not depend on token spans: if `runFast` accepts `L`, it
-    accepts `L` with every span replaced by `Span.dummy`. Needs `SemSpanFree` (through
-    `run_erase`). -/
-theorem runFast_ok_dummy (ops : StackOps W T S) (f : FlatTable (Span × W)) (fuse : Nat → S → S)
-    (term : T → Nat) (val : T → W) (hl : ops.Lawful val f.eof.2) (hfuse : FuseOK ops f fuse)
-    (hsem : SemSpanFree f.toExecTable.sem) (L : List (Positioned T)) (k : Nat) (v : Span × W)
-    (h : runFast (ops := ops) f fuse term L k = .ok v) :
-    ∃ w, runFast (ops := ops) f fuse term (L.map fun t => ⟨t.val, Span.dummy⟩) k = .ok w := by
-  rw [runFast_eq_run ops f fuse term val hl hfuse] at h ⊢
-  have he := run_erase f.toExecTable hsem (i1 := L.map (decodeWith term val))
-    (i2 := (L.map fun t => ⟨t.val, Span.dummy⟩).map (decodeWith term val))
-    (by simp [List.map_map, Function.comp_def, eraseCell, decodeWith]) k
-  rw [h] at he
-  cases hr : run f.toExecTable ((L.map fun t => ⟨t.val, Span.dummy⟩).map (decodeWith term val)) k with
-  | ok w => exact ⟨w, rfl⟩
-  | reject _ _ => rw [hr] at he; simp [Result.eraseSpan] at he
-  | timeout => rw [hr] at he; simp [Result.eraseSpan] at he
-  | err _ => rw [hr] at he; simp [Result.eraseSpan] at he
-
-end Runtime.Exec

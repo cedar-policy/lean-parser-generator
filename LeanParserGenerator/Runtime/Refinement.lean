@@ -15,58 +15,64 @@
 -/
 
 module
+/-
+The executable parser refines the verified interpreter (docs/DESIGN.md §6.2).
+
+The dependent side is a `SpanGrammar` run on its derived grammar `toGrammar`, whose stack
+cells hold functions `Pos → Span × semT s` (`SpanGrammar.semR`). The executable stack holds
+`(state, (span, value))` cells. `eraseStack` evaluates each dependent cell at the end of the
+erased cell below it (`Exec.stackEnd`, byte 0 at the bottom), which is the position from
+which the executable engine computes the span of an empty right-hand side
+(`Exec.spanSem`). One step of each engine preserves this relation (`step_refines`), and so
+does a whole run (`run_refines`).
+
+The per-grammar obligations are table agreement (checked by `native_decide` in generated
+code) and one span-free equation per production (`semantic_agrees`): the generated
+executable action `semV p spans` agrees with the dependent action `prodAction p spans` for
+every span list.
+-/
 public import LeanParserGenerator.Runtime.Exec
 public import LeanParserGenerator.Runtime.Safety
+public import LeanParserGenerator.Runtime.SpanGrammar
 
 
 @[expose] public section
 
 namespace Runtime.Refinement
 
-open Runtime Grammar
+open Runtime Grammar SpanGrammar
 
-variable [G : Grammar] [A : Automaton]
-variable {V : Type}
+variable [SG : SpanGrammar] [A : Automaton (G := SG.toGrammarSig)]
+variable {W : Type}
 
-/-- A heterogeneous list of semantic values indexed by grammar symbols. -/
-inductive Values : List Grammar.Sym → Type
-  | nil : Values []
-  | cons {symbol : Grammar.Sym} {symbols : List Grammar.Sym}
-      (value : G.semT symbol) (rest : Values symbols) : Values (symbol :: symbols)
+attribute [local instance] SpanGrammar.toGrammar
 
-namespace Values
-
-/-- Apply a curried dependent action to a heterogeneous value list. -/
-def apply {Result : Type} : {symbols : List Grammar.Sym} →
-    Values symbols → arrowsRight Result (symbols.map G.semT) → Result
-  | [], .nil, action => action
-  | s :: _, .cons value rest, action =>
-      have action' : G.semT s → arrowsRight Result _ := action
-      rest.apply (action' value)
+set_option linter.unusedSectionVars false
 
 /-- Encode a heterogeneous value list into executable values, top first. -/
-def encode (encodeValue : (symbol : Grammar.Sym) → G.semT symbol → V) :
-    {symbols : List Grammar.Sym} → Values symbols → List V
+def _root_.Runtime.SpanGrammar.Values.encode (encodeValue : (symbol : SpanGrammar.Sym) → SG.semT symbol → W) :
+    {symbols : List SpanGrammar.Sym} → Values symbols → List W
   | [], .nil => []
   | symbol :: _, .cons value rest => encodeValue symbol value :: rest.encode encodeValue
 
-end Values
-
 /-- Per-grammar evidence connecting a dependent automaton to an executable table. -/
-structure ExecRefinement (V : Type) where
-  table : Exec.ExecTable V
-  decode : G.Token → Nat × V
-  eof : G.Token
-  encodeValue : (symbol : Grammar.Sym) → G.semT symbol → V
+structure ExecRefinement (W : Type) where
+  table : Exec.ExecTable (Span × W)
+  /-- The generated executable action; `table.sem` is `Exec.spanSem semV`. -/
+  semV : Nat → List Span → List W → W
+  decode : Positioned SG.Tok → Nat × (Span × W)
+  eof : Positioned SG.Tok
+  encodeValue : (symbol : SpanGrammar.Sym) → SG.semT symbol → W
   stateIndex : AState → Nat
-  terminalIndex : G.Terminal → Nat
-  nonterminalIndex : G.NonTerminal → Nat
-  productionIndex : G.Production → Nat
+  terminalIndex : SG.Terminal → Nat
+  nonterminalIndex : SG.NonTerminal → Nat
+  productionIndex : SG.Production → Nat
   start_agrees : ∀ init, table.startState = stateIndex (.Init init)
   eof_agrees : table.eof = decode eof
-  decode_agrees : ∀ token,
+  decode_agrees : ∀ token : Positioned SG.Tok,
     decode token =
-      (terminalIndex (G.tokenTerm token), encodeValue (.T (G.tokenTerm token)) (G.tokenSem token))
+      (terminalIndex (SG.tokenTerm token.val),
+        (token.span, encodeValue (.T (SG.tokenTerm token.val)) (SG.tokenSem token.val)))
   default_agrees : ∀ state,
     table.defaultReduce (stateIndex state) =
       match A.actionTable state with
@@ -84,45 +90,96 @@ structure ExecRefinement (V : Type) where
       (A.gotoTable state nonterminal).map fun target => stateIndex (.Ninit target.1)
   production_lhs_agrees : ∀ production,
     table.prodLhs (productionIndex production) =
-      nonterminalIndex (G.prodLhs production)
+      nonterminalIndex (SG.prodLhs production)
   production_length_agrees : ∀ production,
-    table.prodRhsLen (productionIndex production) = (G.prodRhsRev production).length
-  semantic_agrees : ∀ production (values : Values (G.prodRhsRev production)),
-    table.sem (productionIndex production) (values.encode encodeValue).reverse =
-      encodeValue (.NT (G.prodLhs production)) (values.apply (G.prodAction production))
+    table.prodRhsLen (productionIndex production) = (SG.prodRhsRev production).length
+  sem_agrees : table.sem = Exec.spanSem semV
+  semantic_agrees : ∀ production (spans : List Span) (values : Values (SG.prodRhsRev production)),
+    semV (productionIndex production) spans (values.encode encodeValue).reverse =
+      encodeValue (.NT (SG.prodLhs production)) (values.apply (SG.prodAction production spans))
 
 /-- A finite token list viewed as the verified runtime's total EOF-padded stream. -/
-def listStream (refinement : ExecRefinement V) (input : List G.Token) : NatStream G.Token :=
+def listStream (refinement : ExecRefinement W) (input : List (Positioned SG.Tok)) :
+    NatStream (Positioned SG.Tok) :=
   fun index => input.getD index refinement.eof
 
-/-- Erase the dependent parser stack into executable state/value cells. -/
-def eraseStack (refinement : ExecRefinement V) : Runtime.Stack → Exec.Stack V
+/-- Encode a span and a value into an executable cell value. -/
+def ExecRefinement.encodeCell (refinement : ExecRefinement W) (symbol : SpanGrammar.Sym)
+    (cell : Span × SG.semT symbol) : Span × W :=
+  (cell.1, refinement.encodeValue symbol cell.2)
+
+/-- Erase the dependent parser stack into executable state/value cells. Each cell is
+    evaluated at the end of the erased cell below it. -/
+def eraseStack (refinement : ExecRefinement W) : Runtime.Stack → Exec.Stack (Span × W)
   | [] => []
   | ⟨state, value⟩ :: rest =>
-      (refinement.stateIndex (.Ninit state), refinement.encodeValue (A.lastSymb state) value) ::
+      (refinement.stateIndex (.Ninit state),
+        refinement.encodeCell (A.lastSymb state)
+          ((value : semR (A.lastSymb state)) (Exec.stackEnd (eraseStack refinement rest)))) ::
         eraseStack refinement rest
 
-private theorem encode_cast (refinement : ExecRefinement V) {left right : Grammar.Sym}
-    (equality : left = right) (value : G.semT left) :
-    refinement.encodeValue right (castSem equality value) = refinement.encodeValue left value := by
+private theorem encode_cast (refinement : ExecRefinement W) {left right : SpanGrammar.Sym}
+    (equality : left = right) (value : semR left) (pe : Pos) :
+    refinement.encodeCell right ((castSem (G := SG.toGrammar) equality value : semR right) pe) =
+      refinement.encodeCell left (value pe) := by
   subst right
   rfl
 
-private inductive Pops : (symbols : List Grammar.Sym) → Runtime.Stack →
-    Runtime.Stack → Values symbols → Prop
+namespace RValsR
+
+/-- Apply a curried derived action to a derived value list. -/
+def applyFn {B : Type} : {symbols : List SpanGrammar.Sym} →
+    RVals symbols → arrowsRight B (symbols.map semR) → B
+  | [], .nil, action => action
+  | s :: _, .cons value rest, action =>
+      have action' : semR s → arrowsRight B _ := action
+      applyFn rest (action' value)
+
+theorem applyFn_collect {B : Type} : {symbols : List SpanGrammar.Sym} →
+    (r : RVals symbols) → (k : RVals symbols → B) → applyFn r (collect symbols k) = k r
+  | [], .nil, _ => rfl
+  | _ :: _, .cons x rest, k => applyFn_collect rest (fun r => k (.cons x r))
+
+/-- The executable cells of a derived value list evaluated from `pe`, in source order. -/
+def cells (refinement : ExecRefinement W) :
+    {symbols : List SpanGrammar.Sym} → RVals symbols → Pos → List (Span × W)
+  | _, .nil, _ => []
+  | s :: _, .cons x rest, pe =>
+      cells refinement rest pe ++ [refinement.encodeCell s (x (rest.endPos pe))]
+
+theorem cells_fst (refinement : ExecRefinement W) : {symbols : List SpanGrammar.Sym} →
+    (r : RVals symbols) → (pe : Pos) → (cells refinement r pe).map Prod.fst = r.spans pe
+  | _, .nil, _ => rfl
+  | _ :: _, .cons x rest, pe => by
+      simp only [cells, List.map_append, cells_fst refinement rest pe, RVals.spans]
+      rfl
+
+theorem cells_snd (refinement : ExecRefinement W) : {symbols : List SpanGrammar.Sym} →
+    (r : RVals symbols) → (pe : Pos) →
+      (cells refinement r pe).map Prod.snd = ((RVals.eval r pe).encode refinement.encodeValue).reverse
+  | _, .nil, _ => rfl
+  | _ :: _, .cons x rest, pe => by
+      simp only [cells, List.map_append, cells_snd refinement rest pe, RVals.eval, Values.encode,
+        List.reverse_cons]
+      rfl
+
+end RValsR
+
+private inductive Pops : (symbols : List SpanGrammar.Sym) → Runtime.Stack →
+    Runtime.Stack → RVals symbols → Prop
   | nil (stack : Runtime.Stack) : Pops [] stack stack .nil
-  | cons {symbol : Grammar.Sym} {symbols : List Grammar.Sym}
-      {state : A.NonInitState} {value : G.semT (A.lastSymb state)}
-      {stack rest : Runtime.Stack} {values : Values symbols}
+  | cons {symbol : SpanGrammar.Sym} {symbols : List SpanGrammar.Sym}
+      {state : A.NonInitState} {value : semR (A.lastSymb state)}
+      {stack rest : Runtime.Stack} {values : RVals symbols}
       (head : A.lastSymb state = symbol) (tail : Pops symbols stack rest values) :
       Pops (symbol :: symbols) (⟨state, value⟩ :: stack) rest
-        (.cons (castSem head value) values)
+        (.cons (castSem (G := SG.toGrammar) head value) values)
 
-private theorem pop_of_pops {Result : Type} {symbols : List Grammar.Sym}
-    {stack rest : Runtime.Stack} {values : Values symbols}
+private theorem pop_of_pops {Result : Type} {symbols : List SpanGrammar.Sym}
+    {stack rest : Runtime.Stack} {values : RVals symbols}
     (pops : Pops symbols stack rest values)
-    (action : arrowsRight Result (symbols.map G.semT)) :
-    Runtime.pop symbols stack action = some (rest, values.apply action) := by
+    (action : arrowsRight Result (symbols.map semR)) :
+    Runtime.pop symbols stack action = some (rest, RValsR.applyFn values action) := by
   induction pops generalizing Result with
   | nil => rfl
   | @cons symbol symbols state value stack rest values head tail ih =>
@@ -134,31 +191,49 @@ private theorem pop_of_pops {Result : Type} {symbols : List Grammar.Sym}
         exact ih (action (castSem head value))
       next mismatch => exact (mismatch head).elim
 
-private theorem Exec.popNGo_of_pops (refinement : ExecRefinement V) {symbols : List Grammar.Sym}
-    {stack rest : Runtime.Stack} {values : Values symbols}
-    (pops : Pops symbols stack rest values) (accumulator : List V) :
+private theorem stackEnd_of_pops (refinement : ExecRefinement W) {symbols : List SpanGrammar.Sym}
+    {stack rest : Runtime.Stack} {values : RVals symbols}
+    (pops : Pops symbols stack rest values) :
+    Exec.stackEnd (eraseStack refinement stack) =
+      values.endPos (Exec.stackEnd (eraseStack refinement rest)) := by
+  induction pops with
+  | nil => rfl
+  | @cons symbol symbols state value stack rest values head tail ih =>
+      show (refinement.encodeCell (A.lastSymb state)
+          ((value : semR (A.lastSymb state)) (Exec.stackEnd (eraseStack refinement stack)))).1.endPos = _
+      rw [ih]
+      show _ = ((castSem (G := SG.toGrammar) head value : semR symbol)
+        (values.endPos (Exec.stackEnd (eraseStack refinement rest)))).1.endPos
+      subst head
+      rfl
+
+private theorem Exec.popNGo_of_pops (refinement : ExecRefinement W) {symbols : List SpanGrammar.Sym}
+    {stack rest : Runtime.Stack} {values : RVals symbols}
+    (pops : Pops symbols stack rest values) (accumulator : List (Span × W)) :
     Exec.popN.go symbols.length (eraseStack refinement stack) accumulator =
-      some ((values.encode refinement.encodeValue).reverse ++ accumulator,
+      some (RValsR.cells refinement values (Exec.stackEnd (eraseStack refinement rest)) ++ accumulator,
         eraseStack refinement rest) := by
   induction pops generalizing accumulator with
   | nil => rfl
   | @cons symbol symbols state value stack rest values head tail ih =>
       simp only [List.length_cons, eraseStack, Exec.popN.go]
-      rw [ih (refinement.encodeValue (A.lastSymb state) value :: accumulator)]
-      simp only [Values.encode, List.reverse_cons, List.append_assoc, List.singleton_append]
+      rw [ih]
+      rw [stackEnd_of_pops refinement tail]
+      simp only [RValsR.cells, List.append_assoc, List.singleton_append]
       rw [encode_cast refinement head]
 
-private theorem Exec.popN_of_pops (refinement : ExecRefinement V) {symbols : List Grammar.Sym}
-    {stack rest : Runtime.Stack} {values : Values symbols}
+private theorem Exec.popN_of_pops (refinement : ExecRefinement W) {symbols : List SpanGrammar.Sym}
+    {stack rest : Runtime.Stack} {values : RVals symbols}
     (pops : Pops symbols stack rest values) :
     Exec.popN symbols.length (eraseStack refinement stack) =
-      some ((values.encode refinement.encodeValue).reverse, eraseStack refinement rest) := by
+      some (RValsR.cells refinement values (Exec.stackEnd (eraseStack refinement rest)),
+        eraseStack refinement rest) := by
   unfold Exec.popN
   simpa using popNGo_of_pops refinement pops []
 
-private theorem pops_of_prefix : ∀ (symbols : List Grammar.Sym) (stack : Runtime.Stack),
+private theorem pops_of_prefix : ∀ (symbols : List SpanGrammar.Sym) (stack : Runtime.Stack),
     Prefix symbols (symbStackOfStack stack) →
-      ∃ (rest : Runtime.Stack) (values : Values symbols), Pops symbols stack rest values := by
+      ∃ (rest : Runtime.Stack) (values : RVals symbols), Pops symbols stack rest values := by
   intro symbols
   induction symbols with
   | nil =>
@@ -174,7 +249,7 @@ private theorem pops_of_prefix : ∀ (symbols : List Grammar.Sym) (stack : Runti
           obtain ⟨rest, values, pops⟩ := ih stack tail
           exact ⟨rest, .cons (castSem head.symm value) values, .cons head.symm pops⟩
 
-private theorem top_state_agrees (refinement : ExecRefinement V) (init : A.InitState)
+private theorem top_state_agrees (refinement : ExecRefinement W) (init : A.InitState)
     (stack : Runtime.Stack) :
     Exec.topState refinement.table (eraseStack refinement stack) =
       refinement.stateIndex (stateOfStack init stack) := by
@@ -182,39 +257,65 @@ private theorem top_state_agrees (refinement : ExecRefinement V) (init : A.InitS
   | nil => exact refinement.start_agrees init
   | cons cell _ => cases cell; rfl
 
-private def eraseReductionResult (refinement : ExecRefinement V) (init : A.InitState) :
-    StepResult (NatStream G.Token) init → Exec.Result V ⊕ Exec.Stack V
+/-- The executable value of the semantic action of `production` on popped values. -/
+private theorem sem_of_pops (refinement : ExecRefinement W) (production : SG.Production)
+    {stack rest : Runtime.Stack} {values : RVals (SG.prodRhsRev production)}
+    (pops : Pops (SG.prodRhsRev production) stack rest values) :
+    refinement.table.sem (refinement.productionIndex production) (eraseStack refinement rest)
+        (RValsR.cells refinement values (Exec.stackEnd (eraseStack refinement rest))) =
+      refinement.encodeCell (.NT (SG.prodLhs production))
+        ((RValsR.applyFn values (Grammar.prodAction production) : semR _)
+          (Exec.stackEnd (eraseStack refinement rest))) := by
+  have _ := pops
+  rw [refinement.sem_agrees]
+  show _ = refinement.encodeCell _ ((RValsR.applyFn values (readerAction production) : semR _) _)
+  have hc : (RValsR.applyFn values (readerAction production) : semR _) = fun pe =>
+      (Span.fold pe (values.spans pe), (values.eval pe).apply (SG.prodAction production (values.spans pe))) := by
+    unfold readerAction
+    refine (RValsR.applyFn_collect values _).trans ?_
+    funext pe
+    rw [RVals.run_eq]
+  rw [hc]
+  unfold Exec.spanSem
+  simp only [RValsR.cells_fst, RValsR.cells_snd]
+  rw [refinement.semantic_agrees]
+  rfl
+
+private def eraseReductionResult (refinement : ExecRefinement W) (init : A.InitState) :
+    StepResult (NatStream (Positioned SG.Tok)) init → Exec.Result (Span × W) ⊕ Exec.Stack (Span × W)
   | .Fail state token =>
-      .inl (.reject (refinement.stateIndex state) (refinement.terminalIndex (G.tokenTerm token)))
-  | .Accept value _ => .inl (.ok (refinement.encodeValue (.NT (A.startNt init)) value))
+      .inl (.reject (refinement.stateIndex state) (refinement.terminalIndex (SG.tokenTerm token.val)))
+  | .Accept value _ =>
+      .inl (.ok (refinement.encodeCell (.NT (A.startNt init)) ((value : semR _) ⟨0⟩)))
   | .Progress stack _ => .inr (eraseStack refinement stack)
   | .Err message => .inl (.err message)
 
-private theorem reduce_agrees (refinement : ExecRefinement V)
-    (init : A.InitState) (stack : Runtime.Stack) (input : List G.Token)
-    (production : G.Production) (invariant : StackInvariant init stack)
+private theorem reduce_agrees (refinement : ExecRefinement W)
+    (init : A.InitState) (stack : Runtime.Stack) (input : List (Positioned SG.Tok))
+    (production : SG.Production) (invariant : StackInvariant init stack)
     (valid : ValidForReduce (stateOfStack init stack) production) :
     Exec.reduce refinement.table (refinement.productionIndex production) (eraseStack refinement stack) =
       eraseReductionResult refinement init
         (Runtime.reduceStep init stack production (listStream refinement input)) := by
   have hPrefix := valid.1.trans invariant.symbs
   obtain ⟨rest, values, pops⟩ := pops_of_prefix _ _ hPrefix
-  have dependentPop := pop_of_pops pops (G.prodAction production)
+  have dependentPop := pop_of_pops pops (Grammar.prodAction production)
   have executablePop := Exec.popN_of_pops refinement pops
   obtain ⟨safeRest, safeValue, safePop, _, stateValid⟩ :=
-    pop_safe init (G.prodRhsRev production) stack (G.prodAction production)
+    pop_safe init (SG.prodRhsRev production) stack (Grammar.prodAction production)
       (headStates (stateOfStack init stack)) invariant hPrefix invariant.states
   rw [dependentPop] at safePop
   have pairEq := Option.some.inj safePop
   have restEq : rest = safeRest := congrArg Prod.fst pairEq
   subst safeRest
+  have hsem := sem_of_pops refinement production pops
   unfold Exec.reduce Runtime.reduceStep
   rw [refinement.production_length_agrees, executablePop]
   simp only
-  rw [refinement.semantic_agrees, refinement.production_lhs_agrees, dependentPop]
+  rw [hsem, refinement.production_lhs_agrees, dependentPop]
   simp only
   rw [top_state_agrees refinement init rest, refinement.goto_agrees]
-  cases gotoResult : A.gotoTable (stateOfStack init rest) (G.prodLhs production) with
+  cases gotoResult : A.gotoTable (stateOfStack init rest) (SG.prodLhs production) with
   | some target =>
       obtain ⟨target, equality⟩ := target
       simp only [Option.map_some, eraseReductionResult, eraseStack]
@@ -225,68 +326,69 @@ private theorem reduce_agrees (refinement : ExecRefinement V)
       simp only [Option.map_none]
       cases rest with
       | nil =>
-          have startEq : G.prodLhs production = A.startNt init := by
+          have startEq : SG.prodLhs production = A.startNt init := by
             simpa only [stateOfStack] using missing
           simp only [startEq, eraseReductionResult]
           congr 2
           exact (encode_cast refinement
-            (congrArg (fun nt => (Symbol.NT nt : Grammar.Sym)) startEq)
-            (values.apply (G.prodAction production))).symm
+            (congrArg (fun nt => (Symbol.NT nt : SpanGrammar.Sym)) startEq)
+            (RValsR.applyFn values (Grammar.prodAction production)) ⟨0⟩).symm
       | cons cell tail =>
           obtain ⟨state, value⟩ := cell
           exact missing.elim
 
 /-- Relation between one dependent result and one executable result/configuration. -/
-inductive StepRel (refinement : ExecRefinement V) (init : A.InitState) :
-    (input : List G.Token) → StepResult (NatStream G.Token) init →
-      Exec.Result V ⊕ (Exec.Stack V × List (Nat × V)) → Prop
-  | fail (input : List G.Token) (state : AState) (token : G.Token) :
+inductive StepRel (refinement : ExecRefinement W) (init : A.InitState) :
+    (input : List (Positioned SG.Tok)) → StepResult (NatStream (Positioned SG.Tok)) init →
+      Exec.Result (Span × W) ⊕ (Exec.Stack (Span × W) × List (Nat × (Span × W))) → Prop
+  | fail (input : List (Positioned SG.Tok)) (state : AState) (token : Positioned SG.Tok) :
       StepRel refinement init input (.Fail state token)
-        (.inl (.reject (refinement.stateIndex state) (refinement.terminalIndex (G.tokenTerm token))))
-  | accept (input : List G.Token) (value : G.semT (.NT (A.startNt init)))
-      (stream : NatStream G.Token) :
+        (.inl (.reject (refinement.stateIndex state) (refinement.terminalIndex (SG.tokenTerm token.val))))
+  | accept (input : List (Positioned SG.Tok)) (value : semR (.NT (A.startNt init)))
+      (stream : NatStream (Positioned SG.Tok)) :
       StepRel refinement init input (.Accept value stream)
-        (.inl (.ok (refinement.encodeValue (.NT (A.startNt init)) value)))
-  | same (input : List G.Token) (stack : Runtime.Stack) :
+        (.inl (.ok (refinement.encodeCell (.NT (A.startNt init)) ((value : semR _) ⟨0⟩))))
+  | same (input : List (Positioned SG.Tok)) (stack : Runtime.Stack) :
       StepRel refinement init input (.Progress stack (listStream refinement input))
         (.inr (eraseStack refinement stack, input.map refinement.decode))
-  | shift (input : List G.Token) (stack : Runtime.Stack) :
+  | shift (input : List (Positioned SG.Tok)) (stack : Runtime.Stack) :
       StepRel refinement init input (.Progress stack (listStream refinement (input.drop 1)))
         (.inr (eraseStack refinement stack, (input.drop 1).map refinement.decode))
-  | error (input : List G.Token) (message : String) :
+  | error (input : List (Positioned SG.Tok)) (message : String) :
       StepRel refinement init input (.Err message) (.inl (.err message))
 
-private def liftReduction (refinement : ExecRefinement V) (input : List G.Token) :
-    Exec.Result V ⊕ Exec.Stack V → Exec.Result V ⊕ (Exec.Stack V × List (Nat × V))
+private def liftReduction (refinement : ExecRefinement W) (input : List (Positioned SG.Tok)) :
+    Exec.Result (Span × W) ⊕ Exec.Stack (Span × W) →
+      Exec.Result (Span × W) ⊕ (Exec.Stack (Span × W) × List (Nat × (Span × W)))
   | .inl result => .inl result
   | .inr stack => .inr (stack, input.map refinement.decode)
 
 private theorem reduceStep_preserves_stream (init : A.InitState)
-    (stack : Runtime.Stack) (production : G.Production) (stream : NatStream G.Token) :
+    (stack : Runtime.Stack) (production : SG.Production) (stream : NatStream (Positioned SG.Tok)) :
     match Runtime.reduceStep init stack production stream with
     | .Progress _ next => next = stream
     | .Accept _ next => next = stream
     | _ => True := by
   unfold Runtime.reduceStep
-  cases hpop : Runtime.pop (G.prodRhsRev production) stack (G.prodAction production) with
+  cases hpop : Runtime.pop (SG.prodRhsRev production) stack (Grammar.prodAction production) with
   | none => simp
   | some popped =>
       obtain ⟨rest, value⟩ := popped
       simp only
-      cases hgoto : A.gotoTable (stateOfStack init rest) (G.prodLhs production) with
+      cases hgoto : A.gotoTable (stateOfStack init rest) (SG.prodLhs production) with
       | some target => simp only
       | none =>
           simp only
           cases rest with
           | nil =>
-              by_cases start : G.prodLhs production = A.startNt init
+              by_cases start : SG.prodLhs production = A.startNt init
               · simp [start]
               · simp [start]
           | cons _ _ => simp only
 
-private theorem reduction_related (refinement : ExecRefinement V)
-    (init : A.InitState) (stack : Runtime.Stack) (input : List G.Token)
-    (production : G.Production) (invariant : StackInvariant init stack)
+private theorem reduction_related (refinement : ExecRefinement W)
+    (init : A.InitState) (stack : Runtime.Stack) (input : List (Positioned SG.Tok))
+    (production : SG.Production) (invariant : StackInvariant init stack)
     (valid : ValidForReduce (stateOfStack init stack) production) :
     StepRel refinement init input
       (Runtime.reduceStep init stack production (listStream refinement input))
@@ -313,20 +415,20 @@ private theorem reduction_related (refinement : ExecRefinement V)
       simp only [eraseReductionResult, liftReduction]
       exact .error input message
 
-private theorem listStream_head (refinement : ExecRefinement V) (input : List G.Token) :
+private theorem listStream_head (refinement : ExecRefinement W) (input : List (Positioned SG.Tok)) :
     TokenStream.head (listStream refinement input) = input.getD 0 refinement.eof := by
   rfl
 
-private theorem listStream_tail (refinement : ExecRefinement V) (input : List G.Token) :
+private theorem listStream_tail (refinement : ExecRefinement W) (input : List (Positioned SG.Tok)) :
     TokenStream.tail (listStream refinement input) = listStream refinement (input.drop 1) := by
   funext index
   cases input <;> rfl
 
-private theorem decoded_head (refinement : ExecRefinement V) (input : List G.Token) :
+private theorem decoded_head (refinement : ExecRefinement W) (input : List (Positioned SG.Tok)) :
     (input.map refinement.decode).getD 0 refinement.table.eof =
-      (refinement.terminalIndex (G.tokenTerm (input.getD 0 refinement.eof)),
-        refinement.encodeValue (.T (G.tokenTerm (input.getD 0 refinement.eof)))
-          (G.tokenSem (input.getD 0 refinement.eof))) := by
+      (refinement.terminalIndex (Grammar.tokenTerm (input.getD 0 refinement.eof)),
+        refinement.encodeCell (.T (Grammar.tokenTerm (input.getD 0 refinement.eof)))
+          ((Grammar.tokenSem (input.getD 0 refinement.eof) : semR _) ⟨0⟩)) := by
   cases input with
   | nil =>
       rw [refinement.eof_agrees]
@@ -334,13 +436,13 @@ private theorem decoded_head (refinement : ExecRefinement V) (input : List G.Tok
       exact refinement.decode_agrees refinement.eof
   | cons token rest => exact refinement.decode_agrees token
 
-private theorem decoded_tail (refinement : ExecRefinement V) (input : List G.Token) :
+private theorem decoded_tail (refinement : ExecRefinement W) (input : List (Positioned SG.Tok)) :
     (input.map refinement.decode).drop 1 = (input.drop 1).map refinement.decode := by
   cases input <;> rfl
 
 /-- One executable parser step simulates the dependent step on an EOF-padded finite list. -/
-theorem step_refines (refinement : ExecRefinement V) (hSafe : Safe) (init : A.InitState)
-    (stack : Runtime.Stack) (input : List G.Token) (invariant : StackInvariant init stack) :
+theorem step_refines (refinement : ExecRefinement W) (hSafe : Safe) (init : A.InitState)
+    (stack : Runtime.Stack) (input : List (Positioned SG.Tok)) (invariant : StackInvariant init stack) :
     StepRel refinement init input
       (Runtime.step init stack (listStream refinement input))
       (Exec.step refinement.table (eraseStack refinement stack) (input.map refinement.decode)) := by
@@ -373,11 +475,12 @@ theorem step_refines (refinement : ExecRefinement V) (hSafe : Safe) (init : A.In
       have defaultEq := refinement.default_agrees current
       rw [actionEq] at defaultEq
       let token := input.getD 0 refinement.eof
-      have executableAction := refinement.lookahead_agrees current actions actionEq (G.tokenTerm token)
+      have executableAction := refinement.lookahead_agrees current actions actionEq (Grammar.tokenTerm token)
       have headEq := decoded_head refinement input
-      cases lookEq : actions (G.tokenTerm token) with
+      cases lookEq : actions (Grammar.tokenTerm token) with
       | Shift target equality =>
-          have encoded := encode_cast refinement equality (G.tokenSem token)
+          have encoded := encode_cast refinement equality (Grammar.tokenSem token)
+            (Exec.stackEnd (eraseStack refinement stack))
           unfold Runtime.step Exec.step
           rw [show stateOfStack init stack = current from rfl, actionEq,
             listStream_head, top]
@@ -386,14 +489,14 @@ theorem step_refines (refinement : ExecRefinement V) (hSafe : Safe) (init : A.In
           rw [lookEq]
           rw [listStream_tail, decoded_tail]
           have related := StepRel.shift (refinement := refinement) (init := init) input
-            (⟨target, castSem equality (G.tokenSem token)⟩ :: stack)
+            (⟨target, castSem equality (Grammar.tokenSem token)⟩ :: stack)
           simp only [eraseStack] at related
           rw [encoded] at related
           exact related
       | Reduce production =>
           have valid := hSafe.2.2.2.2 current
           rw [actionEq] at valid
-          have validProduction := valid (G.tokenTerm token)
+          have validProduction := valid (Grammar.tokenTerm token)
           rw [lookEq] at validProduction
           unfold Runtime.step Exec.step
           rw [show stateOfStack init stack = current from rfl, actionEq,
@@ -425,23 +528,23 @@ theorem step_refines (refinement : ExecRefinement V) (hSafe : Safe) (init : A.In
           exact .fail input current token
 
 /-- Relation used after iteration has consumed an unknown finite prefix. -/
-inductive FixRel (refinement : ExecRefinement V) (init : A.InitState) :
-    StepResult (NatStream G.Token) init →
-      Exec.Result V ⊕ (Exec.Stack V × List (Nat × V)) → Prop
-  | fail (state : AState) (token : G.Token) :
+inductive FixRel (refinement : ExecRefinement W) (init : A.InitState) :
+    StepResult (NatStream (Positioned SG.Tok)) init →
+      Exec.Result (Span × W) ⊕ (Exec.Stack (Span × W) × List (Nat × (Span × W))) → Prop
+  | fail (state : AState) (token : Positioned SG.Tok) :
       FixRel refinement init (.Fail state token)
-        (.inl (.reject (refinement.stateIndex state) (refinement.terminalIndex (G.tokenTerm token))))
-  | accept (value : G.semT (.NT (A.startNt init))) (stream : NatStream G.Token) :
+        (.inl (.reject (refinement.stateIndex state) (refinement.terminalIndex (SG.tokenTerm token.val))))
+  | accept (value : semR (.NT (A.startNt init))) (stream : NatStream (Positioned SG.Tok)) :
       FixRel refinement init (.Accept value stream)
-        (.inl (.ok (refinement.encodeValue (.NT (A.startNt init)) value)))
-  | progress (input : List G.Token) (stack : Runtime.Stack) :
+        (.inl (.ok (refinement.encodeCell (.NT (A.startNt init)) ((value : semR _) ⟨0⟩))))
+  | progress (input : List (Positioned SG.Tok)) (stack : Runtime.Stack) :
       FixRel refinement init (.Progress stack (listStream refinement input))
         (.inr (eraseStack refinement stack, input.map refinement.decode))
   | error (message : String) :
       FixRel refinement init (.Err message) (.inl (.err message))
 
-private theorem fixRel_of_stepRel (refinement : ExecRefinement V) (init : A.InitState)
-    {input : List G.Token} {dependent executable}
+private theorem fixRel_of_stepRel (refinement : ExecRefinement W) (init : A.InitState)
+    {input : List (Positioned SG.Tok)} {dependent executable}
     (related : StepRel refinement init input dependent executable) :
     FixRel refinement init dependent executable := by
   cases related with
@@ -452,8 +555,8 @@ private theorem fixRel_of_stepRel (refinement : ExecRefinement V) (init : A.Init
   | error message => exact .error message
 
 /-- Matching logarithmic fuel preserves the parser configuration relation. -/
-theorem parseFix_refines (refinement : ExecRefinement V) (hSafe : Safe) (init : A.InitState) :
-    ∀ (logN : Nat) (stack : Runtime.Stack) (input : List G.Token),
+theorem parseFix_refines (refinement : ExecRefinement W) (hSafe : Safe) (init : A.InitState) :
+    ∀ (logN : Nat) (stack : Runtime.Stack) (input : List (Positioned SG.Tok)),
       StackInvariant init stack →
       FixRel refinement init
         (Runtime.parseFix init stack (listStream refinement input) logN)
@@ -487,21 +590,23 @@ theorem parseFix_refines (refinement : ExecRefinement V) (hSafe : Safe) (init : 
           simpa only [Runtime.parseFix, Exec.parseFix, hDep, hExec] using
             ih next suffix nextInvariant
 
-/-- Relation between complete dependent and executable parser results. -/
-inductive ResultRel (refinement : ExecRefinement V) (init : A.InitState) :
-    ParseResult (NatStream G.Token) init → Exec.Result V → Prop
-  | fail (state : AState) (token : G.Token) :
+/-- Relation between complete dependent and executable parser results. An accepted
+    derived value `value` corresponds to the executable cell `value ⟨0⟩`: the span and
+    value of the start symbol at the start of the input. -/
+inductive ResultRel (refinement : ExecRefinement W) (init : A.InitState) :
+    ParseResult (NatStream (Positioned SG.Tok)) init → Exec.Result (Span × W) → Prop
+  | fail (state : AState) (token : Positioned SG.Tok) :
       ResultRel refinement init (.Fail state token)
-        (.reject (refinement.stateIndex state) (refinement.terminalIndex (G.tokenTerm token)))
-  | parsed (value : G.semT (.NT (A.startNt init))) (stream : NatStream G.Token) :
+        (.reject (refinement.stateIndex state) (refinement.terminalIndex (SG.tokenTerm token.val)))
+  | parsed (value : semR (.NT (A.startNt init))) (stream : NatStream (Positioned SG.Tok)) :
       ResultRel refinement init (.Parsed value stream)
-        (.ok (refinement.encodeValue (.NT (A.startNt init)) value))
+        (.ok (refinement.encodeCell (.NT (A.startNt init)) ((value : semR _) ⟨0⟩)))
   | timeout : ResultRel refinement init .Timeout .timeout
   | error (message : String) : ResultRel refinement init (.Err message) (.err message)
 
 /-- The executable runner refines the dependent parser at the same logarithmic fuel. -/
-theorem run_refines (refinement : ExecRefinement V) (hSafe : Safe) (init : A.InitState)
-    (input : List G.Token) (logN : Nat) :
+theorem run_refines (refinement : ExecRefinement W) (hSafe : Safe) (init : A.InitState)
+    (input : List (Positioned SG.Tok)) (logN : Nat) :
     ResultRel refinement init
       (Runtime.parse init (listStream refinement input) logN)
       (Exec.run refinement.table (input.map refinement.decode) logN) := by

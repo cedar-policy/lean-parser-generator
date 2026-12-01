@@ -104,12 +104,13 @@ a small recursive function in `imp/ParserTestImp.lean`.
 and `spanuse/SpanUse.lig` set `%option parseStr`, so their `*Parser.lean` modules also
 define `runStream`/`parseStr : String → …` with their theorems, and their
 `*Verified.lean` modules the transfer theorems to `parseStr` and the end-to-end
-corollaries (DESIGN §13). `PosLexerAgrees` is a theorem of every lexer module
-(`posLexerAgrees`), so these theorems take no lexer hypothesis. `SpanIndependent` is
-proved for `asm`, `calc`, `cedar` and `cedarentities` (`spanIndependent`,
-`parse_eq_dependent_spans`); only `spanuse`'s theorems take it as `hspan`. `cedarschema` and `rustactions` do not opt in, and
-`imp` and `c99` have no `%lexer` block. `SpanIndependent` is false for `spanuse`, whose
-action reads `w_span`; no target builds `spanuse/SpanUseVerified.lean`.
+corollaries (DESIGN §13), including completeness and unambiguity from the string
+(`parseStr_complete_lexing`, `parseStr_unambiguous`, `parseStr_*_lexes`,
+`parseStr_node_spans`). `PosLexerAgrees` is a theorem of every lexer module
+(`posLexerAgrees`), and the dependent specification has spans, so these theorems take no
+hypothesis. `spanuse`'s action reads `w_span`; `spanuse/SpanUseVerified.lean` is in
+`VerifiedSmoke`. `cedarschema` and `rustactions` do not opt in, and `imp` and `c99` have
+no `%lexer` block.
 
 `BENCH_STREAM=1 lake exe asm-bench …` runs `--dump` and the lex+parse phase through
 `AsmParser.parseStr` instead of `tokenize` followed by `parse`; see `asm/README.md`.

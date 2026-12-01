@@ -145,111 +145,114 @@ def valOf : Tok → V
 def decode : Runtime.Positioned Tok → Nat × VP :=
   Runtime.Exec.decodeWith termOf valOf
 
-def sem : Nat → List VP → VP
-  | 0, [(ns_span, .v1 ns)] => (ns_span, .v0 (Schema.mk ns))
-  | 1, [] => (Runtime.Span.dummy, .v1 ([]))
-  | 2, [(n_span, .v4 n), (rest_span, .v1 rest)] => (Runtime.Span.merge n_span rest_span, .v1 (n :: rest))
-  | 3, [(__s0, _), (key_span, .v20 key)] => (Runtime.Span.merge __s0 key_span, .v2 (Annotation.mk key none))
-  | 4, [(__s0, _), (key_span, .v20 key), (__s2, _), (value_span, .v21 value), (__s4, _)] => (Runtime.Span.merge __s0 __s4, .v2 (Annotation.mk key (some value)))
-  | 5, [] => (Runtime.Span.dummy, .v3 ([]))
-  | 6, [(a_span, .v2 a), (rest_span, .v3 rest)] => (Runtime.Span.merge a_span rest_span, .v3 (a :: rest))
-  | 7, [(annotations_span, .v3 annotations), (body_span, .v5 body)] => (Runtime.Span.merge annotations_span body_span, .v4 (Annotated.mk body annotations))
-  | 8, [(__s0, _), (p_span, .v25 p), (__s2, _), (decls_span, .v6 decls), (__s4, _)] => (Runtime.Span.merge __s0 __s4, .v5 (Namespace.mk (some p) decls))
-  | 9, [(d_span, .v7 d)] => (d_span, .v5 (Namespace.mk none [d]))
-  | 10, [] => (Runtime.Span.dummy, .v6 ([]))
-  | 11, [(d_span, .v7 d), (rest_span, .v6 rest)] => (Runtime.Span.merge d_span rest_span, .v6 (d :: rest))
-  | 12, [(annotations_span, .v3 annotations), (d_span, .v8 d)] => (Runtime.Span.merge annotations_span d_span, .v7 (Annotated.mk d annotations))
-  | 13, [(d_span, .v8 d)] => (d_span, .v7 (Annotated.mk d []))
-  | 14, [(e_span, .v9 e)] => (e_span, .v8 (Declaration.entity e))
-  | 15, [(a_span, .v13 a)] => (a_span, .v8 (Declaration.action a))
-  | 16, [(t_span, .v16 t)] => (t_span, .v8 (Declaration.type t))
-  | 17, [(__s0, _), (names_span, .v27 names), (members_span, .v10 members), (body_span, .v11 body), (tags_span, .v12 tags), (__s5, _)] => (Runtime.Span.merge __s0 __s5, .v9 (EntityDecl.standard (StandardEntityDecl.mk names members body tags)))
-  | 18, [(__s0, _), (names_span, .v27 names), (__s2, _), (__s3, _), (choices_span, .v30 choices), (__s5, _), (__s6, _)] => (Runtime.Span.merge __s0 __s6, .v9 (EntityDecl.enum (EnumEntityDecl.mk names choices)))
-  | 19, [] => (Runtime.Span.dummy, .v10 ([]))
-  | 20, [(__s0, _), (ets_span, .v10 ets)] => (Runtime.Span.merge __s0 ets_span, .v10 (ets))
-  | 21, [] => (Runtime.Span.dummy, .v11 ([]))
-  | 22, [(__s0, _), (__s1, _), (attrs_span, .v11 attrs), (__s3, _)] => (Runtime.Span.merge __s0 __s3, .v11 (attrs))
-  | 23, [] => (Runtime.Span.dummy, .unit (()))
-  | 24, [(__s0, _)] => (__s0, .unit (()))
-  | 25, [] => (Runtime.Span.dummy, .v12 (none))
-  | 26, [(__s0, _), (t_span, .v18 t)] => (Runtime.Span.merge __s0 t_span, .v12 (some t))
-  | 27, [(__s0, _), (names_span, .v28 names), (parents_span, .v14 parents), (apps_span, .v15 apps), (__s4, _), (__s5, _)] => (Runtime.Span.merge __s0 __s5, .v13 (ActionDecl.mk names parents apps))
-  | 28, [] => (Runtime.Span.dummy, .v14 (none))
-  | 29, [(__s0, _), (qns_span, .v29 qns)] => (Runtime.Span.merge __s0 qns_span, .v14 (some qns))
-  | 30, [] => (Runtime.Span.dummy, .v15 (none))
-  | 31, [(__s0, _), (__s1, _), (ds_span, .v17 ds), (__s3, _)] => (Runtime.Span.merge __s0 __s3, .v15 (some ds))
-  | 32, [] => (Runtime.Span.dummy, .unit (()))
-  | 33, [(__s0, _), (__s1, _), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .unit (()))
-  | 34, [(__s0, _), (i_span, .v20 i), (__s2, _), (t_span, .v18 t), (__s4, _)] => (Runtime.Span.merge __s0 __s4, .v16 (TypeDecl.mk i t))
-  | 35, [(pr_span, .v31 pr), (__s1, _), (ets_span, .v10 ets), (rest_span, .v17 rest)] => (Runtime.Span.merge pr_span rest_span, .v17 (AppDecl.pr pr (someIfNonEmpty ets) :: rest))
-  | 36, [(__s0, _), (__s1, _), (p_span, .v25 p), (rest_span, .v17 rest)] => (Runtime.Span.merge __s0 rest_span, .v17 (AppDecl.contextPath p :: rest))
-  | 37, [(__s0, _), (__s1, _), (__s2, _), (attrs_span, .v11 attrs), (__s4, _), (rest_span, .v17 rest)] => (Runtime.Span.merge __s0 rest_span, .v17 (AppDecl.contextRecord attrs :: rest))
-  | 38, [] => (Runtime.Span.dummy, .v17 ([]))
-  | 39, [(__s0, _)] => (__s0, .v17 ([]))
-  | 40, [(__s0, _), (ds_span, .v17 ds)] => (Runtime.Span.merge __s0 ds_span, .v17 (ds))
-  | 41, [(p_span, .v25 p)] => (p_span, .v18 (SType.ident p))
-  | 42, [(__s0, _), (__s1, _), (t_span, .v18 t), (__s3, _)] => (Runtime.Span.merge __s0 __s3, .v18 (SType.set t))
-  | 43, [(__s0, _), (attrs_span, .v11 attrs), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v18 (SType.record attrs))
-  | 44, [] => (Runtime.Span.dummy, .v11 ([]))
-  | 45, [(ds_span, .v11 ds)] => (ds_span, .v11 (ds))
-  | 46, [(annotations_span, .v3 annotations), (name_span, .v21 name), (req_span, .v19 req), (__s3, _), (ty_span, .v18 ty), (rest_span, .v11 rest)] => (Runtime.Span.merge annotations_span rest_span, .v11 (Annotated.mk (AttrDecl.mk name req ty) annotations :: rest))
-  | 47, [] => (Runtime.Span.dummy, .v11 ([]))
-  | 48, [(__s0, _)] => (__s0, .v11 ([]))
-  | 49, [(__s0, _), (ds_span, .v11 ds)] => (Runtime.Span.merge __s0 ds_span, .v11 (ds))
-  | 50, [] => (Runtime.Span.dummy, .v19 (true))
-  | 51, [(__s0, _)] => (__s0, .v19 (false))
-  | 52, [(value_span, .v20 value)] => (value_span, .v20 (value))
-  | 53, [(__s0, _)] => (__s0, .v20 (.namespaceKw))
-  | 54, [(__s0, _)] => (__s0, .v20 (.entityKw))
-  | 55, [(__s0, _)] => (__s0, .v20 (.setKw))
-  | 56, [(__s0, _)] => (__s0, .v20 (.appliesToKw))
-  | 57, [(__s0, _)] => (__s0, .v20 (.principalKw))
-  | 58, [(__s0, _)] => (__s0, .v20 (.actionKw))
-  | 59, [(__s0, _)] => (__s0, .v20 (.resourceKw))
-  | 60, [(__s0, _)] => (__s0, .v20 (.contextKw))
-  | 61, [(__s0, _)] => (__s0, .v20 (.attributesKw))
-  | 62, [(__s0, _)] => (__s0, .v20 (.tagsKw))
-  | 63, [(__s0, _)] => (__s0, .v20 (.boolKw))
-  | 64, [(__s0, _)] => (__s0, .v20 (.longKw))
-  | 65, [(__s0, _)] => (__s0, .v20 (.stringKw))
-  | 66, [(__s0, _)] => (__s0, .v20 (.typeKw))
-  | 67, [(__s0, _)] => (__s0, .v20 (.inKw))
-  | 68, [(__s0, _)] => (__s0, .v20 (.enumKw))
-  | 69, [(value_span, .v21 value)] => (value_span, .v20 (.ident value))
-  | 70, [(value_span, .v21 value)] => (value_span, .v21 (value))
-  | 71, [(value_span, .v21 value)] => (value_span, .v22 (Eid.mk value))
-  | 72, [(id_span, .v20 id)] => (id_span, .v21 (identToString id))
-  | 73, [(value_span, .v21 value)] => (value_span, .v21 (value))
-  | 74, [(value_span, .v21 value)] => (value_span, .v23 (QualName.unqualified value))
-  | 75, [(first_span, .v20 first), (rest_span, .v24 rest)] => (Runtime.Span.merge first_span rest_span, .v23 (rest [first]))
-  | 76, [] => (Runtime.Span.dummy, .v24 (fun path => QualName.unqualified (identToString (pathBasename path))))
-  | 77, [(__s0, _), (value_span, .v21 value)] => (Runtime.Span.merge __s0 value_span, .v24 (fun path => QualName.qualified (pathFromComponents path) value))
-  | 78, [(__s0, _), (next_span, .v20 next), (rest_span, .v24 rest)] => (Runtime.Span.merge __s0 rest_span, .v24 (fun path => rest (path ++ [next])))
-  | 79, [(first_span, .v20 first), (rest_span, .v26 rest)] => (Runtime.Span.merge first_span rest_span, .v25 (rest [first]))
-  | 80, [] => (Runtime.Span.dummy, .v26 (fun components => pathFromComponents components))
-  | 81, [(__s0, _), (next_span, .v20 next), (rest_span, .v26 rest)] => (Runtime.Span.merge __s0 rest_span, .v26 (fun components => rest (components ++ [next])))
-  | 82, [(p_span, .v25 p)] => (p_span, .v25 (p))
-  | 83, [(i_span, .v20 i)] => (i_span, .v27 ([i]))
-  | 84, [(i_span, .v20 i), (__s1, _), (rest_span, .v27 rest)] => (Runtime.Span.merge i_span rest_span, .v27 (i :: rest))
-  | 85, [(n_span, .v21 n)] => (n_span, .v28 ([n]))
-  | 86, [(n_span, .v21 n), (__s1, _), (rest_span, .v28 rest)] => (Runtime.Span.merge n_span rest_span, .v28 (n :: rest))
-  | 87, [(q_span, .v23 q)] => (q_span, .v29 ([q]))
-  | 88, [(q_span, .v23 q), (__s1, _), (rest_span, .v29 rest)] => (Runtime.Span.merge q_span rest_span, .v29 (q :: rest))
-  | 89, [(e_span, .v22 e)] => (e_span, .v30 ([e]))
-  | 90, [(e_span, .v22 e), (__s1, _), (rest_span, .v30 rest)] => (Runtime.Span.merge e_span rest_span, .v30 (e :: rest))
-  | 91, [(__s0, _)] => (__s0, .v31 (.principal))
-  | 92, [(__s0, _)] => (__s0, .v31 (.resource))
-  | 93, [(et_span, .v25 et)] => (et_span, .v10 ([et]))
-  | 94, [(__s0, _), (ets_span, .v10 ets), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v10 (ets))
-  | 95, [] => (Runtime.Span.dummy, .v10 ([]))
-  | 96, [(p_span, .v25 p), (rest_span, .v10 rest)] => (Runtime.Span.merge p_span rest_span, .v10 (p :: rest))
-  | 97, [] => (Runtime.Span.dummy, .v10 ([]))
-  | 98, [(__s0, _)] => (__s0, .v10 ([]))
-  | 99, [(__s0, _), (p_span, .v25 p), (rest_span, .v10 rest)] => (Runtime.Span.merge __s0 rest_span, .v10 (p :: rest))
-  | 100, [(qn_span, .v23 qn)] => (qn_span, .v29 ([qn]))
-  | 101, [(__s0, _), (ns_span, .v29 ns), (__s2, _)] => (Runtime.Span.merge __s0 __s2, .v29 (ns))
-  | 102, [x, _] => x
-  | _, _ => (Runtime.Span.dummy, .unit ())
+def semV : Nat → List Runtime.Span → List V → V
+  | 0, _, [.v1 ns] => .v0 (Schema.mk ns)
+  | 1, _, [] => .v1 ([])
+  | 2, _, [.v4 n, .v1 rest] => .v1 (n :: rest)
+  | 3, _, [_, .v20 key] => .v2 (Annotation.mk key none)
+  | 4, _, [_, .v20 key, _, .v21 value, _] => .v2 (Annotation.mk key (some value))
+  | 5, _, [] => .v3 ([])
+  | 6, _, [.v2 a, .v3 rest] => .v3 (a :: rest)
+  | 7, _, [.v3 annotations, .v5 body] => .v4 (Annotated.mk body annotations)
+  | 8, _, [_, .v25 p, _, .v6 decls, _] => .v5 (Namespace.mk (some p) decls)
+  | 9, _, [.v7 d] => .v5 (Namespace.mk none [d])
+  | 10, _, [] => .v6 ([])
+  | 11, _, [.v7 d, .v6 rest] => .v6 (d :: rest)
+  | 12, _, [.v3 annotations, .v8 d] => .v7 (Annotated.mk d annotations)
+  | 13, _, [.v8 d] => .v7 (Annotated.mk d [])
+  | 14, _, [.v9 e] => .v8 (Declaration.entity e)
+  | 15, _, [.v13 a] => .v8 (Declaration.action a)
+  | 16, _, [.v16 t] => .v8 (Declaration.type t)
+  | 17, _, [_, .v27 names, .v10 members, .v11 body, .v12 tags, _] => .v9 (EntityDecl.standard (StandardEntityDecl.mk names members body tags))
+  | 18, _, [_, .v27 names, _, _, .v30 choices, _, _] => .v9 (EntityDecl.enum (EnumEntityDecl.mk names choices))
+  | 19, _, [] => .v10 ([])
+  | 20, _, [_, .v10 ets] => .v10 (ets)
+  | 21, _, [] => .v11 ([])
+  | 22, _, [_, _, .v11 attrs, _] => .v11 (attrs)
+  | 23, _, [] => .unit (())
+  | 24, _, [_] => .unit (())
+  | 25, _, [] => .v12 (none)
+  | 26, _, [_, .v18 t] => .v12 (some t)
+  | 27, _, [_, .v28 names, .v14 parents, .v15 apps, _, _] => .v13 (ActionDecl.mk names parents apps)
+  | 28, _, [] => .v14 (none)
+  | 29, _, [_, .v29 qns] => .v14 (some qns)
+  | 30, _, [] => .v15 (none)
+  | 31, _, [_, _, .v17 ds, _] => .v15 (some ds)
+  | 32, _, [] => .unit (())
+  | 33, _, [_, _, _] => .unit (())
+  | 34, _, [_, .v20 i, _, .v18 t, _] => .v16 (TypeDecl.mk i t)
+  | 35, _, [.v31 pr, _, .v10 ets, .v17 rest] => .v17 (AppDecl.pr pr (someIfNonEmpty ets) :: rest)
+  | 36, _, [_, _, .v25 p, .v17 rest] => .v17 (AppDecl.contextPath p :: rest)
+  | 37, _, [_, _, _, .v11 attrs, _, .v17 rest] => .v17 (AppDecl.contextRecord attrs :: rest)
+  | 38, _, [] => .v17 ([])
+  | 39, _, [_] => .v17 ([])
+  | 40, _, [_, .v17 ds] => .v17 (ds)
+  | 41, _, [.v25 p] => .v18 (SType.ident p)
+  | 42, _, [_, _, .v18 t, _] => .v18 (SType.set t)
+  | 43, _, [_, .v11 attrs, _] => .v18 (SType.record attrs)
+  | 44, _, [] => .v11 ([])
+  | 45, _, [.v11 ds] => .v11 (ds)
+  | 46, _, [.v3 annotations, .v21 name, .v19 req, _, .v18 ty, .v11 rest] => .v11 (Annotated.mk (AttrDecl.mk name req ty) annotations :: rest)
+  | 47, _, [] => .v11 ([])
+  | 48, _, [_] => .v11 ([])
+  | 49, _, [_, .v11 ds] => .v11 (ds)
+  | 50, _, [] => .v19 (true)
+  | 51, _, [_] => .v19 (false)
+  | 52, _, [.v20 value] => .v20 (value)
+  | 53, _, [_] => .v20 (.namespaceKw)
+  | 54, _, [_] => .v20 (.entityKw)
+  | 55, _, [_] => .v20 (.setKw)
+  | 56, _, [_] => .v20 (.appliesToKw)
+  | 57, _, [_] => .v20 (.principalKw)
+  | 58, _, [_] => .v20 (.actionKw)
+  | 59, _, [_] => .v20 (.resourceKw)
+  | 60, _, [_] => .v20 (.contextKw)
+  | 61, _, [_] => .v20 (.attributesKw)
+  | 62, _, [_] => .v20 (.tagsKw)
+  | 63, _, [_] => .v20 (.boolKw)
+  | 64, _, [_] => .v20 (.longKw)
+  | 65, _, [_] => .v20 (.stringKw)
+  | 66, _, [_] => .v20 (.typeKw)
+  | 67, _, [_] => .v20 (.inKw)
+  | 68, _, [_] => .v20 (.enumKw)
+  | 69, _, [.v21 value] => .v20 (.ident value)
+  | 70, _, [.v21 value] => .v21 (value)
+  | 71, _, [.v21 value] => .v22 (Eid.mk value)
+  | 72, _, [.v20 id] => .v21 (identToString id)
+  | 73, _, [.v21 value] => .v21 (value)
+  | 74, _, [.v21 value] => .v23 (QualName.unqualified value)
+  | 75, _, [.v20 first, .v24 rest] => .v23 (rest [first])
+  | 76, _, [] => .v24 (fun path => QualName.unqualified (identToString (pathBasename path)))
+  | 77, _, [_, .v21 value] => .v24 (fun path => QualName.qualified (pathFromComponents path) value)
+  | 78, _, [_, .v20 next, .v24 rest] => .v24 (fun path => rest (path ++ [next]))
+  | 79, _, [.v20 first, .v26 rest] => .v25 (rest [first])
+  | 80, _, [] => .v26 (fun components => pathFromComponents components)
+  | 81, _, [_, .v20 next, .v26 rest] => .v26 (fun components => rest (components ++ [next]))
+  | 82, _, [.v25 p] => .v25 (p)
+  | 83, _, [.v20 i] => .v27 ([i])
+  | 84, _, [.v20 i, _, .v27 rest] => .v27 (i :: rest)
+  | 85, _, [.v21 n] => .v28 ([n])
+  | 86, _, [.v21 n, _, .v28 rest] => .v28 (n :: rest)
+  | 87, _, [.v23 q] => .v29 ([q])
+  | 88, _, [.v23 q, _, .v29 rest] => .v29 (q :: rest)
+  | 89, _, [.v22 e] => .v30 ([e])
+  | 90, _, [.v22 e, _, .v30 rest] => .v30 (e :: rest)
+  | 91, _, [_] => .v31 (.principal)
+  | 92, _, [_] => .v31 (.resource)
+  | 93, _, [.v25 et] => .v10 ([et])
+  | 94, _, [_, .v10 ets, _] => .v10 (ets)
+  | 95, _, [] => .v10 ([])
+  | 96, _, [.v25 p, .v10 rest] => .v10 (p :: rest)
+  | 97, _, [] => .v10 ([])
+  | 98, _, [_] => .v10 ([])
+  | 99, _, [_, .v25 p, .v10 rest] => .v10 (p :: rest)
+  | 100, _, [.v23 qn] => .v29 ([qn])
+  | 101, _, [_, .v29 ns, _] => .v29 (ns)
+  | 102, _, [x, _] => x
+  | _, _, _ => .unit ()
+
+def sem : Nat → Runtime.Exec.Stack VP → List VP → VP :=
+  Runtime.Exec.spanSem semV
 
 /-- The parser stack: one cell constructor per semantic type (`cUnit` for `Unit`),
     each holding the state, the span offsets, and the unwrapped value. -/
@@ -412,6 +415,90 @@ theorem Stk.toList_ofList (l : Runtime.Exec.Stack VP) : (Stk.ofList l).toList = 
   | .c31 st _ _ _ _ => st
   | .c32 st _ _ _ _ => st
 
+/-- The end of the span of the top cell, byte 0 when empty (`Runtime.Exec.stackEnd`). -/
+@[inline] def Stk.endPos : Stk → String.Pos.Raw
+  | .nil => ⟨0⟩
+  | .fail _ => ⟨0⟩
+  | .cUnit _ _ e _ => e
+  | .c0 _ _ e _ _ => e
+  | .c1 _ _ e _ _ => e
+  | .c2 _ _ e _ _ => e
+  | .c3 _ _ e _ _ => e
+  | .c4 _ _ e _ _ => e
+  | .c5 _ _ e _ _ => e
+  | .c6 _ _ e _ _ => e
+  | .c7 _ _ e _ _ => e
+  | .c8 _ _ e _ _ => e
+  | .c9 _ _ e _ _ => e
+  | .c10 _ _ e _ _ => e
+  | .c11 _ _ e _ _ => e
+  | .c12 _ _ e _ _ => e
+  | .c13 _ _ e _ _ => e
+  | .c14 _ _ e _ _ => e
+  | .c15 _ _ e _ _ => e
+  | .c16 _ _ e _ _ => e
+  | .c17 _ _ e _ _ => e
+  | .c18 _ _ e _ _ => e
+  | .c19 _ _ e _ _ => e
+  | .c20 _ _ e _ _ => e
+  | .c21 _ _ e _ _ => e
+  | .c22 _ _ e _ _ => e
+  | .c23 _ _ e _ _ => e
+  | .c24 _ _ e _ _ => e
+  | .c25 _ _ e _ _ => e
+  | .c26 _ _ e _ _ => e
+  | .c27 _ _ e _ _ => e
+  | .c28 _ _ e _ _ => e
+  | .c29 _ _ e _ _ => e
+  | .c30 _ _ e _ _ => e
+  | .c31 _ _ e _ _ => e
+  | .c32 _ _ e _ _ => e
+
+/-- The top state and the end of the top cell, read with one match on the stack (an
+    empty right-hand side needs both). -/
+@[inline] def Stk.withTop (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) : Stk :=
+  match s with
+  | .nil => k start ⟨0⟩
+  | .fail _ => k start ⟨0⟩
+  | .cUnit st _ e _ => k st e
+  | .c0 st _ e _ _ => k st e
+  | .c1 st _ e _ _ => k st e
+  | .c2 st _ e _ _ => k st e
+  | .c3 st _ e _ _ => k st e
+  | .c4 st _ e _ _ => k st e
+  | .c5 st _ e _ _ => k st e
+  | .c6 st _ e _ _ => k st e
+  | .c7 st _ e _ _ => k st e
+  | .c8 st _ e _ _ => k st e
+  | .c9 st _ e _ _ => k st e
+  | .c10 st _ e _ _ => k st e
+  | .c11 st _ e _ _ => k st e
+  | .c12 st _ e _ _ => k st e
+  | .c13 st _ e _ _ => k st e
+  | .c14 st _ e _ _ => k st e
+  | .c15 st _ e _ _ => k st e
+  | .c16 st _ e _ _ => k st e
+  | .c17 st _ e _ _ => k st e
+  | .c18 st _ e _ _ => k st e
+  | .c19 st _ e _ _ => k st e
+  | .c20 st _ e _ _ => k st e
+  | .c21 st _ e _ _ => k st e
+  | .c22 st _ e _ _ => k st e
+  | .c23 st _ e _ _ => k st e
+  | .c24 st _ e _ _ => k st e
+  | .c25 st _ e _ _ => k st e
+  | .c26 st _ e _ _ => k st e
+  | .c27 st _ e _ _ => k st e
+  | .c28 st _ e _ _ => k st e
+  | .c29 st _ e _ _ => k st e
+  | .c30 st _ e _ _ => k st e
+  | .c31 st _ e _ _ => k st e
+  | .c32 st _ e _ _ => k st e
+
+theorem Stk.withTop_eq (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) :
+    Stk.withTop start s k = k (Stk.top start s) (Stk.endPos s) := by
+  cases s <;> rfl
+
 @[inline] def Stk.isFail : Stk → Bool
   | .fail _ => true
   | _ => false
@@ -507,6 +594,7 @@ instance stackOps : Runtime.Exec.StackOps V Tok Stk where
   accept := Stk.accept
   toList := Stk.toList
   ofList := Stk.ofList
+  endPos := Stk.endPos
 
 def actionData : Array Runtime.Exec.Act :=
   #[.reduce 5, .reduce 5, .error, .reduce 5, .error, .error, .error, .reduce 5, .error, .error, .error, .error,
@@ -1444,7 +1532,7 @@ def fuse0 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse1 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 1 (Stk.top 0 __tail) (fun __st => .c1 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 1 __top (fun __st => .c1 __st __e __e ([]) __tail) (fun _ => .fail __tail))
 
 def fuse2 : Stk → Stk :=
   fun stk => match stk with
@@ -1462,7 +1550,7 @@ def fuse4 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse5 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 3 (Stk.top 0 __tail) (fun __st => .c3 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 3 __top (fun __st => .c3 __st __e __e ([]) __tail) (fun _ => .fail __tail))
 
 def fuse6 : Stk → Stk :=
   fun stk => match stk with
@@ -1485,7 +1573,7 @@ def fuse9 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse10 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 6 (Stk.top 0 __tail) (fun __st => .c6 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 6 __top (fun __st => .c6 __st __e __e ([]) __tail) (fun _ => .fail __tail))
 
 def fuse11 : Stk → Stk :=
   fun stk => match stk with
@@ -1528,7 +1616,7 @@ def fuse18 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse19 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 11 (Stk.top 0 __tail) (fun __st => .c10 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 11 __top (fun __st => .c10 __st __e __e ([]) __tail) (fun _ => .fail __tail))
 
 def fuse20 : Stk → Stk :=
   fun stk => match stk with
@@ -1536,7 +1624,7 @@ def fuse20 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse21 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 12 (Stk.top 0 __tail) (fun __st => .c11 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 12 __top (fun __st => .c11 __st __e __e ([]) __tail) (fun _ => .fail __tail))
 
 def fuse22 : Stk → Stk :=
   fun stk => match stk with
@@ -1544,7 +1632,7 @@ def fuse22 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse23 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 13 (Stk.top 0 __tail) (fun __st => .cUnit __st ⟨0⟩ ⟨0⟩ __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 13 __top (fun __st => .cUnit __st __e __e __tail) (fun _ => .fail __tail))
 
 def fuse24 : Stk → Stk :=
   fun stk => match stk with
@@ -1552,7 +1640,7 @@ def fuse24 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse25 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 14 (Stk.top 0 __tail) (fun __st => .c12 __st ⟨0⟩ ⟨0⟩ (none) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 14 __top (fun __st => .c12 __st __e __e (none) __tail) (fun _ => .fail __tail))
 
 def fuse26 : Stk → Stk :=
   fun stk => match stk with
@@ -1565,7 +1653,7 @@ def fuse27 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse28 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 16 (Stk.top 0 __tail) (fun __st => .c14 __st ⟨0⟩ ⟨0⟩ (none) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 16 __top (fun __st => .c14 __st __e __e (none) __tail) (fun _ => .fail __tail))
 
 def fuse29 : Stk → Stk :=
   fun stk => match stk with
@@ -1573,7 +1661,7 @@ def fuse29 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse30 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 17 (Stk.top 0 __tail) (fun __st => .c15 __st ⟨0⟩ ⟨0⟩ (none) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 17 __top (fun __st => .c15 __st __e __e (none) __tail) (fun _ => .fail __tail))
 
 def fuse31 : Stk → Stk :=
   fun stk => match stk with
@@ -1581,7 +1669,7 @@ def fuse31 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse32 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 18 (Stk.top 0 __tail) (fun __st => .cUnit __st ⟨0⟩ ⟨0⟩ __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 18 __top (fun __st => .cUnit __st __e __e __tail) (fun _ => .fail __tail))
 
 def fuse33 : Stk → Stk :=
   fun stk => match stk with
@@ -1609,7 +1697,7 @@ def fuse37 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse38 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 21 (Stk.top 0 __tail) (fun __st => .c17 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 21 __top (fun __st => .c17 __st __e __e ([]) __tail) (fun _ => .fail __tail))
 
 def fuse39 : Stk → Stk :=
   fun stk => match stk with
@@ -1637,7 +1725,7 @@ def fuse43 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse44 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 23 (Stk.top 0 __tail) (fun __st => .c11 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 23 __top (fun __st => .c11 __st __e __e ([]) __tail) (fun _ => .fail __tail))
 
 def fuse45 : Stk → Stk :=
   fun stk => match stk with
@@ -1650,7 +1738,7 @@ def fuse46 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse47 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 25 (Stk.top 0 __tail) (fun __st => .c11 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 25 __top (fun __st => .c11 __st __e __e ([]) __tail) (fun _ => .fail __tail))
 
 def fuse48 : Stk → Stk :=
   fun stk => match stk with
@@ -1663,7 +1751,7 @@ def fuse49 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse50 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 26 (Stk.top 0 __tail) (fun __st => .c19 __st ⟨0⟩ ⟨0⟩ (true) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 26 __top (fun __st => .c19 __st __e __e (true) __tail) (fun _ => .fail __tail))
 
 def fuse51 : Stk → Stk :=
   fun stk => match stk with
@@ -1791,7 +1879,7 @@ def fuse75 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse76 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 33 (Stk.top 0 __tail) (fun __st => .c24 __st ⟨0⟩ ⟨0⟩ (fun path => QualName.unqualified (identToString (pathBasename path))) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 33 __top (fun __st => .c24 __st __e __e (fun path => QualName.unqualified (identToString (pathBasename path))) __tail) (fun _ => .fail __tail))
 
 def fuse77 : Stk → Stk :=
   fun stk => match stk with
@@ -1809,7 +1897,7 @@ def fuse79 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse80 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 35 (Stk.top 0 __tail) (fun __st => .c26 __st ⟨0⟩ ⟨0⟩ (fun components => pathFromComponents components) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 35 __top (fun __st => .c26 __st __e __e (fun components => pathFromComponents components) __tail) (fun _ => .fail __tail))
 
 def fuse81 : Stk → Stk :=
   fun stk => match stk with
@@ -1882,7 +1970,7 @@ def fuse94 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse95 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 43 (Stk.top 0 __tail) (fun __st => .c10 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 43 __top (fun __st => .c10 __st __e __e ([]) __tail) (fun _ => .fail __tail))
 
 def fuse96 : Stk → Stk :=
   fun stk => match stk with
@@ -1890,7 +1978,7 @@ def fuse96 : Stk → Stk :=
     | _ => .fail stk
 
 def fuse97 : Stk → Stk :=
-  fun __tail => Runtime.Exec.pushGotoWith gotoData 47 44 (Stk.top 0 __tail) (fun __st => .c10 __st ⟨0⟩ ⟨0⟩ ([]) __tail) (fun _ => .fail __tail)
+  fun __tail => Stk.withTop 0 __tail (fun __top __e => Runtime.Exec.pushGotoWith gotoData 47 44 __top (fun __st => .c10 __st __e __e ([]) __tail) (fun _ => .fail __tail))
 
 def fuse98 : Stk → Stk :=
   fun stk => match stk with
@@ -1940,6 +2028,7 @@ theorem stackLawful : stackOps.Lawful valOf flat.eof.2 where
   pushEof_eq := by intro st s; rfl
   accept_eq := by intro s; cases s <;> rfl
   toList_ofList := Stk.toList_ofList
+  endPos_eq := by intro s; cases s <;> rfl
 
 theorem fuseOK0 : Runtime.Exec.FuseOKAt stackOps flat 0 fuse0 := by
   intro stk
@@ -1952,9 +2041,9 @@ theorem fuseOK0 : Runtime.Exec.FuseOKAt stackOps flat 0 fuse0 := by
 
 theorem fuseOK1 : Runtime.Exec.FuseOKAt stackOps flat 1 fuse1 := by
   intro stk
-  unfold fuse1
+  simp only [fuse1, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 1
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 1
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK2 : Runtime.Exec.FuseOKAt stackOps flat 2 fuse2 := by
@@ -1986,9 +2075,9 @@ theorem fuseOK4 : Runtime.Exec.FuseOKAt stackOps flat 4 fuse4 := by
 
 theorem fuseOK5 : Runtime.Exec.FuseOKAt stackOps flat 5 fuse5 := by
   intro stk
-  unfold fuse5
+  simp only [fuse5, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 5
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 5
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK6 : Runtime.Exec.FuseOKAt stackOps flat 6 fuse6 := by
@@ -2029,9 +2118,9 @@ theorem fuseOK9 : Runtime.Exec.FuseOKAt stackOps flat 9 fuse9 := by
 
 theorem fuseOK10 : Runtime.Exec.FuseOKAt stackOps flat 10 fuse10 := by
   intro stk
-  unfold fuse10
+  simp only [fuse10, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 10
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 10
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK11 : Runtime.Exec.FuseOKAt stackOps flat 11 fuse11 := by
@@ -2108,9 +2197,9 @@ theorem fuseOK18 : Runtime.Exec.FuseOKAt stackOps flat 18 fuse18 := by
 
 theorem fuseOK19 : Runtime.Exec.FuseOKAt stackOps flat 19 fuse19 := by
   intro stk
-  unfold fuse19
+  simp only [fuse19, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 19
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 19
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK20 : Runtime.Exec.FuseOKAt stackOps flat 20 fuse20 := by
@@ -2124,9 +2213,9 @@ theorem fuseOK20 : Runtime.Exec.FuseOKAt stackOps flat 20 fuse20 := by
 
 theorem fuseOK21 : Runtime.Exec.FuseOKAt stackOps flat 21 fuse21 := by
   intro stk
-  unfold fuse21
+  simp only [fuse21, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 21
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 21
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK22 : Runtime.Exec.FuseOKAt stackOps flat 22 fuse22 := by
@@ -2140,9 +2229,9 @@ theorem fuseOK22 : Runtime.Exec.FuseOKAt stackOps flat 22 fuse22 := by
 
 theorem fuseOK23 : Runtime.Exec.FuseOKAt stackOps flat 23 fuse23 := by
   intro stk
-  unfold fuse23
+  simp only [fuse23, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 23
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 23
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK24 : Runtime.Exec.FuseOKAt stackOps flat 24 fuse24 := by
@@ -2156,9 +2245,9 @@ theorem fuseOK24 : Runtime.Exec.FuseOKAt stackOps flat 24 fuse24 := by
 
 theorem fuseOK25 : Runtime.Exec.FuseOKAt stackOps flat 25 fuse25 := by
   intro stk
-  unfold fuse25
+  simp only [fuse25, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 25
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 25
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK26 : Runtime.Exec.FuseOKAt stackOps flat 26 fuse26 := by
@@ -2181,9 +2270,9 @@ theorem fuseOK27 : Runtime.Exec.FuseOKAt stackOps flat 27 fuse27 := by
 
 theorem fuseOK28 : Runtime.Exec.FuseOKAt stackOps flat 28 fuse28 := by
   intro stk
-  unfold fuse28
+  simp only [fuse28, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 28
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 28
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK29 : Runtime.Exec.FuseOKAt stackOps flat 29 fuse29 := by
@@ -2197,9 +2286,9 @@ theorem fuseOK29 : Runtime.Exec.FuseOKAt stackOps flat 29 fuse29 := by
 
 theorem fuseOK30 : Runtime.Exec.FuseOKAt stackOps flat 30 fuse30 := by
   intro stk
-  unfold fuse30
+  simp only [fuse30, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 30
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 30
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK31 : Runtime.Exec.FuseOKAt stackOps flat 31 fuse31 := by
@@ -2213,9 +2302,9 @@ theorem fuseOK31 : Runtime.Exec.FuseOKAt stackOps flat 31 fuse31 := by
 
 theorem fuseOK32 : Runtime.Exec.FuseOKAt stackOps flat 32 fuse32 := by
   intro stk
-  unfold fuse32
+  simp only [fuse32, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 32
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 32
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK33 : Runtime.Exec.FuseOKAt stackOps flat 33 fuse33 := by
@@ -2265,9 +2354,9 @@ theorem fuseOK37 : Runtime.Exec.FuseOKAt stackOps flat 37 fuse37 := by
 
 theorem fuseOK38 : Runtime.Exec.FuseOKAt stackOps flat 38 fuse38 := by
   intro stk
-  unfold fuse38
+  simp only [fuse38, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 38
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 38
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK39 : Runtime.Exec.FuseOKAt stackOps flat 39 fuse39 := by
@@ -2317,9 +2406,9 @@ theorem fuseOK43 : Runtime.Exec.FuseOKAt stackOps flat 43 fuse43 := by
 
 theorem fuseOK44 : Runtime.Exec.FuseOKAt stackOps flat 44 fuse44 := by
   intro stk
-  unfold fuse44
+  simp only [fuse44, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 44
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 44
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK45 : Runtime.Exec.FuseOKAt stackOps flat 45 fuse45 := by
@@ -2342,9 +2431,9 @@ theorem fuseOK46 : Runtime.Exec.FuseOKAt stackOps flat 46 fuse46 := by
 
 theorem fuseOK47 : Runtime.Exec.FuseOKAt stackOps flat 47 fuse47 := by
   intro stk
-  unfold fuse47
+  simp only [fuse47, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 47
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 47
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK48 : Runtime.Exec.FuseOKAt stackOps flat 48 fuse48 := by
@@ -2367,9 +2456,9 @@ theorem fuseOK49 : Runtime.Exec.FuseOKAt stackOps flat 49 fuse49 := by
 
 theorem fuseOK50 : Runtime.Exec.FuseOKAt stackOps flat 50 fuse50 := by
   intro stk
-  unfold fuse50
+  simp only [fuse50, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 50
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 50
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK51 : Runtime.Exec.FuseOKAt stackOps flat 51 fuse51 := by
@@ -2599,9 +2688,9 @@ theorem fuseOK75 : Runtime.Exec.FuseOKAt stackOps flat 75 fuse75 := by
 
 theorem fuseOK76 : Runtime.Exec.FuseOKAt stackOps flat 76 fuse76 := by
   intro stk
-  unfold fuse76
+  simp only [fuse76, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 76
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 76
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK77 : Runtime.Exec.FuseOKAt stackOps flat 77 fuse77 := by
@@ -2633,9 +2722,9 @@ theorem fuseOK79 : Runtime.Exec.FuseOKAt stackOps flat 79 fuse79 := by
 
 theorem fuseOK80 : Runtime.Exec.FuseOKAt stackOps flat 80 fuse80 := by
   intro stk
-  unfold fuse80
+  simp only [fuse80, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 80
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 80
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK81 : Runtime.Exec.FuseOKAt stackOps flat 81 fuse81 := by
@@ -2766,9 +2855,9 @@ theorem fuseOK94 : Runtime.Exec.FuseOKAt stackOps flat 94 fuse94 := by
 
 theorem fuseOK95 : Runtime.Exec.FuseOKAt stackOps flat 95 fuse95 := by
   intro stk
-  unfold fuse95
+  simp only [fuse95, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 95
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 95
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK96 : Runtime.Exec.FuseOKAt stackOps flat 96 fuse96 := by
@@ -2782,9 +2871,9 @@ theorem fuseOK96 : Runtime.Exec.FuseOKAt stackOps flat 96 fuse96 := by
 
 theorem fuseOK97 : Runtime.Exec.FuseOKAt stackOps flat 97 fuse97 := by
   intro stk
-  unfold fuse97
+  simp only [fuse97, Stk.withTop_eq]
   · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 97
+    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat 97
     all_goals first | exact fun _ => rfl | rfl
 
 theorem fuseOK98 : Runtime.Exec.FuseOKAt stackOps flat 98 fuse98 := by

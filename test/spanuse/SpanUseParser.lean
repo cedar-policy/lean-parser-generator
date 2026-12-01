@@ -48,11 +48,14 @@ def valOf : Tok → V
 def decode : Runtime.Positioned Tok → Nat × VP :=
   Runtime.Exec.decodeWith termOf valOf
 
-def sem : Nat → List VP → VP
-  | 0, [(w_span, .v0 w)] => (w_span, .v0 (w_span.endPos.byteIdx - w_span.startPos.byteIdx))
-  | 1, [(w_span, .v0 w), (__s1, _)] => (Runtime.Span.merge w_span __s1, .v0 (w))
-  | 2, [x, _] => x
-  | _, _ => (Runtime.Span.dummy, .unit ())
+def semV : Nat → List Runtime.Span → List V → V
+  | 0, __spans, [.v0 w] => let w_span : Runtime.Span := __spans.getD 0 Runtime.Span.dummy; .v0 (w_span.endPos.byteIdx - w_span.startPos.byteIdx)
+  | 1, _, [.v0 w, _] => .v0 (w)
+  | 2, _, [x, _] => x
+  | _, _, _ => .unit ()
+
+def sem : Nat → Runtime.Exec.Stack VP → List VP → VP :=
+  Runtime.Exec.spanSem semV
 
 /-- The parser stack: one cell constructor per semantic type (`cUnit` for `Unit`),
     each holding the state, the span offsets, and the unwrapped value. -/
@@ -87,6 +90,26 @@ theorem Stk.toList_ofList (l : Runtime.Exec.Stack VP) : (Stk.ofList l).toList = 
   | .cUnit st _ _ _ => st
   | .c0 st _ _ _ _ => st
 
+/-- The end of the span of the top cell, byte 0 when empty (`Runtime.Exec.stackEnd`). -/
+@[inline] def Stk.endPos : Stk → String.Pos.Raw
+  | .nil => ⟨0⟩
+  | .fail _ => ⟨0⟩
+  | .cUnit _ _ e _ => e
+  | .c0 _ _ e _ _ => e
+
+/-- The top state and the end of the top cell, read with one match on the stack (an
+    empty right-hand side needs both). -/
+@[inline] def Stk.withTop (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) : Stk :=
+  match s with
+  | .nil => k start ⟨0⟩
+  | .fail _ => k start ⟨0⟩
+  | .cUnit st _ e _ => k st e
+  | .c0 st _ e _ _ => k st e
+
+theorem Stk.withTop_eq (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) :
+    Stk.withTop start s k = k (Stk.top start s) (Stk.endPos s) := by
+  cases s <;> rfl
+
 @[inline] def Stk.isFail : Stk → Bool
   | .fail _ => true
   | _ => false
@@ -118,6 +141,7 @@ instance stackOps : Runtime.Exec.StackOps V Tok Stk where
   accept := Stk.accept
   toList := Stk.toList
   ofList := Stk.ofList
+  endPos := Stk.endPos
 
 def actionData : Array Runtime.Exec.Act :=
   #[.error, .shift 1, .error, .error, .shift 3, .error, .error, .reduce 0, .error, .error, .error, .shift 4, .error,
@@ -173,6 +197,7 @@ theorem stackLawful : stackOps.Lawful valOf flat.eof.2 where
   pushEof_eq := by intro st s; rfl
   accept_eq := by intro s; cases s <;> rfl
   toList_ofList := Stk.toList_ofList
+  endPos_eq := by intro s; cases s <;> rfl
 
 theorem fuseOK0 : Runtime.Exec.FuseOKAt stackOps flat 0 fuse0 := by
   intro stk

@@ -26,7 +26,7 @@ open Imp ImpUnparse Runtime Runtime.Grammar
 
 noncomputable def aexpTree : (expression : AExp) →
     ParseTree (G := ImpVerified.grammarInst)
-      (.NT (⟨4, by omega⟩ : ImpVerified.NonTerminal)) (unparseAExp expression)
+      (.NT (⟨4, by omega⟩ : ImpVerified.NonTerminal)) ((unparseAExp expression).map Positioned.dummy)
   | .num value =>
       ImpVerified.parseTreeProduction16
         (ImpVerified.parseTreeProduction18
@@ -61,7 +61,7 @@ noncomputable def aexpTree : (expression : AExp) →
 
 noncomputable def bexpTree : (expression : BExp) →
     ParseTree (G := ImpVerified.grammarInst)
-      (.NT (⟨2, by omega⟩ : ImpVerified.NonTerminal)) (unparseBExp expression)
+      (.NT (⟨2, by omega⟩ : ImpVerified.NonTerminal)) ((unparseBExp expression).map Positioned.dummy)
   | .tru => ImpVerified.parseTreeProduction7 ImpVerified.parseTreeProduction8
   | .fls => ImpVerified.parseTreeProduction7 ImpVerified.parseTreeProduction9
   | .le lhs rhs =>
@@ -92,13 +92,13 @@ mutual
 
 noncomputable def comTree : (command : PrintableCom) →
     ParseTree (G := ImpVerified.grammarInst)
-      (.NT (⟨0, by omega⟩ : ImpVerified.NonTerminal)) (unparsePrintableCom command)
+      (.NT (⟨0, by omega⟩ : ImpVerified.NonTerminal)) ((unparsePrintableCom command).map Positioned.dummy)
   | .last stmt => ImpVerified.parseTreeProduction1 (stmtTree stmt)
   | .seq stmt rest => ImpVerified.parseTreeProduction0 (stmtTree stmt) (comTree rest)
 
 noncomputable def stmtTree : (statement : PrintableStmt) →
     ParseTree (G := ImpVerified.grammarInst)
-      (.NT (⟨1, by omega⟩ : ImpVerified.NonTerminal)) (unparsePrintableStmt statement)
+      (.NT (⟨1, by omega⟩ : ImpVerified.NonTerminal)) ((unparsePrintableStmt statement).map Positioned.dummy)
   | .skip => ImpVerified.parseTreeProduction2
   | .assign name value => ImpVerified.parseTreeProduction3 name (aexpTree value)
   | .ite cond thenBranch elseBranch =>
@@ -109,8 +109,9 @@ noncomputable def stmtTree : (statement : PrintableStmt) →
 
 end
 
-theorem aexpTree_sem (expression : AExp) : ptSem (aexpTree expression) = expression := by
-  induction expression with
+theorem aexpTree_sem (expression : AExp) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (aexpTree expression) = expression := by
+  induction expression generalizing pe with
   | num value =>
       rw [show aexpTree (AExp.num value)
             = ImpVerified.parseTreeProduction16
@@ -161,8 +162,9 @@ theorem aexpTree_sem (expression : AExp) : ptSem (aexpTree expression) = express
         ImpVerified.parseTreeProduction19_sem, ImpVerified.parseTreeProduction19_sem, ihl, ihr]
       rfl
 
-theorem bexpTree_sem (expression : BExp) : ptSem (bexpTree expression) = expression := by
-  induction expression with
+theorem bexpTree_sem (expression : BExp) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (bexpTree expression) = expression := by
+  induction expression generalizing pe with
   | tru =>
       rw [show bexpTree BExp.tru
             = ImpVerified.parseTreeProduction7 ImpVerified.parseTreeProduction8 from rfl]
@@ -212,20 +214,20 @@ theorem bexpTree_sem (expression : BExp) : ptSem (bexpTree expression) = express
 
 mutual
 
-theorem comTree_sem (command : PrintableCom) :
-    ptSem (comTree command) = command.toCom := by
+theorem comTree_sem (command : PrintableCom) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (comTree command) = command.toCom := by
   cases command with
   | last stmt =>
       simp only [comTree, PrintableCom.toCom]
       erw [ImpVerified.parseTreeProduction1_sem]
-      exact stmtTree_sem stmt
+      exact stmtTree_sem stmt _
   | seq stmt rest =>
       simp only [comTree, PrintableCom.toCom]
       erw [ImpVerified.parseTreeProduction0_sem, stmtTree_sem, comTree_sem]
       rfl
 
-theorem stmtTree_sem (statement : PrintableStmt) :
-    ptSem (stmtTree statement) = statement.toCom := by
+theorem stmtTree_sem (statement : PrintableStmt) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (stmtTree statement) = statement.toCom := by
   cases statement with
   | skip =>
       simp only [stmtTree, PrintableStmt.toCom]
@@ -250,9 +252,9 @@ noncomputable def certificate (command : PrintableCom) :
     ImpParserRoundtrip.Certificate (unparsePrintableCom command) command.toCom := by
   refine { tree := ?_, semantics := ?_ }
   · with_unfolding_all exact ImpVerified.parseTreeProduction22 (comTree command)
-  · show ptSem (ImpVerified.parseTreeProduction22 (comTree command)) = command.toCom
+  · show SpanGrammar.ptSem ⟨0⟩ (ImpVerified.parseTreeProduction22 (comTree command)) = command.toCom
     erw [ImpVerified.parseTreeProduction22_sem]
-    exact comTree_sem command
+    exact comTree_sem command _
 
 /-- Universal token-level parser roundtrip for the grammar-shaped IMP command type. -/
 theorem parse_roundtrip (command : PrintableCom) :

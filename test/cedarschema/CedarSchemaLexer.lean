@@ -12,6 +12,7 @@ public import LeanParserGenerator.Lexer.ByteScan
 public import LeanParserGenerator.Lexer.FastAct
 public import LeanParserGenerator.Lexer.ByteAgree
 public import LeanParserGenerator.Lexer.LexerSound
+public import LeanParserGenerator.Lexer.Lexing
 meta import LeanParserGenerator.Lexer.Validator
 meta import LeanParserGenerator.Lexer.ByteTokenize
 meta import LeanParserGenerator.Lexer.ByteValidator
@@ -295,3 +296,38 @@ theorem CedarSchemaLexer.tokenize_sound {input : String} {ts : List (Runtime.Pos
   Lexer.tokenizeFlatStrPos_sound CedarSchemaLexer.cflat CedarSchemaLexer.fastActs CedarSchemaLexer.fastActs_agree
     CedarSchemaLexer.validated0 rfl CedarSchemaLexer.flatValidated0 (by decide) CedarSchemaLexer.stay0
     CedarSchemaLexer.textIndep0 (by rw [← CedarSchemaLexer.tokenize_eq_flat]; exact h)
+
+/-- **Completeness.** A maximal-munch `Lexer.Lexing` of the input makes `tokenize` succeed,
+    and the token values are the tokens of its steps. -/
+theorem CedarSchemaLexer.tokenize_complete {input : String} {steps : List (Nat × Nat)}
+    (h : Lexer.Lexing CedarSchemaLexer.rules0 input.toList steps) :
+    ∃ ts, CedarSchemaLexer.tokenize input = .ok ts ∧
+      ts.map (·.val) = Lexer.lexingTokens CedarSchemaLexer.lexer CedarSchemaLexer.lexer.start input.toList steps := by
+  rw [CedarSchemaLexer.tokenize_eq_flat]
+  exact Lexer.tokenizeFlatStrPos_complete CedarSchemaLexer.cflat CedarSchemaLexer.fastActs CedarSchemaLexer.fastActs_agree
+    CedarSchemaLexer.validated0 rfl CedarSchemaLexer.flatValidated0 (by decide) CedarSchemaLexer.stay0
+    CedarSchemaLexer.textIndep0 h
+
+/-- The positioned maximal-munch tokenization of `s` by this lexer (`Lexer.PosLexing`): each
+    token's span delimits its lexeme, and skip rules consume the bytes between tokens. -/
+abbrev CedarSchemaLexer.Lexes (s : String) (ts : List (Runtime.Positioned Tok)) : Prop :=
+  Lexer.PosLexing CedarSchemaLexer.rules0 (Lexer.modeAct CedarSchemaLexer.lexer CedarSchemaLexer.lexer.start)
+    CedarSchemaLexer.lexer.eofToken s s.startPos ts
+
+/-- `tokenize` computes the positioned tokenization. -/
+theorem CedarSchemaLexer.tokenize_iff_lexes (s : String) (ts : List (Runtime.Positioned Tok)) :
+    CedarSchemaLexer.tokenize s = .ok ts ↔ CedarSchemaLexer.Lexes s ts := by
+  rw [CedarSchemaLexer.tokenize_eq_flat]
+  exact Lexer.tokenizeFlatStrPos_iff_posLexing' CedarSchemaLexer.cflat CedarSchemaLexer.fastActs
+    CedarSchemaLexer.fastActs_agree CedarSchemaLexer.validated0 rfl CedarSchemaLexer.flatValidated0 (by decide)
+    CedarSchemaLexer.stay0 CedarSchemaLexer.textIndep0 s ts
+
+/-- The byte lexer `lexPos` computes the positioned tokenization. -/
+theorem CedarSchemaLexer.lexPos_iff_lexes (s : String) (ts : List (Runtime.Positioned Tok)) :
+    Lexer.lexPos CedarSchemaLexer.cbyte s = .ok ts ↔ CedarSchemaLexer.Lexes s ts :=
+  (Lexer.lexPos_ok_iff CedarSchemaLexer.posLexerAgrees s ts).trans (CedarSchemaLexer.tokenize_iff_lexes s ts)
+
+/-- The positioned tokenization of a string is unique. -/
+theorem CedarSchemaLexer.lexes_unique {s : String} {ts₁ ts₂ : List (Runtime.Positioned Tok)}
+    (h₁ : CedarSchemaLexer.Lexes s ts₁) (h₂ : CedarSchemaLexer.Lexes s ts₂) : ts₁ = ts₂ :=
+  Lexer.PosLexing.unique h₁ h₂

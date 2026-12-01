@@ -26,48 +26,47 @@ open Calc CalcVerified Runtime
 
 /-! Regression checks for the generated parser refinement witness.
 
-    The executable parser runs over `Runtime.Positioned Tok`; the verified
-    corollaries relate it to the dependent spec on dummy-spanned input (spans are
-    diagnostic metadata and do not affect the dependent value). `pos` wraps a bare
-    token list with dummy spans. -/
+    The executable parser and the dependent spec both run over `Runtime.Positioned Tok`;
+    the refinement holds on the real spans. `pos` wraps a bare token list with dummy
+    spans. -/
 
 private def pos (ts : List Tok) : List (Runtime.Positioned Tok) :=
   ts.map (fun t => ⟨t, Runtime.Span.dummy⟩)
 
-example (input : List Tok) (logNSteps : Nat) :
-    CalcParser.parse (pos input) logNSteps = CalcVerified.parse input logNSteps :=
+example (input : List (Runtime.Positioned Tok)) (logNSteps : Nat) :
+    CalcParser.parse input logNSteps = CalcVerified.parse input logNSteps :=
   parse_eq_dependent input logNSteps
 
-example : CalcParser.parse (pos [.NUM 7]) 20 = CalcVerified.parse [.NUM 7] 20 := by
-  simpa [pos] using parse_eq_dependent [.NUM 7] 20
+example : CalcParser.parse (pos [.NUM 7]) 20 = CalcVerified.parse (pos [.NUM 7]) 20 :=
+  parse_eq_dependent _ 20
 
 
 /-! Parser-facing guarantees require no manual refinement/safety/completeness arguments. -/
 
-example (input : List Tok) (logNSteps : Nat) (semantic : Int)
-    (accepted : CalcParser.parse (pos input) logNSteps = some semantic) :
-    ∃ (word : List Tok) (tree : CalcVerified.ParserStartTree word)
-      (rest : Runtime.NatStream Tok),
+example (input : List (Runtime.Positioned Tok)) (logNSteps : Nat) (semantic : Int)
+    (accepted : CalcParser.parse input logNSteps = some semantic) :
+    ∃ (word : List (Runtime.Positioned Tok)) (tree : CalcVerified.ParserStartTree word)
+      (rest : Runtime.NatStream (Runtime.Positioned Tok)),
       CalcVerified.toStream input = Runtime.NatStream.appList word rest ∧
-      Runtime.Grammar.ptSem tree = semantic :=
+      Runtime.SpanGrammar.ptSem ⟨0⟩ tree = semantic :=
   CalcVerified.parser_sound input logNSteps semantic accepted
 
-example (input : List Tok) (logNSteps : Nat) :
-    Runtime.Exec.ResultErrFree (CalcParser.run (pos input) logNSteps) :=
+example (input : List (Runtime.Positioned Tok)) (logNSteps : Nat) :
+    Runtime.Exec.ResultErrFree (CalcParser.run input logNSteps) :=
   CalcVerified.parser_err_free input logNSteps
 
-example (input : List Tok) (logNSteps : Nat) (message : String) :
-    CalcParser.run (pos input) logNSteps ≠ .err message :=
+example (input : List (Runtime.Positioned Tok)) (logNSteps : Nat) (message : String) :
+    CalcParser.run input logNSteps ≠ .err message :=
   CalcVerified.parser_ne_err input logNSteps message
 
-example {word : List Tok} (tree : CalcVerified.ParserStartTree word)
+example {word : List (Runtime.Positioned Tok)} (tree : CalcVerified.ParserStartTree word)
     (logNSteps : Nat) (fuel : Runtime.Grammar.ptSize tree ≤ 2 ^ logNSteps) :
-    CalcParser.parse (pos word) logNSteps = some (Runtime.Grammar.ptSem tree) :=
+    CalcParser.parse word logNSteps = some (Runtime.SpanGrammar.ptSem ⟨0⟩ tree) :=
   CalcVerified.parser_complete tree logNSteps fuel
 
-example {word : List Tok} (tree1 tree2 : CalcVerified.ParserStartTree word) :
-    Runtime.Grammar.ptSem tree1 = Runtime.Grammar.ptSem tree2 :=
-  CalcVerified.parser_unambiguous tree1 tree2
+example {word : List (Runtime.Positioned Tok)} (tree1 tree2 : CalcVerified.ParserStartTree word) :
+    Runtime.SpanGrammar.ptSem ⟨0⟩ tree1 = Runtime.SpanGrammar.ptSem ⟨0⟩ tree2 :=
+  (CalcVerified.parser_unambiguous tree1 tree2).2
 namespace CalcRefinementNegative
 
 /-- A parser whose action table rejects every lookahead cannot refine the verified calculator. -/
@@ -79,24 +78,19 @@ example : CalcVerified.refinementStructuralCheck badActionTable = false := by
 
 /-- A wrong semantic dispatcher cannot reuse the generated refinement proof. -/
 def badSemanticTable : Runtime.Exec.ExecTable CalcParser.VP :=
-  { CalcParser.table with sem := fun _ _ => (Runtime.Span.dummy, .unit ()) }
+  { CalcParser.table with sem := fun _ _ _ => (Runtime.Span.dummy, .unit ()) }
 
 /--
 error: Type mismatch
-  __src✝.semantic_agrees
+  __src✝.sem_agrees
 has type
-  ∀ (production : GrammarSig.Production) (values : Refinement.Values (GrammarSig.prodRhsRev production)),
-    __src✝.table.sem (__src✝.productionIndex production) (Refinement.Values.encode __src✝.encodeValue values).reverse =
-      __src✝.encodeValue (Symbol.NT (GrammarSig.prodLhs production)) (values.apply (Grammar.prodAction production))
+  __src✝.table.sem = Exec.spanSem __src✝.semV
 but is expected to have type
-  ∀ (production : GrammarSig.Production) (values : Refinement.Values (GrammarSig.prodRhsRev production)),
-    badSemanticTable.sem (__src✝.productionIndex production)
-        (Refinement.Values.encode __src✝.encodeValue values).reverse =
-      __src✝.encodeValue (Symbol.NT (GrammarSig.prodLhs production)) (values.apply (Grammar.prodAction production))
+  badSemanticTable.sem = Exec.spanSem __src✝.semV
 -/
 #guard_msgs in
 def badSemanticRefinement : Runtime.Refinement.ExecRefinement
-    (G := CalcVerified.grammarInst) (A := CalcVerified.automatonInst) CalcParser.VP :=
+    (SG := CalcVerified.spanGrammarInst) (A := CalcVerified.automatonInst) CalcParser.V :=
   { CalcVerified.executableRefinement with table := badSemanticTable }
 
 end CalcRefinementNegative

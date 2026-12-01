@@ -57,6 +57,30 @@ structure Span where
     current input point (Menhir's "between the previous and next tokens"). -/
 @[reducible] def Span.point (p : String.Pos.Raw) : Span := ⟨p, p⟩
 
+/-- The end of the last span of `l`, or `pe` when `l` is empty. -/
+def Span.listEnd (pe : String.Pos.Raw) : List Span → String.Pos.Raw
+  | [] => pe
+  | s :: rest => Span.listEnd s.endPos rest
+
+/-- The span of a node from the spans of its right-hand-side symbols, in source order.
+    This is the convention of the Rust backend: an empty right-hand side gives the empty
+    span `(pe, pe)` at `pe`, the end of the last token shifted before the reduction (byte 0
+    when no token was shifted); otherwise the span runs from the start of the first symbol
+    to the end of the last. -/
+def Span.fold (pe : String.Pos.Raw) : List Span → Span
+  | [] => ⟨pe, pe⟩
+  | s :: rest => ⟨s.startPos, Span.listEnd s.endPos rest⟩
+
+theorem Span.listEnd_append (pe : String.Pos.Raw) (a b : List Span) :
+    Span.listEnd pe (a ++ b) = Span.listEnd (Span.listEnd pe a) b := by
+  induction a generalizing pe with
+  | nil => rfl
+  | cons s rest ih => exact ih s.endPos
+
+theorem Span.fold_endPos (pe : String.Pos.Raw) (l : List Span) :
+    (Span.fold pe l).endPos = Span.listEnd pe l := by
+  cases l <;> rfl
+
 /-- A value paired with its source span. The generated lexer emits
     `List (Positioned Tok)`; a caller that does not need positions drops them with
     `·.val`. -/
@@ -69,6 +93,20 @@ structure Positioned (α : Type) where
 
 /-- Wrap a value with the dummy span, for a caller with no real positions. -/
 @[reducible] def Positioned.dummy (x : α) : Positioned α := Positioned.mk x Span.dummy
+
+/-- The end of the last token of `w`, or `pe` when `w` is empty. -/
+def Positioned.wordEnd (pe : String.Pos.Raw) (w : List (Positioned α)) : String.Pos.Raw :=
+  Span.listEnd pe (w.map (·.span))
+
+theorem Positioned.wordEnd_append (pe : String.Pos.Raw) (a b : List (Positioned α)) :
+    Positioned.wordEnd pe (a ++ b) = Positioned.wordEnd (Positioned.wordEnd pe a) b := by
+  simp only [Positioned.wordEnd, List.map_append, Span.listEnd_append]
+
+@[simp] theorem Positioned.wordEnd_nil (pe : String.Pos.Raw) :
+    Positioned.wordEnd pe ([] : List (Positioned α)) = pe := rfl
+
+@[simp] theorem Positioned.wordEnd_singleton (pe : String.Pos.Raw) (t : Positioned α) :
+    Positioned.wordEnd pe [t] = t.span.endPos := rfl
 
 /-- Convert a byte offset into a 1-based `(line, column)` in `source`, counting
     characters. Offsets past the end clamp to the final position. Unverified;

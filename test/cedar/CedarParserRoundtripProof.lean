@@ -31,13 +31,13 @@ open Cedar CedarPrintable Runtime Runtime.Grammar
 
 noncomputable def effectTree : (effect : PrintableEffect) →
     ParseTree (G := CedarVerified.grammarInst)
-      (.NT (⟨47, by omega⟩ : CedarVerified.NonTerminal)) [effect.token]
+      (.NT (⟨47, by omega⟩ : CedarVerified.NonTerminal)) (([effect.token]).map Positioned.dummy)
   | .permit => CedarVerified.parseTreeProduction133 CedarVerified.parseTreeProduction119
   | .forbid => CedarVerified.parseTreeProduction133 CedarVerified.parseTreeProduction120
 
 noncomputable def variableIdentTree : (v : PrintableVar) →
     ParseTree (G := CedarVerified.grammarInst)
-      (.NT (⟨47, by omega⟩ : CedarVerified.NonTerminal)) [v.token]
+      (.NT (⟨47, by omega⟩ : CedarVerified.NonTerminal)) (([v.token]).map Positioned.dummy)
   | .principal => CedarVerified.parseTreeProduction133 CedarVerified.parseTreeProduction115
   | .action => CedarVerified.parseTreeProduction133 CedarVerified.parseTreeProduction116
   | .resource => CedarVerified.parseTreeProduction133 CedarVerified.parseTreeProduction117
@@ -45,7 +45,7 @@ noncomputable def variableIdentTree : (v : PrintableVar) →
 
 noncomputable def variableTree (v : PrintableVar) :
     ParseTree (G := CedarVerified.grammarInst)
-      (.NT (⟨5, by omega⟩ : CedarVerified.NonTerminal)) [v.token] :=
+      (.NT (⟨5, by omega⟩ : CedarVerified.NonTerminal)) (([v.token]).map Positioned.dummy) :=
   CedarVerified.parseTreeProduction9 (variableIdentTree v)
     CedarVerified.parseTreeProduction10 CedarVerified.parseTreeProduction12
     CedarVerified.parseTreeProduction14
@@ -54,14 +54,14 @@ mutual
 
 noncomputable def variablesTree : (variables : List PrintableVar) →
     ParseTree (G := CedarVerified.grammarInst)
-      (.NT (⟨3, by omega⟩ : CedarVerified.NonTerminal)) (unparseVariables variables)
+      (.NT (⟨3, by omega⟩ : CedarVerified.NonTerminal)) ((unparseVariables variables).map Positioned.dummy)
   | [] => CedarVerified.parseTreeProduction4
   | v :: rest =>
       CedarVerified.parseTreeProduction5 (variableTree v) (variableTailTree rest)
 
 noncomputable def variableTailTree : (variables : List PrintableVar) →
     ParseTree (G := CedarVerified.grammarInst)
-      (.NT (⟨4, by omega⟩ : CedarVerified.NonTerminal)) (unparseVariableTail variables)
+      (.NT (⟨4, by omega⟩ : CedarVerified.NonTerminal)) ((unparseVariableTail variables).map Positioned.dummy)
   | [] => CedarVerified.parseTreeProduction6
   | v :: rest =>
       CedarVerified.parseTreeProduction8 (variableTree v) (variableTailTree rest)
@@ -70,7 +70,7 @@ end
 
 noncomputable def policyTree (policy : PrintablePolicy) :
     ParseTree (G := CedarVerified.grammarInst)
-      (.NT (⟨2, by omega⟩ : CedarVerified.NonTerminal)) (unparsePolicy policy) :=
+      (.NT (⟨2, by omega⟩ : CedarVerified.NonTerminal)) ((unparsePolicy policy).map Positioned.dummy) :=
   CedarVerified.parseTreeProduction3 CedarVerified.parseTreeProduction137
     (effectTree policy.effect) (variablesTree policy.variables)
     CedarVerified.parseTreeProduction139
@@ -87,14 +87,14 @@ theorem unparsePolicyList_snoc (ps : List PrintablePolicy) (p : PrintablePolicy)
 
 /-- Rewrite the word index of a parse tree. -/
 noncomputable def castWord {head : CedarVerified.grammarInst.Sym} {w w' : List Tok} (h : w = w')
-    (t : ParseTree (G := CedarVerified.grammarInst) head w) :
-    ParseTree (G := CedarVerified.grammarInst) head w' := h ▸ t
+    (t : ParseTree (G := CedarVerified.grammarInst) head (w.map Positioned.dummy)) :
+    ParseTree (G := CedarVerified.grammarInst) head (w'.map Positioned.dummy) := h ▸ t
 
 /-- The policy list is left-recursive (`xs x`), so its tree is built from the last policy:
     `policyListTreeRev rs` is the tree of `rs.reverse`. -/
 noncomputable def policyListTreeRev : (rev : List PrintablePolicy) →
     ParseTree (G := CedarVerified.grammarInst)
-      (.NT (⟨48, by omega⟩ : CedarVerified.NonTerminal)) (unparsePolicyList rev.reverse)
+      (.NT (⟨48, by omega⟩ : CedarVerified.NonTerminal)) ((unparsePolicyList rev.reverse).map Positioned.dummy)
   | [] => CedarVerified.parseTreeProduction135
   | policy :: rest =>
       castWord (by rw [List.reverse_cons]; exact unparsePolicyList_snoc rest.reverse policy)
@@ -102,16 +102,16 @@ noncomputable def policyListTreeRev : (rev : List PrintablePolicy) →
 
 noncomputable def policyListTree (policies : List PrintablePolicy) :
     ParseTree (G := CedarVerified.grammarInst)
-      (.NT (⟨48, by omega⟩ : CedarVerified.NonTerminal)) (unparsePolicyList policies) :=
+      (.NT (⟨48, by omega⟩ : CedarVerified.NonTerminal)) ((unparsePolicyList policies).map Positioned.dummy) :=
   castWord (by rw [List.reverse_reverse]) (policyListTreeRev policies.reverse)
 
 noncomputable def policiesTree (policies : PrintablePolicies) :
     ParseTree (G := CedarVerified.grammarInst)
-      (.NT (⟨0, by omega⟩ : CedarVerified.NonTerminal)) (unparsePolicies policies) :=
+      (.NT (⟨0, by omega⟩ : CedarVerified.NonTerminal)) ((unparsePolicies policies).map Positioned.dummy) :=
   CedarVerified.parseTreeProduction0 (policyListTree policies.policies)
 
-theorem effectTree_sem (effect : PrintableEffect) :
-    ptSem (effectTree effect) = effect.toIdent := by
+theorem effectTree_sem (effect : PrintableEffect) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (effectTree effect) = effect.toIdent := by
   cases effect with
   | permit =>
       erw [CedarVerified.parseTreeProduction133_sem,
@@ -122,8 +122,8 @@ theorem effectTree_sem (effect : PrintableEffect) :
         CedarVerified.parseTreeProduction120_sem]
       rfl
 
-theorem variableIdentTree_sem (v : PrintableVar) :
-    ptSem (variableIdentTree v) = v.toIdent := by
+theorem variableIdentTree_sem (v : PrintableVar) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (variableIdentTree v) = v.toIdent := by
   cases v <;>
     erw [CedarVerified.parseTreeProduction133_sem] <;>
     first
@@ -132,8 +132,8 @@ theorem variableIdentTree_sem (v : PrintableVar) :
     | erw [CedarVerified.parseTreeProduction117_sem]; rfl
     | erw [CedarVerified.parseTreeProduction118_sem]; rfl
 
-theorem variableTree_sem (v : PrintableVar) :
-    ptSem (variableTree v) = v.toVariable := by
+theorem variableTree_sem (v : PrintableVar) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (variableTree v) = v.toVariable := by
   unfold variableTree
   erw [CedarVerified.parseTreeProduction9_sem, variableIdentTree_sem,
     CedarVerified.parseTreeProduction10_sem, CedarVerified.parseTreeProduction12_sem,
@@ -142,8 +142,8 @@ theorem variableTree_sem (v : PrintableVar) :
 
 mutual
 
-theorem variablesTree_sem (variables : List PrintableVar) :
-    ptSem (variablesTree variables) = variables.map PrintableVar.toVariable := by
+theorem variablesTree_sem (variables : List PrintableVar) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (variablesTree variables) = variables.map PrintableVar.toVariable := by
   cases variables with
   | nil =>
       simp only [variablesTree, List.map_nil]
@@ -154,8 +154,8 @@ theorem variablesTree_sem (variables : List PrintableVar) :
       erw [CedarVerified.parseTreeProduction5_sem, variableTree_sem, variableTailTree_sem]
       rfl
 
-theorem variableTailTree_sem (variables : List PrintableVar) :
-    ptSem (variableTailTree variables) = variables.map PrintableVar.toVariable := by
+theorem variableTailTree_sem (variables : List PrintableVar) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (variableTailTree variables) = variables.map PrintableVar.toVariable := by
   cases variables with
   | nil =>
       simp only [variableTailTree, List.map_nil]
@@ -168,8 +168,8 @@ theorem variableTailTree_sem (variables : List PrintableVar) :
 
 end
 
-theorem policyTree_sem (policy : PrintablePolicy) :
-    ptSem (policyTree policy) = policy.toPolicy := by
+theorem policyTree_sem (policy : PrintablePolicy) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (policyTree policy) = policy.toPolicy := by
   unfold policyTree
   erw [CedarVerified.parseTreeProduction3_sem,
     CedarVerified.parseTreeProduction137_sem, effectTree_sem, variablesTree_sem,
@@ -178,12 +178,13 @@ theorem policyTree_sem (policy : PrintablePolicy) :
 
 /-- Rewriting the word index of a parse tree does not change its semantics. -/
 theorem ptSem_cast {head : CedarVerified.grammarInst.Sym} {w w' : List Tok} (h : w = w')
-    (t : ParseTree (G := CedarVerified.grammarInst) head w) : ptSem (castWord h t) = ptSem t := by
+    (t : ParseTree (G := CedarVerified.grammarInst) head (w.map Positioned.dummy)) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (castWord h t) = SpanGrammar.ptSem pe t := by
   subst h; rfl
 
-theorem policyListTreeRev_sem (rev : List PrintablePolicy) :
-    ptSem (policyListTreeRev rev) = (rev.reverse.map PrintablePolicy.toPolicy).toArray := by
-  induction rev with
+theorem policyListTreeRev_sem (rev : List PrintablePolicy) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (policyListTreeRev rev) = (rev.reverse.map PrintablePolicy.toPolicy).toArray := by
+  induction rev generalizing pe with
   | nil =>
       simp only [policyListTreeRev]
       erw [CedarVerified.parseTreeProduction135_sem]
@@ -195,13 +196,13 @@ theorem policyListTreeRev_sem (rev : List PrintablePolicy) :
       simp [CedarVerified.semanticAction136]
       rfl
 
-theorem policyListTree_sem (policies : List PrintablePolicy) :
-    ptSem (policyListTree policies) = (policies.map PrintablePolicy.toPolicy).toArray := by
+theorem policyListTree_sem (policies : List PrintablePolicy) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (policyListTree policies) = (policies.map PrintablePolicy.toPolicy).toArray := by
   unfold policyListTree
   rw [ptSem_cast, policyListTreeRev_sem, List.reverse_reverse]
 
-theorem policiesTree_sem (policies : PrintablePolicies) :
-    ptSem (policiesTree policies) = policies.toPolicies := by
+theorem policiesTree_sem (policies : PrintablePolicies) (pe : String.Pos.Raw) :
+    SpanGrammar.ptSem pe (policiesTree policies) = policies.toPolicies := by
   unfold policiesTree PrintablePolicies.toPolicies
   erw [CedarVerified.parseTreeProduction0_sem, policyListTree_sem]
   rfl
@@ -210,10 +211,10 @@ noncomputable def certificate (policies : PrintablePolicies) :
     CedarParserRoundtrip.Certificate (unparsePolicies policies) policies.toPolicies := by
   refine { tree := ?_, semantics := ?_ }
   · with_unfolding_all exact CedarVerified.parseTreeProduction143 (policiesTree policies)
-  · show ptSem (CedarVerified.parseTreeProduction143 (policiesTree policies)) =
+  · show SpanGrammar.ptSem ⟨0⟩ (CedarVerified.parseTreeProduction143 (policiesTree policies)) =
       policies.toPolicies
     erw [CedarVerified.parseTreeProduction143_sem]
-    exact policiesTree_sem policies
+    exact policiesTree_sem policies _
 
 /-- Universal token-level parser roundtrip for restricted printable policies. -/
 theorem parse_roundtrip (policies : PrintablePolicies) :

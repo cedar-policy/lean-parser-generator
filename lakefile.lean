@@ -201,6 +201,8 @@ lean_lib «VerifiedSmoke» where
     `calc.CalcLexerRoundtripSupport, `calc.CalcLexerRoundtrip,
     `calc.CalcUnparse, `calc.CalcParserRoundtrip, `calc.CalcParserRoundtripProof,
     `asm.AsmAst, `asm.AsmLexer, `asm.AsmParser, `asm.AsmVerified,
+    -- A grammar whose actions read spans (`w_span`).
+    `spanuse.SpanUseLexer, `spanuse.SpanUseParser, `spanuse.SpanUseVerified,
   ]
   needs := #[parsers]
 

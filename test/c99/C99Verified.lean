@@ -16,6 +16,8 @@ public import LeanParserGenerator.Runtime.Complete
 
 public import LeanParserGenerator.Runtime.GrammarView
 
+public import LeanParserGenerator.Runtime.SpanGrammar
+
 meta import LeanParserGenerator.Runtime.Validator.Safe
 
 meta import LeanParserGenerator.Runtime.Validator.Complete
@@ -42,6 +44,8 @@ open Runtime
 set_option maxRecDepth 1000000
 
 set_option maxHeartbeats 40000000
+
+set_option linter.unusedVariables false
 
 namespace C99Verified
 
@@ -489,153 +493,153 @@ def verifiedGrammarView : Runtime.VerifiedGrammarView :=
     augmentedNonterminal := 55
     augmentedProduction := 183 }
 
-def semTbl : List (Σ T : Type, T → C99Parser.VP) := [
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(String : Type), fun v => (Runtime.Span.dummy, .v22 v)⟩,
-  ⟨(String : Type), fun v => (Runtime.Span.dummy, .v22 v)⟩,
-  ⟨(String : Type), fun v => (Runtime.Span.dummy, .v22 v)⟩,
-  ⟨(String : Type), fun v => (Runtime.Span.dummy, .v22 v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(TranslationUnit : Type), fun v => (Runtime.Span.dummy, .v0 v)⟩,
-  ⟨(List ExternalDecl : Type), fun v => (Runtime.Span.dummy, .v1 v)⟩,
-  ⟨(ExternalDecl : Type), fun v => (Runtime.Span.dummy, .v2 v)⟩,
-  ⟨(FunctionDef : Type), fun v => (Runtime.Span.dummy, .v3 v)⟩,
-  ⟨(Declaration : Type), fun v => (Runtime.Span.dummy, .v4 v)⟩,
-  ⟨(List TypeSpec : Type), fun v => (Runtime.Span.dummy, .v5 v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(TypeSpec : Type), fun v => (Runtime.Span.dummy, .v6 v)⟩,
-  ⟨(TypeSpec : Type), fun v => (Runtime.Span.dummy, .v6 v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(TypeSpec : Type), fun v => (Runtime.Span.dummy, .v6 v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩,
-  ⟨(List InitDeclarator : Type), fun v => (Runtime.Span.dummy, .v7 v)⟩,
-  ⟨(InitDeclarator : Type), fun v => (Runtime.Span.dummy, .v8 v)⟩,
-  ⟨(Declarator : Type), fun v => (Runtime.Span.dummy, .v9 v)⟩,
-  ⟨(Declarator : Type), fun v => (Runtime.Span.dummy, .v9 v)⟩,
-  ⟨(List Param : Type), fun v => (Runtime.Span.dummy, .v10 v)⟩,
-  ⟨(Param : Type), fun v => (Runtime.Span.dummy, .v11 v)⟩,
-  ⟨(CTypeName : Type), fun v => (Runtime.Span.dummy, .v12 v)⟩,
-  ⟨(Nat : Type), fun v => (Runtime.Span.dummy, .v13 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(List Expr : Type), fun v => (Runtime.Span.dummy, .v15 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(UnaryOp : Type), fun v => (Runtime.Span.dummy, .v16 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(AssignOp : Type), fun v => (Runtime.Span.dummy, .v17 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Expr : Type), fun v => (Runtime.Span.dummy, .v14 v)⟩,
-  ⟨(Stmt : Type), fun v => (Runtime.Span.dummy, .v18 v)⟩,
-  ⟨(Stmt : Type), fun v => (Runtime.Span.dummy, .v18 v)⟩,
-  ⟨(Stmt : Type), fun v => (Runtime.Span.dummy, .v18 v)⟩,
-  ⟨(Stmt : Type), fun v => (Runtime.Span.dummy, .v18 v)⟩,
-  ⟨(List BlockItem : Type), fun v => (Runtime.Span.dummy, .v19 v)⟩,
-  ⟨(BlockItem : Type), fun v => (Runtime.Span.dummy, .v20 v)⟩,
-  ⟨(Stmt : Type), fun v => (Runtime.Span.dummy, .v18 v)⟩,
-  ⟨(Option Expr : Type), fun v => (Runtime.Span.dummy, .v21 v)⟩,
-  ⟨(Stmt : Type), fun v => (Runtime.Span.dummy, .v18 v)⟩,
-  ⟨(TranslationUnit : Type), fun v => (Runtime.Span.dummy, .v0 v)⟩]
+def semTbl : List (Σ T : Type, T → C99Parser.V) := [
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(String : Type), fun v => .v22 v⟩,
+  ⟨(String : Type), fun v => .v22 v⟩,
+  ⟨(String : Type), fun v => .v22 v⟩,
+  ⟨(String : Type), fun v => .v22 v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(TranslationUnit : Type), fun v => .v0 v⟩,
+  ⟨(List ExternalDecl : Type), fun v => .v1 v⟩,
+  ⟨(ExternalDecl : Type), fun v => .v2 v⟩,
+  ⟨(FunctionDef : Type), fun v => .v3 v⟩,
+  ⟨(Declaration : Type), fun v => .v4 v⟩,
+  ⟨(List TypeSpec : Type), fun v => .v5 v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(TypeSpec : Type), fun v => .v6 v⟩,
+  ⟨(TypeSpec : Type), fun v => .v6 v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(TypeSpec : Type), fun v => .v6 v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(Unit : Type), fun v => .unit v⟩,
+  ⟨(List InitDeclarator : Type), fun v => .v7 v⟩,
+  ⟨(InitDeclarator : Type), fun v => .v8 v⟩,
+  ⟨(Declarator : Type), fun v => .v9 v⟩,
+  ⟨(Declarator : Type), fun v => .v9 v⟩,
+  ⟨(List Param : Type), fun v => .v10 v⟩,
+  ⟨(Param : Type), fun v => .v11 v⟩,
+  ⟨(CTypeName : Type), fun v => .v12 v⟩,
+  ⟨(Nat : Type), fun v => .v13 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(List Expr : Type), fun v => .v15 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(UnaryOp : Type), fun v => .v16 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(AssignOp : Type), fun v => .v17 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Expr : Type), fun v => .v14 v⟩,
+  ⟨(Stmt : Type), fun v => .v18 v⟩,
+  ⟨(Stmt : Type), fun v => .v18 v⟩,
+  ⟨(Stmt : Type), fun v => .v18 v⟩,
+  ⟨(Stmt : Type), fun v => .v18 v⟩,
+  ⟨(List BlockItem : Type), fun v => .v19 v⟩,
+  ⟨(BlockItem : Type), fun v => .v20 v⟩,
+  ⟨(Stmt : Type), fun v => .v18 v⟩,
+  ⟨(Option Expr : Type), fun v => .v21 v⟩,
+  ⟨(Stmt : Type), fun v => .v18 v⟩,
+  ⟨(TranslationUnit : Type), fun v => .v0 v⟩]
 
-def semDefault : Σ T : Type, T → C99Parser.VP := ⟨(Unit : Type), fun v => (Runtime.Span.dummy, .unit v)⟩
+def semDefault : Σ T : Type, T → C99Parser.V := ⟨(Unit : Type), fun v => .unit v⟩
 
 def symIdx : Symbol Terminal NonTerminal → Nat
   | .T t => t.val
@@ -644,562 +648,562 @@ def symIdx : Symbol Terminal NonTerminal → Nat
 abbrev semT' (s : Symbol Terminal NonTerminal) : Type :=
   (semTbl.getD (symIdx s) semDefault).1
 
-def box : (pr : NonTerminal × List (Symbol Terminal NonTerminal)) → (act : arrowsRight (semT' (.NT pr.1)) (pr.2.map semT')) → ((pr : NonTerminal × List (Symbol Terminal NonTerminal)) × arrowsRight (semT' (.NT pr.1)) (pr.2.map semT')) :=
+def box : (pr : NonTerminal × List (Symbol Terminal NonTerminal)) → (act : List Runtime.Span → arrowsRight (semT' (.NT pr.1)) (pr.2.map semT')) → ((pr : NonTerminal × List (Symbol Terminal NonTerminal)) × (List Runtime.Span → arrowsRight (semT' (.NT pr.1)) (pr.2.map semT'))) :=
   fun pr act => ⟨pr, act⟩
 
-def semanticAction0 : arrowsRight (semT' (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨1, of_decide_eq_true rfl⟩].map semT') :=
-  fun (ds : List ExternalDecl) => (TranslationUnit.mk ds)
+def semanticAction0 : List Runtime.Span → arrowsRight (semT' (.NT (⟨0, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨1, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (ds : List ExternalDecl) => (TranslationUnit.mk ds)
 
-def semanticAction1 : arrowsRight (semT' (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨2, of_decide_eq_true rfl⟩].map semT') :=
-  fun (d : ExternalDecl) => ([d])
+def semanticAction1 : List Runtime.Span → arrowsRight (semT' (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨2, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (d : ExternalDecl) => ([d])
 
-def semanticAction2 : arrowsRight (semT' (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨1, of_decide_eq_true rfl⟩, Symbol.NT ⟨2, of_decide_eq_true rfl⟩].map semT') :=
-  fun (rest : List ExternalDecl) (d : ExternalDecl) => (d :: rest)
+def semanticAction2 : List Runtime.Span → arrowsRight (semT' (.NT (⟨1, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨1, of_decide_eq_true rfl⟩, Symbol.NT ⟨2, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (rest : List ExternalDecl) (d : ExternalDecl) => (d :: rest)
 
-def semanticAction3 : arrowsRight (semT' (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨3, of_decide_eq_true rfl⟩].map semT') :=
-  fun (f : FunctionDef) => (ExternalDecl.function f)
+def semanticAction3 : List Runtime.Span → arrowsRight (semT' (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨3, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (f : FunctionDef) => (ExternalDecl.function f)
 
-def semanticAction4 : arrowsRight (semT' (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨4, of_decide_eq_true rfl⟩].map semT') :=
-  fun (d : Declaration) => (ExternalDecl.decl d)
+def semanticAction4 : List Runtime.Span → arrowsRight (semT' (.NT (⟨2, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨4, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (d : Declaration) => (ExternalDecl.decl d)
 
-def semanticAction5 : arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨49, of_decide_eq_true rfl⟩, Symbol.NT ⟨19, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
-  fun (body : Stmt) (d : Declarator) (specs : List TypeSpec) => (FunctionDef.mk specs d body)
+def semanticAction5 : List Runtime.Span → arrowsRight (semT' (.NT (⟨3, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨49, of_decide_eq_true rfl⟩, Symbol.NT ⟨19, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (body : Stmt) (d : Declarator) (specs : List TypeSpec) => (FunctionDef.mk specs d body)
 
-def semanticAction6 : arrowsRight (semT' (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (specs : List TypeSpec) => (Declaration.mk false specs [])
+def semanticAction6 : List Runtime.Span → arrowsRight (semT' (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (specs : List TypeSpec) => (Declaration.mk false specs [])
 
-def semanticAction7 : arrowsRight (semT' (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨17, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (ids : List InitDeclarator) (specs : List TypeSpec) => (Declaration.mk false specs ids)
+def semanticAction7 : List Runtime.Span → arrowsRight (semT' (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨17, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (ids : List InitDeclarator) (specs : List TypeSpec) => (Declaration.mk false specs ids)
 
-def semanticAction8 : arrowsRight (semT' (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨17, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩, Symbol.T ⟨17, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (ids : List InitDeclarator) (specs : List TypeSpec) (_ : Unit) => (Declaration.mk true specs ids)
+def semanticAction8 : List Runtime.Span → arrowsRight (semT' (.NT (⟨4, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨17, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩, Symbol.T ⟨17, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (ids : List InitDeclarator) (specs : List TypeSpec) (_ : Unit) => (Declaration.mk true specs ids)
 
-def semanticAction9 : arrowsRight (semT' (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨8, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : TypeSpec) => ([s])
+def semanticAction9 : List Runtime.Span → arrowsRight (semT' (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨8, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : TypeSpec) => ([s])
 
-def semanticAction10 : arrowsRight (semT' (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩, Symbol.NT ⟨8, of_decide_eq_true rfl⟩].map semT') :=
-  fun (rest : List TypeSpec) (s : TypeSpec) => (s :: rest)
+def semanticAction10 : List Runtime.Span → arrowsRight (semT' (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩, Symbol.NT ⟨8, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (rest : List TypeSpec) (s : TypeSpec) => (s :: rest)
 
-def semanticAction11 : arrowsRight (semT' (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩, Symbol.NT ⟨7, of_decide_eq_true rfl⟩].map semT') :=
-  fun (rest : List TypeSpec) (_ : Unit) => (rest)
+def semanticAction11 : List Runtime.Span → arrowsRight (semT' (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩, Symbol.NT ⟨7, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (rest : List TypeSpec) (_ : Unit) => (rest)
 
-def semanticAction12 : arrowsRight (semT' (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩, Symbol.NT ⟨6, of_decide_eq_true rfl⟩].map semT') :=
-  fun (rest : List TypeSpec) (_ : Unit) => (rest)
+def semanticAction12 : List Runtime.Span → arrowsRight (semT' (.NT (⟨5, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩, Symbol.NT ⟨6, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (rest : List TypeSpec) (_ : Unit) => (rest)
 
-def semanticAction13 : arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨18, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (())
+def semanticAction13 : List Runtime.Span → arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨18, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (())
 
-def semanticAction14 : arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨19, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (())
+def semanticAction14 : List Runtime.Span → arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨19, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (())
 
-def semanticAction15 : arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨20, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (())
+def semanticAction15 : List Runtime.Span → arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨20, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (())
 
-def semanticAction16 : arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨21, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (())
+def semanticAction16 : List Runtime.Span → arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨21, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (())
 
-def semanticAction17 : arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨22, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (())
+def semanticAction17 : List Runtime.Span → arrowsRight (semT' (.NT (⟨6, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨22, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (())
 
-def semanticAction18 : arrowsRight (semT' (.NT (⟨7, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨14, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (())
+def semanticAction18 : List Runtime.Span → arrowsRight (semT' (.NT (⟨7, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨14, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (())
 
-def semanticAction19 : arrowsRight (semT' (.NT (⟨7, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨15, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (())
+def semanticAction19 : List Runtime.Span → arrowsRight (semT' (.NT (⟨7, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨15, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (())
 
-def semanticAction20 : arrowsRight (semT' (.NT (⟨7, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨16, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (())
+def semanticAction20 : List Runtime.Span → arrowsRight (semT' (.NT (⟨7, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨16, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (())
 
-def semanticAction21 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨0, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.void)
+def semanticAction21 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨0, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.void)
 
-def semanticAction22 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨1, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.char)
+def semanticAction22 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨1, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.char)
 
-def semanticAction23 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨2, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.short)
+def semanticAction23 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨2, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.short)
 
-def semanticAction24 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨3, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.int)
+def semanticAction24 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨3, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.int)
 
-def semanticAction25 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨4, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.long)
+def semanticAction25 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨4, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.long)
 
-def semanticAction26 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨5, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.float)
+def semanticAction26 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨5, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.float)
 
-def semanticAction27 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨6, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.double)
+def semanticAction27 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨6, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.double)
 
-def semanticAction28 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨7, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.signed)
+def semanticAction28 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨7, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.signed)
 
-def semanticAction29 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨8, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.unsigned)
+def semanticAction29 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨8, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.unsigned)
 
-def semanticAction30 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨9, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.bool)
+def semanticAction30 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨9, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.bool)
 
-def semanticAction31 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨10, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.complex)
+def semanticAction31 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨10, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.complex)
 
-def semanticAction32 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨9, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : TypeSpec) => (s)
+def semanticAction32 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨9, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : TypeSpec) => (s)
 
-def semanticAction33 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨14, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : TypeSpec) => (s)
+def semanticAction33 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨14, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : TypeSpec) => (s)
 
-def semanticAction34 : arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨37, of_decide_eq_true rfl⟩].map semT') :=
-  fun (name : String) => (.typedefName name)
+def semanticAction34 : List Runtime.Span → arrowsRight (semT' (.NT (⟨8, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨37, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (name : String) => (.typedefName name)
 
-def semanticAction35 : arrowsRight (semT' (.NT (⟨9, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.NT ⟨10, of_decide_eq_true rfl⟩].map semT') :=
-  fun (tag : String) (_ : Unit) => (.structOrUnion tag)
+def semanticAction35 : List Runtime.Span → arrowsRight (semT' (.NT (⟨9, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.NT ⟨10, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (tag : String) (_ : Unit) => (.structOrUnion tag)
 
-def semanticAction36 : arrowsRight (semT' (.NT (⟨9, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨45, of_decide_eq_true rfl⟩, Symbol.NT ⟨11, of_decide_eq_true rfl⟩, Symbol.T ⟨44, of_decide_eq_true rfl⟩, Symbol.NT ⟨10, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) (_ : Unit) (_ : Unit) => (.structOrUnion "")
+def semanticAction36 : List Runtime.Span → arrowsRight (semT' (.NT (⟨9, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨45, of_decide_eq_true rfl⟩, Symbol.NT ⟨11, of_decide_eq_true rfl⟩, Symbol.T ⟨44, of_decide_eq_true rfl⟩, Symbol.NT ⟨10, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) (_ : Unit) (_ : Unit) => (.structOrUnion "")
 
-def semanticAction37 : arrowsRight (semT' (.NT (⟨9, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨45, of_decide_eq_true rfl⟩, Symbol.NT ⟨11, of_decide_eq_true rfl⟩, Symbol.T ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.NT ⟨10, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) (_ : Unit) (tag : String) (_ : Unit) => (.structOrUnion tag)
+def semanticAction37 : List Runtime.Span → arrowsRight (semT' (.NT (⟨9, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨45, of_decide_eq_true rfl⟩, Symbol.NT ⟨11, of_decide_eq_true rfl⟩, Symbol.T ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.NT ⟨10, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) (_ : Unit) (tag : String) (_ : Unit) => (.structOrUnion tag)
 
-def semanticAction38 : arrowsRight (semT' (.NT (⟨10, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨11, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (())
+def semanticAction38 : List Runtime.Span → arrowsRight (semT' (.NT (⟨10, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨11, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (())
 
-def semanticAction39 : arrowsRight (semT' (.NT (⟨10, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨12, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (())
+def semanticAction39 : List Runtime.Span → arrowsRight (semT' (.NT (⟨10, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨12, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (())
 
-def semanticAction40 : arrowsRight (semT' (.NT (⟨11, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨12, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (())
+def semanticAction40 : List Runtime.Span → arrowsRight (semT' (.NT (⟨11, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨12, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (())
 
-def semanticAction41 : arrowsRight (semT' (.NT (⟨11, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨11, of_decide_eq_true rfl⟩, Symbol.NT ⟨12, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) => (())
+def semanticAction41 : List Runtime.Span → arrowsRight (semT' (.NT (⟨11, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨11, of_decide_eq_true rfl⟩, Symbol.NT ⟨12, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) => (())
 
-def semanticAction42 : arrowsRight (semT' (.NT (⟨12, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨13, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) (_ : List TypeSpec) => (())
+def semanticAction42 : List Runtime.Span → arrowsRight (semT' (.NT (⟨12, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨13, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) (_ : List TypeSpec) => (())
 
-def semanticAction43 : arrowsRight (semT' (.NT (⟨13, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨19, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Declarator) => (())
+def semanticAction43 : List Runtime.Span → arrowsRight (semT' (.NT (⟨13, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨19, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Declarator) => (())
 
-def semanticAction44 : arrowsRight (semT' (.NT (⟨13, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨13, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨19, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) (_ : Declarator) => (())
+def semanticAction44 : List Runtime.Span → arrowsRight (semT' (.NT (⟨13, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨13, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨19, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) (_ : Declarator) => (())
 
-def semanticAction45 : arrowsRight (semT' (.NT (⟨14, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.T ⟨13, of_decide_eq_true rfl⟩].map semT') :=
-  fun (tag : String) (_ : Unit) => (.enumSpec tag)
+def semanticAction45 : List Runtime.Span → arrowsRight (semT' (.NT (⟨14, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.T ⟨13, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (tag : String) (_ : Unit) => (.enumSpec tag)
 
-def semanticAction46 : arrowsRight (semT' (.NT (⟨14, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨45, of_decide_eq_true rfl⟩, Symbol.NT ⟨15, of_decide_eq_true rfl⟩, Symbol.T ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨13, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) (_ : Unit) (_ : Unit) => (.enumSpec "")
+def semanticAction46 : List Runtime.Span → arrowsRight (semT' (.NT (⟨14, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨45, of_decide_eq_true rfl⟩, Symbol.NT ⟨15, of_decide_eq_true rfl⟩, Symbol.T ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨13, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) (_ : Unit) (_ : Unit) => (.enumSpec "")
 
-def semanticAction47 : arrowsRight (semT' (.NT (⟨14, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨45, of_decide_eq_true rfl⟩, Symbol.NT ⟨15, of_decide_eq_true rfl⟩, Symbol.T ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.T ⟨13, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) (_ : Unit) (tag : String) (_ : Unit) => (.enumSpec tag)
+def semanticAction47 : List Runtime.Span → arrowsRight (semT' (.NT (⟨14, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨45, of_decide_eq_true rfl⟩, Symbol.NT ⟨15, of_decide_eq_true rfl⟩, Symbol.T ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.T ⟨13, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) (_ : Unit) (tag : String) (_ : Unit) => (.enumSpec tag)
 
-def semanticAction48 : arrowsRight (semT' (.NT (⟨15, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨16, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (())
+def semanticAction48 : List Runtime.Span → arrowsRight (semT' (.NT (⟨15, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨16, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (())
 
-def semanticAction49 : arrowsRight (semT' (.NT (⟨15, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨15, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨16, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) (_ : Unit) => (())
+def semanticAction49 : List Runtime.Span → arrowsRight (semT' (.NT (⟨15, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨15, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨16, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) (_ : Unit) => (())
 
-def semanticAction50 : arrowsRight (semT' (.NT (⟨16, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : String) => (())
+def semanticAction50 : List Runtime.Span → arrowsRight (semT' (.NT (⟨16, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : String) => (())
 
-def semanticAction51 : arrowsRight (semT' (.NT (⟨16, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨45, of_decide_eq_true rfl⟩, Symbol.T ⟨74, of_decide_eq_true rfl⟩, Symbol.T ⟨36, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Expr) (_ : Unit) (_ : String) => (())
+def semanticAction51 : List Runtime.Span → arrowsRight (semT' (.NT (⟨16, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨45, of_decide_eq_true rfl⟩, Symbol.T ⟨74, of_decide_eq_true rfl⟩, Symbol.T ⟨36, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Expr) (_ : Unit) (_ : String) => (())
 
-def semanticAction52 : arrowsRight (semT' (.NT (⟨17, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨18, of_decide_eq_true rfl⟩].map semT') :=
-  fun (id : InitDeclarator) => ([id])
+def semanticAction52 : List Runtime.Span → arrowsRight (semT' (.NT (⟨17, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨18, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (id : InitDeclarator) => ([id])
 
-def semanticAction53 : arrowsRight (semT' (.NT (⟨17, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨17, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨18, of_decide_eq_true rfl⟩].map semT') :=
-  fun (rest : List InitDeclarator) (_ : Unit) (id : InitDeclarator) => (id :: rest)
+def semanticAction53 : List Runtime.Span → arrowsRight (semT' (.NT (⟨17, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨17, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨18, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (rest : List InitDeclarator) (_ : Unit) (id : InitDeclarator) => (id :: rest)
 
-def semanticAction54 : arrowsRight (semT' (.NT (⟨18, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨19, of_decide_eq_true rfl⟩].map semT') :=
-  fun (d : Declarator) => (InitDeclarator.mk d none)
+def semanticAction54 : List Runtime.Span → arrowsRight (semT' (.NT (⟨18, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨19, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (d : Declarator) => (InitDeclarator.mk d none)
 
-def semanticAction55 : arrowsRight (semT' (.NT (⟨18, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨74, of_decide_eq_true rfl⟩, Symbol.NT ⟨19, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) (_ : Unit) (d : Declarator) => (InitDeclarator.mk d (some e))
+def semanticAction55 : List Runtime.Span → arrowsRight (semT' (.NT (⟨18, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨74, of_decide_eq_true rfl⟩, Symbol.NT ⟨19, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) (_ : Unit) (d : Declarator) => (InitDeclarator.mk d (some e))
 
-def semanticAction56 : arrowsRight (semT' (.NT (⟨19, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨20, of_decide_eq_true rfl⟩].map semT') :=
-  fun (d : Declarator) => (d)
+def semanticAction56 : List Runtime.Span → arrowsRight (semT' (.NT (⟨19, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨20, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (d : Declarator) => (d)
 
-def semanticAction57 : arrowsRight (semT' (.NT (⟨19, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨19, of_decide_eq_true rfl⟩, Symbol.T ⟨51, of_decide_eq_true rfl⟩].map semT') :=
-  fun (d : Declarator) (_ : Unit) => (Declarator.pointer d)
+def semanticAction57 : List Runtime.Span → arrowsRight (semT' (.NT (⟨19, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨19, of_decide_eq_true rfl⟩, Symbol.T ⟨51, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (d : Declarator) (_ : Unit) => (Declarator.pointer d)
 
-def semanticAction58 : arrowsRight (semT' (.NT (⟨20, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩].map semT') :=
-  fun (name : String) => (Declarator.name name)
+def semanticAction58 : List Runtime.Span → arrowsRight (semT' (.NT (⟨20, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (name : String) => (Declarator.name name)
 
-def semanticAction59 : arrowsRight (semT' (.NT (⟨20, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨19, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (d : Declarator) (_ : Unit) => (Declarator.paren d)
+def semanticAction59 : List Runtime.Span → arrowsRight (semT' (.NT (⟨20, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨19, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (d : Declarator) (_ : Unit) => (Declarator.paren d)
 
-def semanticAction60 : arrowsRight (semT' (.NT (⟨20, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨41, of_decide_eq_true rfl⟩, Symbol.T ⟨40, of_decide_eq_true rfl⟩, Symbol.NT ⟨20, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) (d : Declarator) => (Declarator.array d none)
+def semanticAction60 : List Runtime.Span → arrowsRight (semT' (.NT (⟨20, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨41, of_decide_eq_true rfl⟩, Symbol.T ⟨40, of_decide_eq_true rfl⟩, Symbol.NT ⟨20, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) (d : Declarator) => (Declarator.array d none)
 
-def semanticAction61 : arrowsRight (semT' (.NT (⟨20, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨41, of_decide_eq_true rfl⟩, Symbol.NT ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨40, of_decide_eq_true rfl⟩, Symbol.NT ⟨20, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (e : Expr) (_ : Unit) (d : Declarator) => (Declarator.array d (some e))
+def semanticAction61 : List Runtime.Span → arrowsRight (semT' (.NT (⟨20, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨41, of_decide_eq_true rfl⟩, Symbol.NT ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨40, of_decide_eq_true rfl⟩, Symbol.NT ⟨20, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (e : Expr) (_ : Unit) (d : Declarator) => (Declarator.array d (some e))
 
-def semanticAction62 : arrowsRight (semT' (.NT (⟨20, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.NT ⟨20, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) (d : Declarator) => (Declarator.func d [])
+def semanticAction62 : List Runtime.Span → arrowsRight (semT' (.NT (⟨20, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.NT ⟨20, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) (d : Declarator) => (Declarator.func d [])
 
-def semanticAction63 : arrowsRight (semT' (.NT (⟨20, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨21, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.NT ⟨20, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (ps : List Param) (_ : Unit) (d : Declarator) => (Declarator.func d ps)
+def semanticAction63 : List Runtime.Span → arrowsRight (semT' (.NT (⟨20, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨21, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.NT ⟨20, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (ps : List Param) (_ : Unit) (d : Declarator) => (Declarator.func d ps)
 
-def semanticAction64 : arrowsRight (semT' (.NT (⟨21, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨22, of_decide_eq_true rfl⟩].map semT') :=
-  fun (p : Param) => ([p])
+def semanticAction64 : List Runtime.Span → arrowsRight (semT' (.NT (⟨21, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨22, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (p : Param) => ([p])
 
-def semanticAction65 : arrowsRight (semT' (.NT (⟨21, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨21, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨22, of_decide_eq_true rfl⟩].map semT') :=
-  fun (rest : List Param) (_ : Unit) (p : Param) => (p :: rest)
+def semanticAction65 : List Runtime.Span → arrowsRight (semT' (.NT (⟨21, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨21, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨22, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (rest : List Param) (_ : Unit) (p : Param) => (p :: rest)
 
-def semanticAction66 : arrowsRight (semT' (.NT (⟨21, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨73, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨22, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) (p : Param) => ([p, Param.ellipsis])
+def semanticAction66 : List Runtime.Span → arrowsRight (semT' (.NT (⟨21, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨73, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨22, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) (p : Param) => ([p, Param.ellipsis])
 
-def semanticAction67 : arrowsRight (semT' (.NT (⟨22, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨19, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
-  fun (d : Declarator) (specs : List TypeSpec) => (Param.mk specs (some d))
+def semanticAction67 : List Runtime.Span → arrowsRight (semT' (.NT (⟨22, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨19, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (d : Declarator) (specs : List TypeSpec) => (Param.mk specs (some d))
 
-def semanticAction68 : arrowsRight (semT' (.NT (⟨22, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
-  fun (specs : List TypeSpec) => (Param.mk specs none)
+def semanticAction68 : List Runtime.Span → arrowsRight (semT' (.NT (⟨22, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (specs : List TypeSpec) => (Param.mk specs none)
 
-def semanticAction69 : arrowsRight (semT' (.NT (⟨23, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
-  fun (specs : List TypeSpec) => (CTypeName.mk specs (0 : Nat))
+def semanticAction69 : List Runtime.Span → arrowsRight (semT' (.NT (⟨23, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (specs : List TypeSpec) => (CTypeName.mk specs (0 : Nat))
 
-def semanticAction70 : arrowsRight (semT' (.NT (⟨23, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨24, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
-  fun (p : Nat) (specs : List TypeSpec) => (CTypeName.mk specs p)
+def semanticAction70 : List Runtime.Span → arrowsRight (semT' (.NT (⟨23, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨24, of_decide_eq_true rfl⟩, Symbol.NT ⟨5, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (p : Nat) (specs : List TypeSpec) => (CTypeName.mk specs p)
 
-def semanticAction71 : arrowsRight (semT' (.NT (⟨24, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨51, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => ((1 : Nat))
+def semanticAction71 : List Runtime.Span → arrowsRight (semT' (.NT (⟨24, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨51, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => ((1 : Nat))
 
-def semanticAction72 : arrowsRight (semT' (.NT (⟨24, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨24, of_decide_eq_true rfl⟩, Symbol.T ⟨51, of_decide_eq_true rfl⟩].map semT') :=
-  fun (p : Nat) (_ : Unit) => (p + 1)
+def semanticAction72 : List Runtime.Span → arrowsRight (semT' (.NT (⟨24, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨24, of_decide_eq_true rfl⟩, Symbol.T ⟨51, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (p : Nat) (_ : Unit) => (p + 1)
 
-def semanticAction73 : arrowsRight (semT' (.NT (⟨25, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩].map semT') :=
-  fun (name : String) => (Expr.ident name)
+def semanticAction73 : List Runtime.Span → arrowsRight (semT' (.NT (⟨25, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (name : String) => (Expr.ident name)
 
-def semanticAction74 : arrowsRight (semT' (.NT (⟨25, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨38, of_decide_eq_true rfl⟩].map semT') :=
-  fun (value : String) => (Expr.constant value)
+def semanticAction74 : List Runtime.Span → arrowsRight (semT' (.NT (⟨25, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨38, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (value : String) => (Expr.constant value)
 
-def semanticAction75 : arrowsRight (semT' (.NT (⟨25, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨39, of_decide_eq_true rfl⟩].map semT') :=
-  fun (value : String) => (Expr.stringLit value)
+def semanticAction75 : List Runtime.Span → arrowsRight (semT' (.NT (⟨25, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨39, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (value : String) => (Expr.stringLit value)
 
-def semanticAction76 : arrowsRight (semT' (.NT (⟨25, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (e : Expr) (_ : Unit) => (Expr.paren e)
+def semanticAction76 : List Runtime.Span → arrowsRight (semT' (.NT (⟨25, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (e : Expr) (_ : Unit) => (Expr.paren e)
 
-def semanticAction77 : arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨25, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction77 : List Runtime.Span → arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨25, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction78 : arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨41, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨40, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (i : Expr) (_ : Unit) (e : Expr) => (Expr.index e i)
+def semanticAction78 : List Runtime.Span → arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨41, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨40, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (i : Expr) (_ : Unit) (e : Expr) => (Expr.index e i)
 
-def semanticAction79 : arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) (e : Expr) => (Expr.call e [])
+def semanticAction79 : List Runtime.Span → arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) (e : Expr) => (Expr.call e [])
 
-def semanticAction80 : arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨27, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (args : List Expr) (_ : Unit) (e : Expr) => (Expr.call e args)
+def semanticAction80 : List Runtime.Span → arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨27, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (args : List Expr) (_ : Unit) (e : Expr) => (Expr.call e args)
 
-def semanticAction81 : arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.T ⟨46, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
-  fun (field : String) (_ : Unit) (e : Expr) => (Expr.field e field)
+def semanticAction81 : List Runtime.Span → arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.T ⟨46, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (field : String) (_ : Unit) (e : Expr) => (Expr.field e field)
 
-def semanticAction82 : arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.T ⟨47, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
-  fun (field : String) (_ : Unit) (e : Expr) => (Expr.arrow e field)
+def semanticAction82 : List Runtime.Span → arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.T ⟨47, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (field : String) (_ : Unit) (e : Expr) => (Expr.arrow e field)
 
-def semanticAction83 : arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨48, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (e : Expr) => (Expr.postInc e)
+def semanticAction83 : List Runtime.Span → arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨48, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (e : Expr) => (Expr.postInc e)
 
-def semanticAction84 : arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨49, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (e : Expr) => (Expr.postDec e)
+def semanticAction84 : List Runtime.Span → arrowsRight (semT' (.NT (⟨26, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨49, of_decide_eq_true rfl⟩, Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (e : Expr) => (Expr.postDec e)
 
-def semanticAction85 : arrowsRight (semT' (.NT (⟨27, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨42, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => ([e])
+def semanticAction85 : List Runtime.Span → arrowsRight (semT' (.NT (⟨27, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨42, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => ([e])
 
-def semanticAction86 : arrowsRight (semT' (.NT (⟨27, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨27, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨42, of_decide_eq_true rfl⟩].map semT') :=
-  fun (rest : List Expr) (_ : Unit) (e : Expr) => (e :: rest)
+def semanticAction86 : List Runtime.Span → arrowsRight (semT' (.NT (⟨27, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨27, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨42, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (rest : List Expr) (_ : Unit) (e : Expr) => (e :: rest)
 
-def semanticAction87 : arrowsRight (semT' (.NT (⟨28, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction87 : List Runtime.Span → arrowsRight (semT' (.NT (⟨28, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨26, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction88 : arrowsRight (semT' (.NT (⟨28, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨28, of_decide_eq_true rfl⟩, Symbol.T ⟨48, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) (_ : Unit) => (Expr.preInc e)
+def semanticAction88 : List Runtime.Span → arrowsRight (semT' (.NT (⟨28, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨28, of_decide_eq_true rfl⟩, Symbol.T ⟨48, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) (_ : Unit) => (Expr.preInc e)
 
-def semanticAction89 : arrowsRight (semT' (.NT (⟨28, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨28, of_decide_eq_true rfl⟩, Symbol.T ⟨49, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) (_ : Unit) => (Expr.preDec e)
+def semanticAction89 : List Runtime.Span → arrowsRight (semT' (.NT (⟨28, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨28, of_decide_eq_true rfl⟩, Symbol.T ⟨49, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) (_ : Unit) => (Expr.preDec e)
 
-def semanticAction90 : arrowsRight (semT' (.NT (⟨28, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨30, of_decide_eq_true rfl⟩, Symbol.NT ⟨29, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) (op : UnaryOp) => (Expr.unary op e)
+def semanticAction90 : List Runtime.Span → arrowsRight (semT' (.NT (⟨28, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨30, of_decide_eq_true rfl⟩, Symbol.NT ⟨29, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) (op : UnaryOp) => (Expr.unary op e)
 
-def semanticAction91 : arrowsRight (semT' (.NT (⟨28, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨28, of_decide_eq_true rfl⟩, Symbol.T ⟨35, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) (_ : Unit) => (Expr.sizeofExpr e)
+def semanticAction91 : List Runtime.Span → arrowsRight (semT' (.NT (⟨28, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨28, of_decide_eq_true rfl⟩, Symbol.T ⟨35, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) (_ : Unit) => (Expr.sizeofExpr e)
 
-def semanticAction92 : arrowsRight (semT' (.NT (⟨28, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨23, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨35, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (t : CTypeName) (_ : Unit) (_ : Unit) => (Expr.sizeofType t)
+def semanticAction92 : List Runtime.Span → arrowsRight (semT' (.NT (⟨28, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨23, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨35, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (t : CTypeName) (_ : Unit) (_ : Unit) => (Expr.sizeofType t)
 
-def semanticAction93 : arrowsRight (semT' (.NT (⟨29, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨50, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.addr)
+def semanticAction93 : List Runtime.Span → arrowsRight (semT' (.NT (⟨29, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨50, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.addr)
 
-def semanticAction94 : arrowsRight (semT' (.NT (⟨29, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨51, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.deref)
+def semanticAction94 : List Runtime.Span → arrowsRight (semT' (.NT (⟨29, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨51, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.deref)
 
-def semanticAction95 : arrowsRight (semT' (.NT (⟨29, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨52, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.plus)
+def semanticAction95 : List Runtime.Span → arrowsRight (semT' (.NT (⟨29, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨52, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.plus)
 
-def semanticAction96 : arrowsRight (semT' (.NT (⟨29, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨53, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.minus)
+def semanticAction96 : List Runtime.Span → arrowsRight (semT' (.NT (⟨29, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨53, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.minus)
 
-def semanticAction97 : arrowsRight (semT' (.NT (⟨29, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨54, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.bnot)
+def semanticAction97 : List Runtime.Span → arrowsRight (semT' (.NT (⟨29, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨54, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.bnot)
 
-def semanticAction98 : arrowsRight (semT' (.NT (⟨29, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨55, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.lnot)
+def semanticAction98 : List Runtime.Span → arrowsRight (semT' (.NT (⟨29, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨55, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.lnot)
 
-def semanticAction99 : arrowsRight (semT' (.NT (⟨30, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨28, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction99 : List Runtime.Span → arrowsRight (semT' (.NT (⟨30, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨28, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction100 : arrowsRight (semT' (.NT (⟨30, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨30, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨23, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) (_ : Unit) (t : CTypeName) (_ : Unit) => (Expr.cast t e)
+def semanticAction100 : List Runtime.Span → arrowsRight (semT' (.NT (⟨30, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨30, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨23, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) (_ : Unit) (t : CTypeName) (_ : Unit) => (Expr.cast t e)
 
-def semanticAction101 : arrowsRight (semT' (.NT (⟨31, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨30, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction101 : List Runtime.Span → arrowsRight (semT' (.NT (⟨31, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨30, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction102 : arrowsRight (semT' (.NT (⟨31, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨30, of_decide_eq_true rfl⟩, Symbol.T ⟨51, of_decide_eq_true rfl⟩, Symbol.NT ⟨31, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "*" l r)
+def semanticAction102 : List Runtime.Span → arrowsRight (semT' (.NT (⟨31, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨30, of_decide_eq_true rfl⟩, Symbol.T ⟨51, of_decide_eq_true rfl⟩, Symbol.NT ⟨31, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "*" l r)
 
-def semanticAction103 : arrowsRight (semT' (.NT (⟨31, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨30, of_decide_eq_true rfl⟩, Symbol.T ⟨56, of_decide_eq_true rfl⟩, Symbol.NT ⟨31, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "/" l r)
+def semanticAction103 : List Runtime.Span → arrowsRight (semT' (.NT (⟨31, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨30, of_decide_eq_true rfl⟩, Symbol.T ⟨56, of_decide_eq_true rfl⟩, Symbol.NT ⟨31, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "/" l r)
 
-def semanticAction104 : arrowsRight (semT' (.NT (⟨31, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨30, of_decide_eq_true rfl⟩, Symbol.T ⟨57, of_decide_eq_true rfl⟩, Symbol.NT ⟨31, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "%" l r)
+def semanticAction104 : List Runtime.Span → arrowsRight (semT' (.NT (⟨31, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨30, of_decide_eq_true rfl⟩, Symbol.T ⟨57, of_decide_eq_true rfl⟩, Symbol.NT ⟨31, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "%" l r)
 
-def semanticAction105 : arrowsRight (semT' (.NT (⟨32, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨31, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction105 : List Runtime.Span → arrowsRight (semT' (.NT (⟨32, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨31, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction106 : arrowsRight (semT' (.NT (⟨32, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨31, of_decide_eq_true rfl⟩, Symbol.T ⟨52, of_decide_eq_true rfl⟩, Symbol.NT ⟨32, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "+" l r)
+def semanticAction106 : List Runtime.Span → arrowsRight (semT' (.NT (⟨32, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨31, of_decide_eq_true rfl⟩, Symbol.T ⟨52, of_decide_eq_true rfl⟩, Symbol.NT ⟨32, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "+" l r)
 
-def semanticAction107 : arrowsRight (semT' (.NT (⟨32, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨31, of_decide_eq_true rfl⟩, Symbol.T ⟨53, of_decide_eq_true rfl⟩, Symbol.NT ⟨32, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "-" l r)
+def semanticAction107 : List Runtime.Span → arrowsRight (semT' (.NT (⟨32, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨31, of_decide_eq_true rfl⟩, Symbol.T ⟨53, of_decide_eq_true rfl⟩, Symbol.NT ⟨32, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "-" l r)
 
-def semanticAction108 : arrowsRight (semT' (.NT (⟨33, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨32, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction108 : List Runtime.Span → arrowsRight (semT' (.NT (⟨33, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨32, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction109 : arrowsRight (semT' (.NT (⟨33, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨32, of_decide_eq_true rfl⟩, Symbol.T ⟨58, of_decide_eq_true rfl⟩, Symbol.NT ⟨33, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "<<" l r)
+def semanticAction109 : List Runtime.Span → arrowsRight (semT' (.NT (⟨33, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨32, of_decide_eq_true rfl⟩, Symbol.T ⟨58, of_decide_eq_true rfl⟩, Symbol.NT ⟨33, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "<<" l r)
 
-def semanticAction110 : arrowsRight (semT' (.NT (⟨33, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨32, of_decide_eq_true rfl⟩, Symbol.T ⟨59, of_decide_eq_true rfl⟩, Symbol.NT ⟨33, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop ">>" l r)
+def semanticAction110 : List Runtime.Span → arrowsRight (semT' (.NT (⟨33, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨32, of_decide_eq_true rfl⟩, Symbol.T ⟨59, of_decide_eq_true rfl⟩, Symbol.NT ⟨33, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop ">>" l r)
 
-def semanticAction111 : arrowsRight (semT' (.NT (⟨34, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨33, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction111 : List Runtime.Span → arrowsRight (semT' (.NT (⟨34, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨33, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction112 : arrowsRight (semT' (.NT (⟨34, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨33, of_decide_eq_true rfl⟩, Symbol.T ⟨60, of_decide_eq_true rfl⟩, Symbol.NT ⟨34, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "<" l r)
+def semanticAction112 : List Runtime.Span → arrowsRight (semT' (.NT (⟨34, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨33, of_decide_eq_true rfl⟩, Symbol.T ⟨60, of_decide_eq_true rfl⟩, Symbol.NT ⟨34, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "<" l r)
 
-def semanticAction113 : arrowsRight (semT' (.NT (⟨34, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨33, of_decide_eq_true rfl⟩, Symbol.T ⟨61, of_decide_eq_true rfl⟩, Symbol.NT ⟨34, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop ">" l r)
+def semanticAction113 : List Runtime.Span → arrowsRight (semT' (.NT (⟨34, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨33, of_decide_eq_true rfl⟩, Symbol.T ⟨61, of_decide_eq_true rfl⟩, Symbol.NT ⟨34, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop ">" l r)
 
-def semanticAction114 : arrowsRight (semT' (.NT (⟨34, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨33, of_decide_eq_true rfl⟩, Symbol.T ⟨62, of_decide_eq_true rfl⟩, Symbol.NT ⟨34, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "<=" l r)
+def semanticAction114 : List Runtime.Span → arrowsRight (semT' (.NT (⟨34, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨33, of_decide_eq_true rfl⟩, Symbol.T ⟨62, of_decide_eq_true rfl⟩, Symbol.NT ⟨34, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "<=" l r)
 
-def semanticAction115 : arrowsRight (semT' (.NT (⟨34, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨33, of_decide_eq_true rfl⟩, Symbol.T ⟨63, of_decide_eq_true rfl⟩, Symbol.NT ⟨34, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop ">=" l r)
+def semanticAction115 : List Runtime.Span → arrowsRight (semT' (.NT (⟨34, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨33, of_decide_eq_true rfl⟩, Symbol.T ⟨63, of_decide_eq_true rfl⟩, Symbol.NT ⟨34, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop ">=" l r)
 
-def semanticAction116 : arrowsRight (semT' (.NT (⟨35, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨34, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction116 : List Runtime.Span → arrowsRight (semT' (.NT (⟨35, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨34, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction117 : arrowsRight (semT' (.NT (⟨35, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨34, of_decide_eq_true rfl⟩, Symbol.T ⟨64, of_decide_eq_true rfl⟩, Symbol.NT ⟨35, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "==" l r)
+def semanticAction117 : List Runtime.Span → arrowsRight (semT' (.NT (⟨35, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨34, of_decide_eq_true rfl⟩, Symbol.T ⟨64, of_decide_eq_true rfl⟩, Symbol.NT ⟨35, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "==" l r)
 
-def semanticAction118 : arrowsRight (semT' (.NT (⟨35, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨34, of_decide_eq_true rfl⟩, Symbol.T ⟨65, of_decide_eq_true rfl⟩, Symbol.NT ⟨35, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "!=" l r)
+def semanticAction118 : List Runtime.Span → arrowsRight (semT' (.NT (⟨35, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨34, of_decide_eq_true rfl⟩, Symbol.T ⟨65, of_decide_eq_true rfl⟩, Symbol.NT ⟨35, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "!=" l r)
 
-def semanticAction119 : arrowsRight (semT' (.NT (⟨36, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨35, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction119 : List Runtime.Span → arrowsRight (semT' (.NT (⟨36, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨35, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction120 : arrowsRight (semT' (.NT (⟨36, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨35, of_decide_eq_true rfl⟩, Symbol.T ⟨50, of_decide_eq_true rfl⟩, Symbol.NT ⟨36, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "&" l r)
+def semanticAction120 : List Runtime.Span → arrowsRight (semT' (.NT (⟨36, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨35, of_decide_eq_true rfl⟩, Symbol.T ⟨50, of_decide_eq_true rfl⟩, Symbol.NT ⟨36, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "&" l r)
 
-def semanticAction121 : arrowsRight (semT' (.NT (⟨37, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨36, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction121 : List Runtime.Span → arrowsRight (semT' (.NT (⟨37, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨36, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction122 : arrowsRight (semT' (.NT (⟨37, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨36, of_decide_eq_true rfl⟩, Symbol.T ⟨66, of_decide_eq_true rfl⟩, Symbol.NT ⟨37, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "^" l r)
+def semanticAction122 : List Runtime.Span → arrowsRight (semT' (.NT (⟨37, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨36, of_decide_eq_true rfl⟩, Symbol.T ⟨66, of_decide_eq_true rfl⟩, Symbol.NT ⟨37, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "^" l r)
 
-def semanticAction123 : arrowsRight (semT' (.NT (⟨38, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨37, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction123 : List Runtime.Span → arrowsRight (semT' (.NT (⟨38, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨37, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction124 : arrowsRight (semT' (.NT (⟨38, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨37, of_decide_eq_true rfl⟩, Symbol.T ⟨67, of_decide_eq_true rfl⟩, Symbol.NT ⟨38, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "|" l r)
+def semanticAction124 : List Runtime.Span → arrowsRight (semT' (.NT (⟨38, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨37, of_decide_eq_true rfl⟩, Symbol.T ⟨67, of_decide_eq_true rfl⟩, Symbol.NT ⟨38, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "|" l r)
 
-def semanticAction125 : arrowsRight (semT' (.NT (⟨39, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨38, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction125 : List Runtime.Span → arrowsRight (semT' (.NT (⟨39, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨38, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction126 : arrowsRight (semT' (.NT (⟨39, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨38, of_decide_eq_true rfl⟩, Symbol.T ⟨68, of_decide_eq_true rfl⟩, Symbol.NT ⟨39, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "&&" l r)
+def semanticAction126 : List Runtime.Span → arrowsRight (semT' (.NT (⟨39, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨38, of_decide_eq_true rfl⟩, Symbol.T ⟨68, of_decide_eq_true rfl⟩, Symbol.NT ⟨39, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "&&" l r)
 
-def semanticAction127 : arrowsRight (semT' (.NT (⟨40, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨39, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction127 : List Runtime.Span → arrowsRight (semT' (.NT (⟨40, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨39, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction128 : arrowsRight (semT' (.NT (⟨40, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨39, of_decide_eq_true rfl⟩, Symbol.T ⟨69, of_decide_eq_true rfl⟩, Symbol.NT ⟨40, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "||" l r)
+def semanticAction128 : List Runtime.Span → arrowsRight (semT' (.NT (⟨40, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨39, of_decide_eq_true rfl⟩, Symbol.T ⟨69, of_decide_eq_true rfl⟩, Symbol.NT ⟨40, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.binop "||" l r)
 
-def semanticAction129 : arrowsRight (semT' (.NT (⟨41, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨40, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction129 : List Runtime.Span → arrowsRight (semT' (.NT (⟨41, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨40, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction130 : arrowsRight (semT' (.NT (⟨41, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨41, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨70, of_decide_eq_true rfl⟩, Symbol.NT ⟨40, of_decide_eq_true rfl⟩].map semT') :=
-  fun (f : Expr) (_ : Unit) (t : Expr) (_ : Unit) (c : Expr) => (Expr.cond c t f)
+def semanticAction130 : List Runtime.Span → arrowsRight (semT' (.NT (⟨41, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨41, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨70, of_decide_eq_true rfl⟩, Symbol.NT ⟨40, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (f : Expr) (_ : Unit) (t : Expr) (_ : Unit) (c : Expr) => (Expr.cond c t f)
 
-def semanticAction131 : arrowsRight (semT' (.NT (⟨42, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨41, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction131 : List Runtime.Span → arrowsRight (semT' (.NT (⟨42, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨41, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction132 : arrowsRight (semT' (.NT (⟨42, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨42, of_decide_eq_true rfl⟩, Symbol.NT ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨28, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (op : AssignOp) (l : Expr) => (Expr.assign op l r)
+def semanticAction132 : List Runtime.Span → arrowsRight (semT' (.NT (⟨42, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨42, of_decide_eq_true rfl⟩, Symbol.NT ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨28, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (op : AssignOp) (l : Expr) => (Expr.assign op l r)
 
-def semanticAction133 : arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨74, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.eq)
+def semanticAction133 : List Runtime.Span → arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨74, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.eq)
 
-def semanticAction134 : arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨75, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.mulEq)
+def semanticAction134 : List Runtime.Span → arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨75, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.mulEq)
 
-def semanticAction135 : arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨76, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.divEq)
+def semanticAction135 : List Runtime.Span → arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨76, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.divEq)
 
-def semanticAction136 : arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨77, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.modEq)
+def semanticAction136 : List Runtime.Span → arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨77, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.modEq)
 
-def semanticAction137 : arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨78, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.addEq)
+def semanticAction137 : List Runtime.Span → arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨78, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.addEq)
 
-def semanticAction138 : arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨79, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.subEq)
+def semanticAction138 : List Runtime.Span → arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨79, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.subEq)
 
-def semanticAction139 : arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨80, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.shlEq)
+def semanticAction139 : List Runtime.Span → arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨80, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.shlEq)
 
-def semanticAction140 : arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨81, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.shrEq)
+def semanticAction140 : List Runtime.Span → arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨81, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.shrEq)
 
-def semanticAction141 : arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨82, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.andEq)
+def semanticAction141 : List Runtime.Span → arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨82, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.andEq)
 
-def semanticAction142 : arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨83, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.xorEq)
+def semanticAction142 : List Runtime.Span → arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨83, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.xorEq)
 
-def semanticAction143 : arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨84, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (.orEq)
+def semanticAction143 : List Runtime.Span → arrowsRight (semT' (.NT (⟨43, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨84, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (.orEq)
 
-def semanticAction144 : arrowsRight (semT' (.NT (⟨44, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨42, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction144 : List Runtime.Span → arrowsRight (semT' (.NT (⟨44, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨42, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction145 : arrowsRight (semT' (.NT (⟨44, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩].map semT') :=
-  fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.comma l r)
+def semanticAction145 : List Runtime.Span → arrowsRight (semT' (.NT (⟨44, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨85, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (r : Expr) (_ : Unit) (l : Expr) => (Expr.comma l r)
 
-def semanticAction146 : arrowsRight (semT' (.NT (⟨45, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨41, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (e)
+def semanticAction146 : List Runtime.Span → arrowsRight (semT' (.NT (⟨45, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨41, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (e)
 
-def semanticAction147 : arrowsRight (semT' (.NT (⟨46, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) => (s)
+def semanticAction147 : List Runtime.Span → arrowsRight (semT' (.NT (⟨46, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) => (s)
 
-def semanticAction148 : arrowsRight (semT' (.NT (⟨46, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) => (s)
+def semanticAction148 : List Runtime.Span → arrowsRight (semT' (.NT (⟨46, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) => (s)
 
-def semanticAction149 : arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨49, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) => (s)
+def semanticAction149 : List Runtime.Span → arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨49, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) => (s)
 
-def semanticAction150 : arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨52, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) => (s)
+def semanticAction150 : List Runtime.Span → arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨52, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) => (s)
 
-def semanticAction151 : arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨54, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) => (s)
+def semanticAction151 : List Runtime.Span → arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨54, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) => (s)
 
-def semanticAction152 : arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.T ⟨36, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) (_ : Unit) (label : String) => (Stmt.labeled label s)
+def semanticAction152 : List Runtime.Span → arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.T ⟨36, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) (_ : Unit) (label : String) => (Stmt.labeled label s)
 
-def semanticAction153 : arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.NT ⟨45, of_decide_eq_true rfl⟩, Symbol.T ⟨23, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) (_ : Unit) (e : Expr) (_ : Unit) => (Stmt.case e s)
+def semanticAction153 : List Runtime.Span → arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.NT ⟨45, of_decide_eq_true rfl⟩, Symbol.T ⟨23, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) (_ : Unit) (e : Expr) (_ : Unit) => (Stmt.case e s)
 
-def semanticAction154 : arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.T ⟨24, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) (_ : Unit) (_ : Unit) => (Stmt.default s)
+def semanticAction154 : List Runtime.Span → arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.T ⟨24, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) (_ : Unit) (_ : Unit) => (Stmt.default s)
 
-def semanticAction155 : arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨26, of_decide_eq_true rfl⟩, Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨25, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Stmt) (_ : Unit) (t : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.ifElse c t e)
+def semanticAction155 : List Runtime.Span → arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨26, of_decide_eq_true rfl⟩, Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨25, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Stmt) (_ : Unit) (t : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.ifElse c t e)
 
-def semanticAction156 : arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨27, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.switch c s)
+def semanticAction156 : List Runtime.Span → arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨27, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.switch c s)
 
-def semanticAction157 : arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨28, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.whileDo c s)
+def semanticAction157 : List Runtime.Span → arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨28, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.whileDo c s)
 
-def semanticAction158 : arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨28, of_decide_eq_true rfl⟩, Symbol.NT ⟨46, of_decide_eq_true rfl⟩, Symbol.T ⟨29, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) (s : Stmt) (_ : Unit) => (Stmt.doWhile s c)
+def semanticAction158 : List Runtime.Span → arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨28, of_decide_eq_true rfl⟩, Symbol.NT ⟨46, of_decide_eq_true rfl⟩, Symbol.T ⟨29, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) (s : Stmt) (_ : Unit) => (Stmt.doWhile s c)
 
-def semanticAction159 : arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨53, of_decide_eq_true rfl⟩, Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨53, of_decide_eq_true rfl⟩, Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨53, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨30, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) (_ : Unit) (step : Option Expr) (_ : Unit) (c : Option Expr) (_ : Unit) (i : Option Expr) (_ : Unit) (_ : Unit) => (Stmt.forLoop i c step s)
+def semanticAction159 : List Runtime.Span → arrowsRight (semT' (.NT (⟨47, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨53, of_decide_eq_true rfl⟩, Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨53, of_decide_eq_true rfl⟩, Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨53, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨30, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) (_ : Unit) (step : Option Expr) (_ : Unit) (c : Option Expr) (_ : Unit) (i : Option Expr) (_ : Unit) (_ : Unit) => (Stmt.forLoop i c step s)
 
-def semanticAction160 : arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.T ⟨36, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) (_ : Unit) (label : String) => (Stmt.labeled label s)
+def semanticAction160 : List Runtime.Span → arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.T ⟨36, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) (_ : Unit) (label : String) => (Stmt.labeled label s)
 
-def semanticAction161 : arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.NT ⟨45, of_decide_eq_true rfl⟩, Symbol.T ⟨23, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) (_ : Unit) (e : Expr) (_ : Unit) => (Stmt.case e s)
+def semanticAction161 : List Runtime.Span → arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.NT ⟨45, of_decide_eq_true rfl⟩, Symbol.T ⟨23, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) (_ : Unit) (e : Expr) (_ : Unit) => (Stmt.case e s)
 
-def semanticAction162 : arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.T ⟨24, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) (_ : Unit) (_ : Unit) => (Stmt.default s)
+def semanticAction162 : List Runtime.Span → arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨71, of_decide_eq_true rfl⟩, Symbol.T ⟨24, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) (_ : Unit) (_ : Unit) => (Stmt.default s)
 
-def semanticAction163 : arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨46, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨25, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.ifThen c s)
+def semanticAction163 : List Runtime.Span → arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨46, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨25, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.ifThen c s)
 
-def semanticAction164 : arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨26, of_decide_eq_true rfl⟩, Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨25, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Stmt) (_ : Unit) (t : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.ifElse c t e)
+def semanticAction164 : List Runtime.Span → arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨26, of_decide_eq_true rfl⟩, Symbol.NT ⟨47, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨25, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Stmt) (_ : Unit) (t : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.ifElse c t e)
 
-def semanticAction165 : arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨27, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.switch c s)
+def semanticAction165 : List Runtime.Span → arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨27, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.switch c s)
 
-def semanticAction166 : arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨28, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.whileDo c s)
+def semanticAction166 : List Runtime.Span → arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨28, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) (_ : Unit) (c : Expr) (_ : Unit) (_ : Unit) => (Stmt.whileDo c s)
 
-def semanticAction167 : arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨53, of_decide_eq_true rfl⟩, Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨53, of_decide_eq_true rfl⟩, Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨53, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨30, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) (_ : Unit) (step : Option Expr) (_ : Unit) (c : Option Expr) (_ : Unit) (i : Option Expr) (_ : Unit) (_ : Unit) => (Stmt.forLoop i c step s)
+def semanticAction167 : List Runtime.Span → arrowsRight (semT' (.NT (⟨48, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨48, of_decide_eq_true rfl⟩, Symbol.T ⟨43, of_decide_eq_true rfl⟩, Symbol.NT ⟨53, of_decide_eq_true rfl⟩, Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨53, of_decide_eq_true rfl⟩, Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨53, of_decide_eq_true rfl⟩, Symbol.T ⟨42, of_decide_eq_true rfl⟩, Symbol.T ⟨30, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) (_ : Unit) (step : Option Expr) (_ : Unit) (c : Option Expr) (_ : Unit) (i : Option Expr) (_ : Unit) (_ : Unit) => (Stmt.forLoop i c step s)
 
-def semanticAction168 : arrowsRight (semT' (.NT (⟨49, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨45, of_decide_eq_true rfl⟩, Symbol.T ⟨44, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) => (Stmt.compound [])
+def semanticAction168 : List Runtime.Span → arrowsRight (semT' (.NT (⟨49, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨45, of_decide_eq_true rfl⟩, Symbol.T ⟨44, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) => (Stmt.compound [])
 
-def semanticAction169 : arrowsRight (semT' (.NT (⟨49, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨45, of_decide_eq_true rfl⟩, Symbol.NT ⟨50, of_decide_eq_true rfl⟩, Symbol.T ⟨44, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (items : List BlockItem) (_ : Unit) => (Stmt.compound items)
+def semanticAction169 : List Runtime.Span → arrowsRight (semT' (.NT (⟨49, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨45, of_decide_eq_true rfl⟩, Symbol.NT ⟨50, of_decide_eq_true rfl⟩, Symbol.T ⟨44, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (items : List BlockItem) (_ : Unit) => (Stmt.compound items)
 
-def semanticAction170 : arrowsRight (semT' (.NT (⟨50, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨51, of_decide_eq_true rfl⟩].map semT') :=
-  fun (i : BlockItem) => ([i])
+def semanticAction170 : List Runtime.Span → arrowsRight (semT' (.NT (⟨50, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨51, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (i : BlockItem) => ([i])
 
-def semanticAction171 : arrowsRight (semT' (.NT (⟨50, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨50, of_decide_eq_true rfl⟩, Symbol.NT ⟨51, of_decide_eq_true rfl⟩].map semT') :=
-  fun (rest : List BlockItem) (i : BlockItem) => (i :: rest)
+def semanticAction171 : List Runtime.Span → arrowsRight (semT' (.NT (⟨50, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨50, of_decide_eq_true rfl⟩, Symbol.NT ⟨51, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (rest : List BlockItem) (i : BlockItem) => (i :: rest)
 
-def semanticAction172 : arrowsRight (semT' (.NT (⟨51, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨4, of_decide_eq_true rfl⟩].map semT') :=
-  fun (d : Declaration) => (BlockItem.decl d)
+def semanticAction172 : List Runtime.Span → arrowsRight (semT' (.NT (⟨51, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨4, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (d : Declaration) => (BlockItem.decl d)
 
-def semanticAction173 : arrowsRight (semT' (.NT (⟨51, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨46, of_decide_eq_true rfl⟩].map semT') :=
-  fun (s : Stmt) => (BlockItem.stmt s)
+def semanticAction173 : List Runtime.Span → arrowsRight (semT' (.NT (⟨51, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨46, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (s : Stmt) => (BlockItem.stmt s)
 
-def semanticAction174 : arrowsRight (semT' (.NT (⟨52, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) => (Stmt.expr none)
+def semanticAction174 : List Runtime.Span → arrowsRight (semT' (.NT (⟨52, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) => (Stmt.expr none)
 
-def semanticAction175 : arrowsRight (semT' (.NT (⟨52, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (e : Expr) => (Stmt.expr (some e))
+def semanticAction175 : List Runtime.Span → arrowsRight (semT' (.NT (⟨52, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (e : Expr) => (Stmt.expr (some e))
 
-def semanticAction176 : arrowsRight (semT' (.NT (⟨53, of_decide_eq_true rfl⟩ : NonTerminal))) ([].map semT') :=
-  ((none) : Option Expr)
+def semanticAction176 : List Runtime.Span → arrowsRight (semT' (.NT (⟨53, of_decide_eq_true rfl⟩ : NonTerminal))) ([].map semT') :=
+  fun (_ : List Runtime.Span) => ((none) : Option Expr)
 
-def semanticAction177 : arrowsRight (semT' (.NT (⟨53, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨44, of_decide_eq_true rfl⟩].map semT') :=
-  fun (e : Expr) => (some e)
+def semanticAction177 : List Runtime.Span → arrowsRight (semT' (.NT (⟨53, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.NT ⟨44, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (e : Expr) => (some e)
 
-def semanticAction178 : arrowsRight (semT' (.NT (⟨54, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.T ⟨31, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (label : String) (_ : Unit) => (Stmt.goto label)
+def semanticAction178 : List Runtime.Span → arrowsRight (semT' (.NT (⟨54, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.T ⟨36, of_decide_eq_true rfl⟩, Symbol.T ⟨31, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (label : String) (_ : Unit) => (Stmt.goto label)
 
-def semanticAction179 : arrowsRight (semT' (.NT (⟨54, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.T ⟨32, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) => (Stmt.continueStmt)
+def semanticAction179 : List Runtime.Span → arrowsRight (semT' (.NT (⟨54, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.T ⟨32, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) => (Stmt.continueStmt)
 
-def semanticAction180 : arrowsRight (semT' (.NT (⟨54, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.T ⟨33, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) => (Stmt.breakStmt)
+def semanticAction180 : List Runtime.Span → arrowsRight (semT' (.NT (⟨54, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.T ⟨33, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) => (Stmt.breakStmt)
 
-def semanticAction181 : arrowsRight (semT' (.NT (⟨54, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.T ⟨34, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (_ : Unit) => (Stmt.returnStmt none)
+def semanticAction181 : List Runtime.Span → arrowsRight (semT' (.NT (⟨54, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.T ⟨34, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (_ : Unit) => (Stmt.returnStmt none)
 
-def semanticAction182 : arrowsRight (semT' (.NT (⟨54, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨34, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) (e : Expr) (_ : Unit) => (Stmt.returnStmt (some e))
+def semanticAction182 : List Runtime.Span → arrowsRight (semT' (.NT (⟨54, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨72, of_decide_eq_true rfl⟩, Symbol.NT ⟨44, of_decide_eq_true rfl⟩, Symbol.T ⟨34, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) => fun (_ : Unit) (e : Expr) (_ : Unit) => (Stmt.returnStmt (some e))
 
-def semanticAction183 : arrowsRight (semT' (.NT (⟨55, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨87, of_decide_eq_true rfl⟩, Symbol.NT ⟨0, of_decide_eq_true rfl⟩].map semT') :=
-  fun (_ : Unit) x => x
+def semanticAction183 : List Runtime.Span → arrowsRight (semT' (.NT (⟨55, of_decide_eq_true rfl⟩ : NonTerminal))) ([Symbol.T ⟨87, of_decide_eq_true rfl⟩, Symbol.NT ⟨0, of_decide_eq_true rfl⟩].map semT') :=
+  fun (_ : List Runtime.Span) (_ : Unit) x => x
 
-def prodContents' : Production → (pr : NonTerminal × List (Symbol Terminal NonTerminal)) × arrowsRight (semT' (.NT pr.1)) (pr.2.map semT')
+def prodContents' : Production → (pr : NonTerminal × List (Symbol Terminal NonTerminal)) × (List Runtime.Span → arrowsRight (semT' (.NT pr.1)) (pr.2.map semT'))
   | ⟨0, _⟩ => box ((⟨0, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.NT ⟨1, of_decide_eq_true rfl⟩]) semanticAction0
   | ⟨1, _⟩ => box ((⟨1, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.NT ⟨2, of_decide_eq_true rfl⟩]) semanticAction1
   | ⟨2, _⟩ => box ((⟨1, of_decide_eq_true rfl⟩ : NonTerminal), [Symbol.NT ⟨1, of_decide_eq_true rfl⟩, Symbol.NT ⟨2, of_decide_eq_true rfl⟩]) semanticAction2
@@ -1392,7 +1396,7 @@ def prodLhs' : Production → NonTerminal :=
 def prodRhsRev' : Production → List (Symbol Terminal NonTerminal) :=
   fun p => (prodContents' p).1.2
 
-def prodAction' : (p : Production) → arrowsRight (semT' (.NT (prodLhs' p))) ((prodRhsRev' p).map semT') :=
+def prodAction' : (p : Production) → List Runtime.Span → arrowsRight (semT' (.NT (prodLhs' p))) ((prodRhsRev' p).map semT') :=
   fun p => (prodContents' p).2
 
 def tokenName' : Tok → String
@@ -1669,12 +1673,14 @@ def tokenSem' : (tok : Tok) → semT' (.T (tokenTerm' tok))
   prodLhs := prodLhs'
   prodRhsRev := prodRhsRev'
 
-instance grammarInst : Grammar := { sigInst with
+instance spanGrammarInst : SpanGrammar := { sigInst with
   semT := semT'
   prodAction := prodAction'
-  Token := Tok
+  Tok := Tok
   tokenTerm := tokenTerm'
   tokenSem := tokenSem' }
+
+instance grammarInst : Grammar := SpanGrammar.toGrammar (SG := spanGrammarInst)
 
 abbrev lastSymb' : NonInitState → Symbol Terminal NonTerminal
   | s => match s with
@@ -4107,1495 +4113,1495 @@ theorem completenessValidation : completeValidator (A := automatonInst) = true :
 
 theorem completeness : Complete := complete_of_completeValidator completenessValidation
 
-def toStream (input : List Tok) : Runtime.NatStream Tok :=
-  fun n => input.getD n .EOF
-def parse (input : List Tok) (logNSteps : Nat := 40) : Option TranslationUnit :=
+def toStream (input : List (Runtime.Positioned Tok)) : Runtime.NatStream (Runtime.Positioned Tok) :=
+  fun n => input.getD n ⟨.EOF, Runtime.Span.dummy⟩
+def parse (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 40) : Option TranslationUnit :=
   match Runtime.parse (S := Runtime.NatStream _) (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps with
-  | .Parsed r _ => some r
+  | .Parsed r _ => some (r ⟨0⟩).2
   | _ => none
 
-def refinementEncodeValue (s : Symbol Terminal NonTerminal) (v : semT' s) : C99Parser.VP :=
+def refinementEncodeValue (s : Symbol Terminal NonTerminal) (v : semT' s) : C99Parser.V :=
   (semTbl.getD (symIdx s) semDefault).2 v
 
 theorem refinementSemanticAgrees0 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨0, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 0 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨0, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 0 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨0, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨0, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨0, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees1 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨1, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 1 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨1, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 1 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨1, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨1, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨1, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees2 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨2, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 2 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨2, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 2 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨2, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨2, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨2, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees3 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨3, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 3 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨3, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 3 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨3, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨3, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨3, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees4 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨4, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 4 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨4, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 4 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨4, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨4, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨4, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees5 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨5, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 5 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨5, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 5 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨5, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨5, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨5, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees6 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨6, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 6 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨6, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 6 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨6, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨6, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨6, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees7 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨7, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 7 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨7, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 7 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨7, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨7, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨7, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees8 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨8, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 8 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨8, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 8 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨8, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨8, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
+          (values.apply (prodAction' (⟨8, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
 
 theorem refinementSemanticAgrees9 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨9, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 9 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨9, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 9 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨9, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨9, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨9, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees10 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨10, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 10 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨10, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 10 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨10, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨10, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨10, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees11 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨11, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 11 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨11, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 11 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨11, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨11, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨11, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees12 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨12, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 12 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨12, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 12 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨12, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨12, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨12, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees13 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨13, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 13 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨13, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 13 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨13, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨13, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨13, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees14 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨14, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 14 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨14, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 14 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨14, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨14, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨14, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees15 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨15, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 15 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨15, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 15 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨15, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨15, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨15, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees16 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨16, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 16 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨16, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 16 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨16, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨16, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨16, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees17 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨17, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 17 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨17, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 17 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨17, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨17, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨17, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees18 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨18, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 18 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨18, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 18 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨18, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨18, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨18, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees19 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨19, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 19 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨19, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 19 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨19, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨19, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨19, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees20 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨20, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 20 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨20, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 20 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨20, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨20, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨20, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees21 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨21, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 21 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨21, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 21 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨21, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨21, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨21, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees22 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨22, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 22 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨22, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 22 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨22, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨22, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨22, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees23 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨23, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 23 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨23, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 23 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨23, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨23, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨23, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees24 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨24, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 24 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨24, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 24 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨24, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨24, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨24, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees25 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨25, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 25 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨25, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 25 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨25, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨25, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨25, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees26 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨26, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 26 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨26, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 26 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨26, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨26, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨26, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees27 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨27, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 27 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨27, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 27 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨27, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨27, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨27, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees28 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨28, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 28 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨28, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 28 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨28, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨28, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨28, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees29 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨29, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 29 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨29, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 29 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨29, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨29, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨29, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees30 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨30, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 30 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨30, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 30 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨30, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨30, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨30, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees31 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨31, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 31 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨31, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 31 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨31, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨31, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨31, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees32 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨32, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 32 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨32, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 32 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨32, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨32, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨32, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees33 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨33, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 33 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨33, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 33 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨33, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨33, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨33, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees34 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨34, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 34 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨34, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 34 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨34, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨34, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨34, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees35 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨35, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 35 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨35, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 35 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨35, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨35, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨35, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees36 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨36, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 36 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨36, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 36 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨36, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨36, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
+          (values.apply (prodAction' (⟨36, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
 
 theorem refinementSemanticAgrees37 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨37, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 37 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨37, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 37 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨37, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨37, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
+          (values.apply (prodAction' (⟨37, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
 
 theorem refinementSemanticAgrees38 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨38, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 38 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨38, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 38 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨38, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨38, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨38, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees39 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨39, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 39 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨39, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 39 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨39, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨39, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨39, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees40 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨40, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 40 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨40, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 40 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨40, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨40, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨40, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees41 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨41, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 41 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨41, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 41 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨41, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨41, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨41, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees42 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨42, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 42 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨42, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 42 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨42, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨42, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨42, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees43 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨43, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 43 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨43, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 43 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨43, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨43, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨43, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees44 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨44, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 44 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨44, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 44 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨44, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨44, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨44, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees45 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨45, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 45 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨45, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 45 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨45, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨45, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨45, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees46 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨46, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 46 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨46, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 46 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨46, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨46, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
+          (values.apply (prodAction' (⟨46, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
 
 theorem refinementSemanticAgrees47 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨47, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 47 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨47, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 47 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨47, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨47, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
+          (values.apply (prodAction' (⟨47, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
 
 theorem refinementSemanticAgrees48 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨48, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 48 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨48, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 48 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨48, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨48, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨48, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees49 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨49, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 49 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨49, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 49 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨49, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨49, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨49, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees50 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨50, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 50 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨50, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 50 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨50, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨50, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨50, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees51 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨51, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 51 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨51, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 51 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨51, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨51, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨51, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees52 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨52, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 52 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨52, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 52 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨52, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨52, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨52, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees53 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨53, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 53 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨53, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 53 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨53, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨53, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨53, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees54 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨54, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 54 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨54, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 54 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨54, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨54, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨54, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees55 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨55, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 55 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨55, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 55 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨55, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨55, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨55, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees56 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨56, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 56 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨56, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 56 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨56, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨56, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨56, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees57 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨57, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 57 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨57, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 57 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨57, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨57, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨57, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees58 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨58, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 58 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨58, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 58 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨58, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨58, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨58, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees59 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨59, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 59 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨59, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 59 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨59, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨59, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨59, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees60 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨60, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 60 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨60, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 60 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨60, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨60, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨60, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees61 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨61, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 61 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨61, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 61 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨61, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨61, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
+          (values.apply (prodAction' (⟨61, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
 
 theorem refinementSemanticAgrees62 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨62, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 62 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨62, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 62 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨62, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨62, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨62, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees63 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨63, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 63 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨63, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 63 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨63, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨63, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
+          (values.apply (prodAction' (⟨63, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
 
 theorem refinementSemanticAgrees64 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨64, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 64 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨64, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 64 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨64, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨64, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨64, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees65 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨65, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 65 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨65, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 65 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨65, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨65, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨65, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees66 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨66, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 66 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨66, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 66 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨66, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨66, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨66, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees67 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨67, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 67 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨67, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 67 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨67, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨67, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨67, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees68 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨68, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 68 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨68, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 68 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨68, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨68, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨68, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees69 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨69, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 69 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨69, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 69 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨69, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨69, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨69, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees70 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨70, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 70 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨70, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 70 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨70, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨70, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨70, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees71 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨71, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 71 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨71, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 71 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨71, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨71, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨71, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees72 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨72, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 72 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨72, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 72 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨72, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨72, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨72, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees73 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨73, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 73 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨73, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 73 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨73, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨73, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨73, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees74 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨74, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 74 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨74, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 74 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨74, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨74, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨74, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees75 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨75, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 75 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨75, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 75 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨75, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨75, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨75, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees76 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨76, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 76 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨76, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 76 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨76, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨76, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨76, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees77 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨77, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 77 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨77, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 77 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨77, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨77, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨77, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees78 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨78, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 78 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨78, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 78 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨78, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨78, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
+          (values.apply (prodAction' (⟨78, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
 
 theorem refinementSemanticAgrees79 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨79, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 79 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨79, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 79 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨79, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨79, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨79, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees80 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨80, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 80 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨80, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 80 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨80, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨80, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
+          (values.apply (prodAction' (⟨80, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
 
 theorem refinementSemanticAgrees81 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨81, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 81 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨81, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 81 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨81, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨81, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨81, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees82 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨82, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 82 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨82, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 82 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨82, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨82, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨82, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees83 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨83, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 83 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨83, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 83 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨83, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨83, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨83, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees84 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨84, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 84 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨84, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 84 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨84, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨84, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨84, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees85 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨85, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 85 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨85, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 85 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨85, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨85, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨85, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees86 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨86, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 86 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨86, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 86 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨86, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨86, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨86, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees87 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨87, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 87 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨87, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 87 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨87, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨87, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨87, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees88 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨88, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 88 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨88, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 88 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨88, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨88, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨88, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees89 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨89, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 89 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨89, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 89 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨89, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨89, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨89, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees90 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨90, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 90 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨90, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 90 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨90, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨90, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨90, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees91 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨91, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 91 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨91, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 91 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨91, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨91, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨91, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees92 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨92, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 92 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨92, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 92 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨92, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨92, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
+          (values.apply (prodAction' (⟨92, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
 
 theorem refinementSemanticAgrees93 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨93, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 93 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨93, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 93 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨93, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨93, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨93, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees94 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨94, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 94 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨94, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 94 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨94, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨94, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨94, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees95 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨95, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 95 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨95, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 95 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨95, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨95, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨95, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees96 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨96, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 96 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨96, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 96 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨96, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨96, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨96, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees97 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨97, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 97 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨97, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 97 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨97, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨97, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨97, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees98 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨98, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 98 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨98, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 98 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨98, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨98, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨98, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees99 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨99, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 99 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨99, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 99 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨99, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨99, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨99, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees100 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨100, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 100 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨100, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 100 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨100, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨100, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
+          (values.apply (prodAction' (⟨100, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
 
 theorem refinementSemanticAgrees101 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨101, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 101 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨101, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 101 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨101, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨101, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨101, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees102 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨102, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 102 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨102, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 102 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨102, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨102, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨102, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees103 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨103, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 103 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨103, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 103 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨103, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨103, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨103, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees104 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨104, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 104 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨104, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 104 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨104, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨104, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨104, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees105 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨105, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 105 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨105, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 105 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨105, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨105, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨105, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees106 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨106, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 106 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨106, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 106 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨106, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨106, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨106, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees107 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨107, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 107 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨107, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 107 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨107, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨107, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨107, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees108 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨108, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 108 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨108, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 108 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨108, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨108, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨108, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees109 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨109, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 109 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨109, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 109 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨109, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨109, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨109, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees110 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨110, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 110 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨110, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 110 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨110, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨110, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨110, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees111 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨111, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 111 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨111, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 111 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨111, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨111, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨111, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees112 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨112, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 112 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨112, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 112 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨112, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨112, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨112, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees113 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨113, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 113 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨113, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 113 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨113, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨113, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨113, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees114 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨114, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 114 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨114, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 114 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨114, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨114, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨114, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees115 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨115, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 115 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨115, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 115 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨115, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨115, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨115, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees116 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨116, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 116 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨116, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 116 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨116, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨116, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨116, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees117 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨117, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 117 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨117, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 117 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨117, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨117, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨117, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees118 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨118, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 118 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨118, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 118 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨118, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨118, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨118, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees119 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨119, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 119 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨119, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 119 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨119, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨119, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨119, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees120 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨120, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 120 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨120, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 120 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨120, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨120, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨120, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees121 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨121, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 121 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨121, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 121 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨121, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨121, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨121, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees122 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨122, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 122 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨122, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 122 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨122, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨122, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨122, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees123 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨123, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 123 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨123, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 123 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨123, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨123, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨123, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees124 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨124, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 124 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨124, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 124 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨124, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨124, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨124, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees125 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨125, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 125 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨125, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 125 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨125, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨125, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨125, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees126 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨126, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 126 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨126, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 126 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨126, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨126, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨126, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees127 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨127, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 127 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨127, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 127 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨127, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨127, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨127, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees128 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨128, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 128 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨128, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 128 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨128, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨128, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨128, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees129 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨129, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 129 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨129, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 129 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨129, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨129, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨129, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees130 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨130, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 130 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨130, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 130 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨130, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨130, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
+          (values.apply (prodAction' (⟨130, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
 
 theorem refinementSemanticAgrees131 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨131, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 131 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨131, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 131 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨131, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨131, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨131, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees132 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨132, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 132 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨132, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 132 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨132, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨132, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨132, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees133 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨133, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 133 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨133, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 133 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨133, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨133, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨133, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees134 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨134, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 134 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨134, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 134 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨134, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨134, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨134, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees135 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨135, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 135 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨135, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 135 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨135, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨135, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨135, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees136 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨136, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 136 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨136, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 136 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨136, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨136, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨136, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees137 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨137, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 137 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨137, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 137 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨137, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨137, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨137, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees138 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨138, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 138 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨138, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 138 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨138, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨138, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨138, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees139 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨139, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 139 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨139, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 139 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨139, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨139, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨139, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees140 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨140, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 140 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨140, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 140 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨140, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨140, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨140, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees141 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨141, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 141 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨141, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 141 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨141, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨141, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨141, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees142 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨142, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 142 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨142, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 142 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨142, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨142, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨142, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees143 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨143, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 143 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨143, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 143 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨143, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨143, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨143, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees144 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨144, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 144 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨144, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 144 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨144, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨144, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨144, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees145 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨145, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 145 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨145, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 145 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨145, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨145, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨145, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees146 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨146, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 146 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨146, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 146 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨146, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨146, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨146, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees147 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨147, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 147 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨147, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 147 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨147, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨147, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨147, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees148 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨148, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 148 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨148, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 148 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨148, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨148, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨148, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees149 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨149, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 149 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨149, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 149 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨149, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨149, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨149, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees150 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨150, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 150 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨150, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 150 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨150, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨150, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨150, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees151 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨151, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 151 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨151, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 151 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨151, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨151, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨151, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees152 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨152, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 152 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨152, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 152 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨152, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨152, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨152, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees153 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨153, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 153 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨153, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 153 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨153, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨153, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
+          (values.apply (prodAction' (⟨153, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
 
 theorem refinementSemanticAgrees154 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨154, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 154 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨154, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 154 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨154, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨154, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨154, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees155 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨155, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 155 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨155, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 155 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨155, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨155, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))))) => rfl
+          (values.apply (prodAction' (⟨155, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))))) => rfl
 
 theorem refinementSemanticAgrees156 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨156, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 156 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨156, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 156 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨156, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨156, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
+          (values.apply (prodAction' (⟨156, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
 
 theorem refinementSemanticAgrees157 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨157, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 157 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨157, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 157 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨157, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨157, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
+          (values.apply (prodAction' (⟨157, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
 
 theorem refinementSemanticAgrees158 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨158, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 158 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨158, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 158 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨158, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨158, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))))) => rfl
+          (values.apply (prodAction' (⟨158, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))))) => rfl
 
 theorem refinementSemanticAgrees159 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨159, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 159 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨159, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 159 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨159, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨159, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))))))) => rfl
+          (values.apply (prodAction' (⟨159, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))))))) => rfl
 
 theorem refinementSemanticAgrees160 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨160, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 160 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨160, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 160 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨160, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨160, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨160, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees161 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨161, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 161 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨161, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 161 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨161, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨161, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
+          (values.apply (prodAction' (⟨161, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.nil)))) => rfl
 
 theorem refinementSemanticAgrees162 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨162, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 162 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨162, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 162 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨162, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨162, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨162, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees163 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨163, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 163 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨163, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 163 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨163, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨163, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
+          (values.apply (prodAction' (⟨163, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
 
 theorem refinementSemanticAgrees164 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨164, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 164 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨164, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 164 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨164, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨164, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))))) => rfl
+          (values.apply (prodAction' (⟨164, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))))) => rfl
 
 theorem refinementSemanticAgrees165 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨165, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 165 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨165, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 165 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨165, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨165, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
+          (values.apply (prodAction' (⟨165, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
 
 theorem refinementSemanticAgrees166 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨166, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 166 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨166, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 166 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨166, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨166, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
+          (values.apply (prodAction' (⟨166, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))) => rfl
 
 theorem refinementSemanticAgrees167 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨167, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 167 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨167, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 167 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨167, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨167, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))))))) => rfl
+          (values.apply (prodAction' (⟨167, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.cons _ (.nil))))))))) => rfl
 
 theorem refinementSemanticAgrees168 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨168, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 168 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨168, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 168 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨168, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨168, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨168, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees169 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨169, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 169 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨169, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 169 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨169, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨169, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨169, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees170 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨170, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 170 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨170, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 170 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨170, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨170, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨170, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees171 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨171, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 171 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨171, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 171 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨171, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨171, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨171, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees172 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨172, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 172 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨172, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 172 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨172, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨172, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨172, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees173 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨173, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 173 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨173, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 173 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨173, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨173, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨173, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees174 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨174, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 174 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨174, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 174 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨174, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨174, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨174, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees175 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨175, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 175 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨175, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 175 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨175, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨175, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨175, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees176 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨176, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 176 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨176, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 176 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨176, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨176, of_decide_eq_true rfl⟩ : Production)))
-  | .nil => rfl
+          (values.apply (prodAction' (⟨176, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .nil => rfl
 
 theorem refinementSemanticAgrees177 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨177, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 177 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨177, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 177 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨177, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨177, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.nil) => rfl
+          (values.apply (prodAction' (⟨177, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.nil) => rfl
 
 theorem refinementSemanticAgrees178 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨178, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 178 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨178, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 178 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨178, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨178, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨178, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees179 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨179, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 179 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨179, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 179 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨179, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨179, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨179, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees180 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨180, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 180 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨180, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 180 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨180, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨180, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨180, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees181 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨181, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 181 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨181, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 181 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨181, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨181, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨181, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees182 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨182, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 182 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨182, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 182 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨182, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨182, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.cons _ (.nil))) => rfl
+          (values.apply (prodAction' (⟨182, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.cons _ (.nil))) => rfl
 
 theorem refinementSemanticAgrees183 :
-    ∀ (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' (⟨183, of_decide_eq_true rfl⟩ : Production))),
-      C99Parser.table.sem 183 (values.encode refinementEncodeValue).reverse =
+    ∀ (spans : List Runtime.Span) (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' (⟨183, of_decide_eq_true rfl⟩ : Production))),
+      C99Parser.semV 183 spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' (⟨183, of_decide_eq_true rfl⟩ : Production)))
-          (values.apply (prodAction' (⟨183, of_decide_eq_true rfl⟩ : Production)))
-  | .cons _ (.cons _ (.nil)) => rfl
+          (values.apply (prodAction' (⟨183, of_decide_eq_true rfl⟩ : Production) spans))
+  | _, .cons _ (.cons _ (.nil)) => rfl
 
 theorem refinementSemanticAgrees :
-    ∀ (production : Production)
-      (values : Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' production)),
-      C99Parser.table.sem production.val (values.encode refinementEncodeValue).reverse =
+    ∀ (production : Production) (spans : List Runtime.Span)
+      (values : Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' production)),
+      C99Parser.semV production.val spans (values.encode refinementEncodeValue).reverse =
         refinementEncodeValue (.NT (prodLhs' production))
-          (values.apply (prodAction' production))
-  | ⟨0, _⟩, values => refinementSemanticAgrees0 values
-  | ⟨1, _⟩, values => refinementSemanticAgrees1 values
-  | ⟨2, _⟩, values => refinementSemanticAgrees2 values
-  | ⟨3, _⟩, values => refinementSemanticAgrees3 values
-  | ⟨4, _⟩, values => refinementSemanticAgrees4 values
-  | ⟨5, _⟩, values => refinementSemanticAgrees5 values
-  | ⟨6, _⟩, values => refinementSemanticAgrees6 values
-  | ⟨7, _⟩, values => refinementSemanticAgrees7 values
-  | ⟨8, _⟩, values => refinementSemanticAgrees8 values
-  | ⟨9, _⟩, values => refinementSemanticAgrees9 values
-  | ⟨10, _⟩, values => refinementSemanticAgrees10 values
-  | ⟨11, _⟩, values => refinementSemanticAgrees11 values
-  | ⟨12, _⟩, values => refinementSemanticAgrees12 values
-  | ⟨13, _⟩, values => refinementSemanticAgrees13 values
-  | ⟨14, _⟩, values => refinementSemanticAgrees14 values
-  | ⟨15, _⟩, values => refinementSemanticAgrees15 values
-  | ⟨16, _⟩, values => refinementSemanticAgrees16 values
-  | ⟨17, _⟩, values => refinementSemanticAgrees17 values
-  | ⟨18, _⟩, values => refinementSemanticAgrees18 values
-  | ⟨19, _⟩, values => refinementSemanticAgrees19 values
-  | ⟨20, _⟩, values => refinementSemanticAgrees20 values
-  | ⟨21, _⟩, values => refinementSemanticAgrees21 values
-  | ⟨22, _⟩, values => refinementSemanticAgrees22 values
-  | ⟨23, _⟩, values => refinementSemanticAgrees23 values
-  | ⟨24, _⟩, values => refinementSemanticAgrees24 values
-  | ⟨25, _⟩, values => refinementSemanticAgrees25 values
-  | ⟨26, _⟩, values => refinementSemanticAgrees26 values
-  | ⟨27, _⟩, values => refinementSemanticAgrees27 values
-  | ⟨28, _⟩, values => refinementSemanticAgrees28 values
-  | ⟨29, _⟩, values => refinementSemanticAgrees29 values
-  | ⟨30, _⟩, values => refinementSemanticAgrees30 values
-  | ⟨31, _⟩, values => refinementSemanticAgrees31 values
-  | ⟨32, _⟩, values => refinementSemanticAgrees32 values
-  | ⟨33, _⟩, values => refinementSemanticAgrees33 values
-  | ⟨34, _⟩, values => refinementSemanticAgrees34 values
-  | ⟨35, _⟩, values => refinementSemanticAgrees35 values
-  | ⟨36, _⟩, values => refinementSemanticAgrees36 values
-  | ⟨37, _⟩, values => refinementSemanticAgrees37 values
-  | ⟨38, _⟩, values => refinementSemanticAgrees38 values
-  | ⟨39, _⟩, values => refinementSemanticAgrees39 values
-  | ⟨40, _⟩, values => refinementSemanticAgrees40 values
-  | ⟨41, _⟩, values => refinementSemanticAgrees41 values
-  | ⟨42, _⟩, values => refinementSemanticAgrees42 values
-  | ⟨43, _⟩, values => refinementSemanticAgrees43 values
-  | ⟨44, _⟩, values => refinementSemanticAgrees44 values
-  | ⟨45, _⟩, values => refinementSemanticAgrees45 values
-  | ⟨46, _⟩, values => refinementSemanticAgrees46 values
-  | ⟨47, _⟩, values => refinementSemanticAgrees47 values
-  | ⟨48, _⟩, values => refinementSemanticAgrees48 values
-  | ⟨49, _⟩, values => refinementSemanticAgrees49 values
-  | ⟨50, _⟩, values => refinementSemanticAgrees50 values
-  | ⟨51, _⟩, values => refinementSemanticAgrees51 values
-  | ⟨52, _⟩, values => refinementSemanticAgrees52 values
-  | ⟨53, _⟩, values => refinementSemanticAgrees53 values
-  | ⟨54, _⟩, values => refinementSemanticAgrees54 values
-  | ⟨55, _⟩, values => refinementSemanticAgrees55 values
-  | ⟨56, _⟩, values => refinementSemanticAgrees56 values
-  | ⟨57, _⟩, values => refinementSemanticAgrees57 values
-  | ⟨58, _⟩, values => refinementSemanticAgrees58 values
-  | ⟨59, _⟩, values => refinementSemanticAgrees59 values
-  | ⟨60, _⟩, values => refinementSemanticAgrees60 values
-  | ⟨61, _⟩, values => refinementSemanticAgrees61 values
-  | ⟨62, _⟩, values => refinementSemanticAgrees62 values
-  | ⟨63, _⟩, values => refinementSemanticAgrees63 values
-  | ⟨64, _⟩, values => refinementSemanticAgrees64 values
-  | ⟨65, _⟩, values => refinementSemanticAgrees65 values
-  | ⟨66, _⟩, values => refinementSemanticAgrees66 values
-  | ⟨67, _⟩, values => refinementSemanticAgrees67 values
-  | ⟨68, _⟩, values => refinementSemanticAgrees68 values
-  | ⟨69, _⟩, values => refinementSemanticAgrees69 values
-  | ⟨70, _⟩, values => refinementSemanticAgrees70 values
-  | ⟨71, _⟩, values => refinementSemanticAgrees71 values
-  | ⟨72, _⟩, values => refinementSemanticAgrees72 values
-  | ⟨73, _⟩, values => refinementSemanticAgrees73 values
-  | ⟨74, _⟩, values => refinementSemanticAgrees74 values
-  | ⟨75, _⟩, values => refinementSemanticAgrees75 values
-  | ⟨76, _⟩, values => refinementSemanticAgrees76 values
-  | ⟨77, _⟩, values => refinementSemanticAgrees77 values
-  | ⟨78, _⟩, values => refinementSemanticAgrees78 values
-  | ⟨79, _⟩, values => refinementSemanticAgrees79 values
-  | ⟨80, _⟩, values => refinementSemanticAgrees80 values
-  | ⟨81, _⟩, values => refinementSemanticAgrees81 values
-  | ⟨82, _⟩, values => refinementSemanticAgrees82 values
-  | ⟨83, _⟩, values => refinementSemanticAgrees83 values
-  | ⟨84, _⟩, values => refinementSemanticAgrees84 values
-  | ⟨85, _⟩, values => refinementSemanticAgrees85 values
-  | ⟨86, _⟩, values => refinementSemanticAgrees86 values
-  | ⟨87, _⟩, values => refinementSemanticAgrees87 values
-  | ⟨88, _⟩, values => refinementSemanticAgrees88 values
-  | ⟨89, _⟩, values => refinementSemanticAgrees89 values
-  | ⟨90, _⟩, values => refinementSemanticAgrees90 values
-  | ⟨91, _⟩, values => refinementSemanticAgrees91 values
-  | ⟨92, _⟩, values => refinementSemanticAgrees92 values
-  | ⟨93, _⟩, values => refinementSemanticAgrees93 values
-  | ⟨94, _⟩, values => refinementSemanticAgrees94 values
-  | ⟨95, _⟩, values => refinementSemanticAgrees95 values
-  | ⟨96, _⟩, values => refinementSemanticAgrees96 values
-  | ⟨97, _⟩, values => refinementSemanticAgrees97 values
-  | ⟨98, _⟩, values => refinementSemanticAgrees98 values
-  | ⟨99, _⟩, values => refinementSemanticAgrees99 values
-  | ⟨100, _⟩, values => refinementSemanticAgrees100 values
-  | ⟨101, _⟩, values => refinementSemanticAgrees101 values
-  | ⟨102, _⟩, values => refinementSemanticAgrees102 values
-  | ⟨103, _⟩, values => refinementSemanticAgrees103 values
-  | ⟨104, _⟩, values => refinementSemanticAgrees104 values
-  | ⟨105, _⟩, values => refinementSemanticAgrees105 values
-  | ⟨106, _⟩, values => refinementSemanticAgrees106 values
-  | ⟨107, _⟩, values => refinementSemanticAgrees107 values
-  | ⟨108, _⟩, values => refinementSemanticAgrees108 values
-  | ⟨109, _⟩, values => refinementSemanticAgrees109 values
-  | ⟨110, _⟩, values => refinementSemanticAgrees110 values
-  | ⟨111, _⟩, values => refinementSemanticAgrees111 values
-  | ⟨112, _⟩, values => refinementSemanticAgrees112 values
-  | ⟨113, _⟩, values => refinementSemanticAgrees113 values
-  | ⟨114, _⟩, values => refinementSemanticAgrees114 values
-  | ⟨115, _⟩, values => refinementSemanticAgrees115 values
-  | ⟨116, _⟩, values => refinementSemanticAgrees116 values
-  | ⟨117, _⟩, values => refinementSemanticAgrees117 values
-  | ⟨118, _⟩, values => refinementSemanticAgrees118 values
-  | ⟨119, _⟩, values => refinementSemanticAgrees119 values
-  | ⟨120, _⟩, values => refinementSemanticAgrees120 values
-  | ⟨121, _⟩, values => refinementSemanticAgrees121 values
-  | ⟨122, _⟩, values => refinementSemanticAgrees122 values
-  | ⟨123, _⟩, values => refinementSemanticAgrees123 values
-  | ⟨124, _⟩, values => refinementSemanticAgrees124 values
-  | ⟨125, _⟩, values => refinementSemanticAgrees125 values
-  | ⟨126, _⟩, values => refinementSemanticAgrees126 values
-  | ⟨127, _⟩, values => refinementSemanticAgrees127 values
-  | ⟨128, _⟩, values => refinementSemanticAgrees128 values
-  | ⟨129, _⟩, values => refinementSemanticAgrees129 values
-  | ⟨130, _⟩, values => refinementSemanticAgrees130 values
-  | ⟨131, _⟩, values => refinementSemanticAgrees131 values
-  | ⟨132, _⟩, values => refinementSemanticAgrees132 values
-  | ⟨133, _⟩, values => refinementSemanticAgrees133 values
-  | ⟨134, _⟩, values => refinementSemanticAgrees134 values
-  | ⟨135, _⟩, values => refinementSemanticAgrees135 values
-  | ⟨136, _⟩, values => refinementSemanticAgrees136 values
-  | ⟨137, _⟩, values => refinementSemanticAgrees137 values
-  | ⟨138, _⟩, values => refinementSemanticAgrees138 values
-  | ⟨139, _⟩, values => refinementSemanticAgrees139 values
-  | ⟨140, _⟩, values => refinementSemanticAgrees140 values
-  | ⟨141, _⟩, values => refinementSemanticAgrees141 values
-  | ⟨142, _⟩, values => refinementSemanticAgrees142 values
-  | ⟨143, _⟩, values => refinementSemanticAgrees143 values
-  | ⟨144, _⟩, values => refinementSemanticAgrees144 values
-  | ⟨145, _⟩, values => refinementSemanticAgrees145 values
-  | ⟨146, _⟩, values => refinementSemanticAgrees146 values
-  | ⟨147, _⟩, values => refinementSemanticAgrees147 values
-  | ⟨148, _⟩, values => refinementSemanticAgrees148 values
-  | ⟨149, _⟩, values => refinementSemanticAgrees149 values
-  | ⟨150, _⟩, values => refinementSemanticAgrees150 values
-  | ⟨151, _⟩, values => refinementSemanticAgrees151 values
-  | ⟨152, _⟩, values => refinementSemanticAgrees152 values
-  | ⟨153, _⟩, values => refinementSemanticAgrees153 values
-  | ⟨154, _⟩, values => refinementSemanticAgrees154 values
-  | ⟨155, _⟩, values => refinementSemanticAgrees155 values
-  | ⟨156, _⟩, values => refinementSemanticAgrees156 values
-  | ⟨157, _⟩, values => refinementSemanticAgrees157 values
-  | ⟨158, _⟩, values => refinementSemanticAgrees158 values
-  | ⟨159, _⟩, values => refinementSemanticAgrees159 values
-  | ⟨160, _⟩, values => refinementSemanticAgrees160 values
-  | ⟨161, _⟩, values => refinementSemanticAgrees161 values
-  | ⟨162, _⟩, values => refinementSemanticAgrees162 values
-  | ⟨163, _⟩, values => refinementSemanticAgrees163 values
-  | ⟨164, _⟩, values => refinementSemanticAgrees164 values
-  | ⟨165, _⟩, values => refinementSemanticAgrees165 values
-  | ⟨166, _⟩, values => refinementSemanticAgrees166 values
-  | ⟨167, _⟩, values => refinementSemanticAgrees167 values
-  | ⟨168, _⟩, values => refinementSemanticAgrees168 values
-  | ⟨169, _⟩, values => refinementSemanticAgrees169 values
-  | ⟨170, _⟩, values => refinementSemanticAgrees170 values
-  | ⟨171, _⟩, values => refinementSemanticAgrees171 values
-  | ⟨172, _⟩, values => refinementSemanticAgrees172 values
-  | ⟨173, _⟩, values => refinementSemanticAgrees173 values
-  | ⟨174, _⟩, values => refinementSemanticAgrees174 values
-  | ⟨175, _⟩, values => refinementSemanticAgrees175 values
-  | ⟨176, _⟩, values => refinementSemanticAgrees176 values
-  | ⟨177, _⟩, values => refinementSemanticAgrees177 values
-  | ⟨178, _⟩, values => refinementSemanticAgrees178 values
-  | ⟨179, _⟩, values => refinementSemanticAgrees179 values
-  | ⟨180, _⟩, values => refinementSemanticAgrees180 values
-  | ⟨181, _⟩, values => refinementSemanticAgrees181 values
-  | ⟨182, _⟩, values => refinementSemanticAgrees182 values
-  | ⟨183, _⟩, values => refinementSemanticAgrees183 values
-  | ⟨n + 184, h⟩, _ => absurd h (by omega)
+          (values.apply (prodAction' production spans))
+  | ⟨0, _⟩, spans, values => refinementSemanticAgrees0 spans values
+  | ⟨1, _⟩, spans, values => refinementSemanticAgrees1 spans values
+  | ⟨2, _⟩, spans, values => refinementSemanticAgrees2 spans values
+  | ⟨3, _⟩, spans, values => refinementSemanticAgrees3 spans values
+  | ⟨4, _⟩, spans, values => refinementSemanticAgrees4 spans values
+  | ⟨5, _⟩, spans, values => refinementSemanticAgrees5 spans values
+  | ⟨6, _⟩, spans, values => refinementSemanticAgrees6 spans values
+  | ⟨7, _⟩, spans, values => refinementSemanticAgrees7 spans values
+  | ⟨8, _⟩, spans, values => refinementSemanticAgrees8 spans values
+  | ⟨9, _⟩, spans, values => refinementSemanticAgrees9 spans values
+  | ⟨10, _⟩, spans, values => refinementSemanticAgrees10 spans values
+  | ⟨11, _⟩, spans, values => refinementSemanticAgrees11 spans values
+  | ⟨12, _⟩, spans, values => refinementSemanticAgrees12 spans values
+  | ⟨13, _⟩, spans, values => refinementSemanticAgrees13 spans values
+  | ⟨14, _⟩, spans, values => refinementSemanticAgrees14 spans values
+  | ⟨15, _⟩, spans, values => refinementSemanticAgrees15 spans values
+  | ⟨16, _⟩, spans, values => refinementSemanticAgrees16 spans values
+  | ⟨17, _⟩, spans, values => refinementSemanticAgrees17 spans values
+  | ⟨18, _⟩, spans, values => refinementSemanticAgrees18 spans values
+  | ⟨19, _⟩, spans, values => refinementSemanticAgrees19 spans values
+  | ⟨20, _⟩, spans, values => refinementSemanticAgrees20 spans values
+  | ⟨21, _⟩, spans, values => refinementSemanticAgrees21 spans values
+  | ⟨22, _⟩, spans, values => refinementSemanticAgrees22 spans values
+  | ⟨23, _⟩, spans, values => refinementSemanticAgrees23 spans values
+  | ⟨24, _⟩, spans, values => refinementSemanticAgrees24 spans values
+  | ⟨25, _⟩, spans, values => refinementSemanticAgrees25 spans values
+  | ⟨26, _⟩, spans, values => refinementSemanticAgrees26 spans values
+  | ⟨27, _⟩, spans, values => refinementSemanticAgrees27 spans values
+  | ⟨28, _⟩, spans, values => refinementSemanticAgrees28 spans values
+  | ⟨29, _⟩, spans, values => refinementSemanticAgrees29 spans values
+  | ⟨30, _⟩, spans, values => refinementSemanticAgrees30 spans values
+  | ⟨31, _⟩, spans, values => refinementSemanticAgrees31 spans values
+  | ⟨32, _⟩, spans, values => refinementSemanticAgrees32 spans values
+  | ⟨33, _⟩, spans, values => refinementSemanticAgrees33 spans values
+  | ⟨34, _⟩, spans, values => refinementSemanticAgrees34 spans values
+  | ⟨35, _⟩, spans, values => refinementSemanticAgrees35 spans values
+  | ⟨36, _⟩, spans, values => refinementSemanticAgrees36 spans values
+  | ⟨37, _⟩, spans, values => refinementSemanticAgrees37 spans values
+  | ⟨38, _⟩, spans, values => refinementSemanticAgrees38 spans values
+  | ⟨39, _⟩, spans, values => refinementSemanticAgrees39 spans values
+  | ⟨40, _⟩, spans, values => refinementSemanticAgrees40 spans values
+  | ⟨41, _⟩, spans, values => refinementSemanticAgrees41 spans values
+  | ⟨42, _⟩, spans, values => refinementSemanticAgrees42 spans values
+  | ⟨43, _⟩, spans, values => refinementSemanticAgrees43 spans values
+  | ⟨44, _⟩, spans, values => refinementSemanticAgrees44 spans values
+  | ⟨45, _⟩, spans, values => refinementSemanticAgrees45 spans values
+  | ⟨46, _⟩, spans, values => refinementSemanticAgrees46 spans values
+  | ⟨47, _⟩, spans, values => refinementSemanticAgrees47 spans values
+  | ⟨48, _⟩, spans, values => refinementSemanticAgrees48 spans values
+  | ⟨49, _⟩, spans, values => refinementSemanticAgrees49 spans values
+  | ⟨50, _⟩, spans, values => refinementSemanticAgrees50 spans values
+  | ⟨51, _⟩, spans, values => refinementSemanticAgrees51 spans values
+  | ⟨52, _⟩, spans, values => refinementSemanticAgrees52 spans values
+  | ⟨53, _⟩, spans, values => refinementSemanticAgrees53 spans values
+  | ⟨54, _⟩, spans, values => refinementSemanticAgrees54 spans values
+  | ⟨55, _⟩, spans, values => refinementSemanticAgrees55 spans values
+  | ⟨56, _⟩, spans, values => refinementSemanticAgrees56 spans values
+  | ⟨57, _⟩, spans, values => refinementSemanticAgrees57 spans values
+  | ⟨58, _⟩, spans, values => refinementSemanticAgrees58 spans values
+  | ⟨59, _⟩, spans, values => refinementSemanticAgrees59 spans values
+  | ⟨60, _⟩, spans, values => refinementSemanticAgrees60 spans values
+  | ⟨61, _⟩, spans, values => refinementSemanticAgrees61 spans values
+  | ⟨62, _⟩, spans, values => refinementSemanticAgrees62 spans values
+  | ⟨63, _⟩, spans, values => refinementSemanticAgrees63 spans values
+  | ⟨64, _⟩, spans, values => refinementSemanticAgrees64 spans values
+  | ⟨65, _⟩, spans, values => refinementSemanticAgrees65 spans values
+  | ⟨66, _⟩, spans, values => refinementSemanticAgrees66 spans values
+  | ⟨67, _⟩, spans, values => refinementSemanticAgrees67 spans values
+  | ⟨68, _⟩, spans, values => refinementSemanticAgrees68 spans values
+  | ⟨69, _⟩, spans, values => refinementSemanticAgrees69 spans values
+  | ⟨70, _⟩, spans, values => refinementSemanticAgrees70 spans values
+  | ⟨71, _⟩, spans, values => refinementSemanticAgrees71 spans values
+  | ⟨72, _⟩, spans, values => refinementSemanticAgrees72 spans values
+  | ⟨73, _⟩, spans, values => refinementSemanticAgrees73 spans values
+  | ⟨74, _⟩, spans, values => refinementSemanticAgrees74 spans values
+  | ⟨75, _⟩, spans, values => refinementSemanticAgrees75 spans values
+  | ⟨76, _⟩, spans, values => refinementSemanticAgrees76 spans values
+  | ⟨77, _⟩, spans, values => refinementSemanticAgrees77 spans values
+  | ⟨78, _⟩, spans, values => refinementSemanticAgrees78 spans values
+  | ⟨79, _⟩, spans, values => refinementSemanticAgrees79 spans values
+  | ⟨80, _⟩, spans, values => refinementSemanticAgrees80 spans values
+  | ⟨81, _⟩, spans, values => refinementSemanticAgrees81 spans values
+  | ⟨82, _⟩, spans, values => refinementSemanticAgrees82 spans values
+  | ⟨83, _⟩, spans, values => refinementSemanticAgrees83 spans values
+  | ⟨84, _⟩, spans, values => refinementSemanticAgrees84 spans values
+  | ⟨85, _⟩, spans, values => refinementSemanticAgrees85 spans values
+  | ⟨86, _⟩, spans, values => refinementSemanticAgrees86 spans values
+  | ⟨87, _⟩, spans, values => refinementSemanticAgrees87 spans values
+  | ⟨88, _⟩, spans, values => refinementSemanticAgrees88 spans values
+  | ⟨89, _⟩, spans, values => refinementSemanticAgrees89 spans values
+  | ⟨90, _⟩, spans, values => refinementSemanticAgrees90 spans values
+  | ⟨91, _⟩, spans, values => refinementSemanticAgrees91 spans values
+  | ⟨92, _⟩, spans, values => refinementSemanticAgrees92 spans values
+  | ⟨93, _⟩, spans, values => refinementSemanticAgrees93 spans values
+  | ⟨94, _⟩, spans, values => refinementSemanticAgrees94 spans values
+  | ⟨95, _⟩, spans, values => refinementSemanticAgrees95 spans values
+  | ⟨96, _⟩, spans, values => refinementSemanticAgrees96 spans values
+  | ⟨97, _⟩, spans, values => refinementSemanticAgrees97 spans values
+  | ⟨98, _⟩, spans, values => refinementSemanticAgrees98 spans values
+  | ⟨99, _⟩, spans, values => refinementSemanticAgrees99 spans values
+  | ⟨100, _⟩, spans, values => refinementSemanticAgrees100 spans values
+  | ⟨101, _⟩, spans, values => refinementSemanticAgrees101 spans values
+  | ⟨102, _⟩, spans, values => refinementSemanticAgrees102 spans values
+  | ⟨103, _⟩, spans, values => refinementSemanticAgrees103 spans values
+  | ⟨104, _⟩, spans, values => refinementSemanticAgrees104 spans values
+  | ⟨105, _⟩, spans, values => refinementSemanticAgrees105 spans values
+  | ⟨106, _⟩, spans, values => refinementSemanticAgrees106 spans values
+  | ⟨107, _⟩, spans, values => refinementSemanticAgrees107 spans values
+  | ⟨108, _⟩, spans, values => refinementSemanticAgrees108 spans values
+  | ⟨109, _⟩, spans, values => refinementSemanticAgrees109 spans values
+  | ⟨110, _⟩, spans, values => refinementSemanticAgrees110 spans values
+  | ⟨111, _⟩, spans, values => refinementSemanticAgrees111 spans values
+  | ⟨112, _⟩, spans, values => refinementSemanticAgrees112 spans values
+  | ⟨113, _⟩, spans, values => refinementSemanticAgrees113 spans values
+  | ⟨114, _⟩, spans, values => refinementSemanticAgrees114 spans values
+  | ⟨115, _⟩, spans, values => refinementSemanticAgrees115 spans values
+  | ⟨116, _⟩, spans, values => refinementSemanticAgrees116 spans values
+  | ⟨117, _⟩, spans, values => refinementSemanticAgrees117 spans values
+  | ⟨118, _⟩, spans, values => refinementSemanticAgrees118 spans values
+  | ⟨119, _⟩, spans, values => refinementSemanticAgrees119 spans values
+  | ⟨120, _⟩, spans, values => refinementSemanticAgrees120 spans values
+  | ⟨121, _⟩, spans, values => refinementSemanticAgrees121 spans values
+  | ⟨122, _⟩, spans, values => refinementSemanticAgrees122 spans values
+  | ⟨123, _⟩, spans, values => refinementSemanticAgrees123 spans values
+  | ⟨124, _⟩, spans, values => refinementSemanticAgrees124 spans values
+  | ⟨125, _⟩, spans, values => refinementSemanticAgrees125 spans values
+  | ⟨126, _⟩, spans, values => refinementSemanticAgrees126 spans values
+  | ⟨127, _⟩, spans, values => refinementSemanticAgrees127 spans values
+  | ⟨128, _⟩, spans, values => refinementSemanticAgrees128 spans values
+  | ⟨129, _⟩, spans, values => refinementSemanticAgrees129 spans values
+  | ⟨130, _⟩, spans, values => refinementSemanticAgrees130 spans values
+  | ⟨131, _⟩, spans, values => refinementSemanticAgrees131 spans values
+  | ⟨132, _⟩, spans, values => refinementSemanticAgrees132 spans values
+  | ⟨133, _⟩, spans, values => refinementSemanticAgrees133 spans values
+  | ⟨134, _⟩, spans, values => refinementSemanticAgrees134 spans values
+  | ⟨135, _⟩, spans, values => refinementSemanticAgrees135 spans values
+  | ⟨136, _⟩, spans, values => refinementSemanticAgrees136 spans values
+  | ⟨137, _⟩, spans, values => refinementSemanticAgrees137 spans values
+  | ⟨138, _⟩, spans, values => refinementSemanticAgrees138 spans values
+  | ⟨139, _⟩, spans, values => refinementSemanticAgrees139 spans values
+  | ⟨140, _⟩, spans, values => refinementSemanticAgrees140 spans values
+  | ⟨141, _⟩, spans, values => refinementSemanticAgrees141 spans values
+  | ⟨142, _⟩, spans, values => refinementSemanticAgrees142 spans values
+  | ⟨143, _⟩, spans, values => refinementSemanticAgrees143 spans values
+  | ⟨144, _⟩, spans, values => refinementSemanticAgrees144 spans values
+  | ⟨145, _⟩, spans, values => refinementSemanticAgrees145 spans values
+  | ⟨146, _⟩, spans, values => refinementSemanticAgrees146 spans values
+  | ⟨147, _⟩, spans, values => refinementSemanticAgrees147 spans values
+  | ⟨148, _⟩, spans, values => refinementSemanticAgrees148 spans values
+  | ⟨149, _⟩, spans, values => refinementSemanticAgrees149 spans values
+  | ⟨150, _⟩, spans, values => refinementSemanticAgrees150 spans values
+  | ⟨151, _⟩, spans, values => refinementSemanticAgrees151 spans values
+  | ⟨152, _⟩, spans, values => refinementSemanticAgrees152 spans values
+  | ⟨153, _⟩, spans, values => refinementSemanticAgrees153 spans values
+  | ⟨154, _⟩, spans, values => refinementSemanticAgrees154 spans values
+  | ⟨155, _⟩, spans, values => refinementSemanticAgrees155 spans values
+  | ⟨156, _⟩, spans, values => refinementSemanticAgrees156 spans values
+  | ⟨157, _⟩, spans, values => refinementSemanticAgrees157 spans values
+  | ⟨158, _⟩, spans, values => refinementSemanticAgrees158 spans values
+  | ⟨159, _⟩, spans, values => refinementSemanticAgrees159 spans values
+  | ⟨160, _⟩, spans, values => refinementSemanticAgrees160 spans values
+  | ⟨161, _⟩, spans, values => refinementSemanticAgrees161 spans values
+  | ⟨162, _⟩, spans, values => refinementSemanticAgrees162 spans values
+  | ⟨163, _⟩, spans, values => refinementSemanticAgrees163 spans values
+  | ⟨164, _⟩, spans, values => refinementSemanticAgrees164 spans values
+  | ⟨165, _⟩, spans, values => refinementSemanticAgrees165 spans values
+  | ⟨166, _⟩, spans, values => refinementSemanticAgrees166 spans values
+  | ⟨167, _⟩, spans, values => refinementSemanticAgrees167 spans values
+  | ⟨168, _⟩, spans, values => refinementSemanticAgrees168 spans values
+  | ⟨169, _⟩, spans, values => refinementSemanticAgrees169 spans values
+  | ⟨170, _⟩, spans, values => refinementSemanticAgrees170 spans values
+  | ⟨171, _⟩, spans, values => refinementSemanticAgrees171 spans values
+  | ⟨172, _⟩, spans, values => refinementSemanticAgrees172 spans values
+  | ⟨173, _⟩, spans, values => refinementSemanticAgrees173 spans values
+  | ⟨174, _⟩, spans, values => refinementSemanticAgrees174 spans values
+  | ⟨175, _⟩, spans, values => refinementSemanticAgrees175 spans values
+  | ⟨176, _⟩, spans, values => refinementSemanticAgrees176 spans values
+  | ⟨177, _⟩, spans, values => refinementSemanticAgrees177 spans values
+  | ⟨178, _⟩, spans, values => refinementSemanticAgrees178 spans values
+  | ⟨179, _⟩, spans, values => refinementSemanticAgrees179 spans values
+  | ⟨180, _⟩, spans, values => refinementSemanticAgrees180 spans values
+  | ⟨181, _⟩, spans, values => refinementSemanticAgrees181 spans values
+  | ⟨182, _⟩, spans, values => refinementSemanticAgrees182 spans values
+  | ⟨183, _⟩, spans, values => refinementSemanticAgrees183 spans values
+  | ⟨n + 184, h⟩, _, _ => absurd h (by omega)
 
 def refinementStateIndex : St → Nat
   | .Init _ => 0
@@ -5702,17 +5708,19 @@ theorem refinementProductionLengthAgrees (production : Production) :
   simp only [Bool.and_eq_true] at checked
   exact of_decide_eq_true checked.2
 
-theorem refinementDecodeAgrees (token : grammarInst.Token) :
-    C99Parser.decode ⟨token, Runtime.Span.dummy⟩ =
-      (refinementTerminalIndex (tokenTerm' token),
-        refinementEncodeValue (.T (tokenTerm' token)) (tokenSem' token)) := by
+theorem refinementDecodeAgrees (token : Runtime.Positioned Tok) :
+    C99Parser.decode token =
+      (refinementTerminalIndex (tokenTerm' token.val),
+        (token.span, refinementEncodeValue (.T (tokenTerm' token.val)) (tokenSem' token.val))) := by
+  obtain ⟨token, span⟩ := token
   cases token <;> rfl
 
-def executableRefinement : Runtime.Refinement.ExecRefinement (G := grammarInst)
-    (A := automatonInst) C99Parser.VP := {
+def executableRefinement : Runtime.Refinement.ExecRefinement (SG := spanGrammarInst)
+    (A := automatonInst) C99Parser.V := {
   table := C99Parser.table
-  decode := fun t => C99Parser.decode ⟨t, Runtime.Span.dummy⟩
-  eof := .EOF
+  semV := C99Parser.semV
+  decode := C99Parser.decode
+  eof := ⟨.EOF, Runtime.Span.dummy⟩
   encodeValue := refinementEncodeValue
   stateIndex := refinementStateIndex
   terminalIndex := refinementTerminalIndex
@@ -5757,13 +5765,14 @@ def executableRefinement : Runtime.Refinement.ExecRefinement (G := grammarInst)
     have rhsDef : grammarInst.prodRhsRev production = prodRhsRev' production := rfl
     simpa [refinementProductionIndex, rhsDef] using
       refinementProductionLengthAgrees production
+  sem_agrees := by rfl
   semantic_agrees := by
-    intro production values
-    change Runtime.Refinement.Values (G := grammarInst) (prodRhsRev' production) at values
-    change C99Parser.table.sem production.val (values.encode refinementEncodeValue).reverse =
+    intro production spans values
+    change Runtime.SpanGrammar.Values (SG := spanGrammarInst) (prodRhsRev' production) at values
+    change C99Parser.semV production.val spans (values.encode refinementEncodeValue).reverse =
       refinementEncodeValue (.NT (prodLhs' production))
-        (values.apply (prodAction' production))
-    exact refinementSemanticAgrees production values
+        (values.apply (prodAction' production spans))
+    exact refinementSemanticAgrees production spans values
 }
 
 theorem parserRunRefines (input : List grammarInst.Token) (logNSteps : Nat) :
@@ -5771,21 +5780,21 @@ theorem parserRunRefines (input : List grammarInst.Token) (logNSteps : Nat) :
       (⟨0, of_decide_eq_true rfl⟩ : InitState)
       (Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)
         (Runtime.Refinement.listStream executableRefinement input) logNSteps)
-      (C99Parser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps) := by
-  have hrun : C99Parser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps
+      (C99Parser.run input logNSteps) := by
+  have hrun : C99Parser.run input logNSteps
       = Runtime.Exec.run C99Parser.table (input.map executableRefinement.decode) logNSteps := by
     simp only [C99Parser.run]
     rw [Runtime.Exec.runFast_eq_run C99Parser.stackOps C99Parser.flat C99Parser.fuse
       C99Parser.termOf C99Parser.valOf C99Parser.stackLawful C99Parser.fuseOK]
-    simp only [C99Parser.table, executableRefinement, List.map_map]
     rfl
   rw [hrun]
-  simpa [executableRefinement] using
-    Runtime.Refinement.run_refines executableRefinement safety
-      (⟨0, of_decide_eq_true rfl⟩ : InitState) input logNSteps
+  exact Runtime.Refinement.run_refines executableRefinement safety
+    (⟨0, of_decide_eq_true rfl⟩ : InitState) input logNSteps
 
+/-- **Refinement.** The executable parser returns the value the dependent parser returns, on
+    the same positioned tokens. -/
 theorem parse_eq_dependent (input : List grammarInst.Token) (logNSteps : Nat) :
-    C99Parser.parse (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = parse input logNSteps := by
+    C99Parser.parse input logNSteps = parse input logNSteps := by
   have related := parserRunRefines input logNSteps
   unfold C99Parser.parse parse
   have streamEq : Runtime.Refinement.listStream executableRefinement input = toStream input := rfl
@@ -5793,49 +5802,51 @@ theorem parse_eq_dependent (input : List grammarInst.Token) (logNSteps : Nat) :
   generalize hDep : Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)
     (Runtime.Refinement.listStream executableRefinement input) logNSteps = dependent
     at related ⊢
-  generalize hExec : C99Parser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = executable at related ⊢
+  generalize hExec : C99Parser.run input logNSteps = executable at related ⊢
   cases related <;> rfl
 
 abbrev ParserStartTree (word : List grammarInst.Token) :=
   Grammar.ParseTree (G := grammarInst)
     (.NT (startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState))) word
 
+/-- **Soundness.** An accepted token list starts with the word of a parse tree whose value,
+    at the start of the input, is the result. -/
 theorem parser_sound (input : List grammarInst.Token) (logNSteps : Nat)
     (semantic : TranslationUnit)
-    (accepted : C99Parser.parse (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = some semantic) :
+    (accepted : C99Parser.parse input logNSteps = some semantic) :
     ∃ (word : List grammarInst.Token) (tree : ParserStartTree word)
       (rest : Runtime.NatStream grammarInst.Token),
       toStream input = Runtime.NatStream.appList word rest ∧
-      Grammar.ptSem tree = semantic := by
+      SpanGrammar.ptSem ⟨0⟩ tree = semantic := by
   rw [parse_eq_dependent] at accepted
   unfold parse at accepted
+  have sound := SpanGrammar.parseCorrect (SG := spanGrammarInst) (A := automatonInst)
+    (S := Runtime.NatStream grammarInst.Token)
+    (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps
   generalize hResult : Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)
-    (toStream input) logNSteps = result at accepted
+    (toStream input) logNSteps = result at accepted sound
   cases result with
   | Fail state token => cases accepted
   | Timeout => cases accepted
   | Err message => cases accepted
   | Parsed value rest =>
-      have valueEq : value = semantic := Option.some.inj accepted
-      have sound := Runtime.parseCorrect (G := grammarInst) (A := automatonInst)
-        (S := Runtime.NatStream grammarInst.Token)
-        (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps
-      rw [hResult] at sound
+      have valueEq : (value ⟨0⟩).2 = semantic := Option.some.inj accepted
       obtain ⟨word, tree, inputEq, semanticEq⟩ := sound
-      exact ⟨word, tree, rest, inputEq, semanticEq.trans valueEq⟩
+      refine ⟨word, tree, rest, inputEq, ?_⟩
+      rw [← valueEq, semanticEq]
 
 theorem parser_err_free (input : List grammarInst.Token) (logNSteps : Nat) :
-    Runtime.Exec.ResultErrFree (C99Parser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps) := by
+    Runtime.Exec.ResultErrFree (C99Parser.run input logNSteps) := by
   have related := parserRunRefines input logNSteps
   change Runtime.Refinement.ResultRel executableRefinement
     (⟨0, of_decide_eq_true rfl⟩ : InitState)
     (Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps)
-    (C99Parser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps) at related
+    (C99Parser.run input logNSteps) at related
   have dependentFree := Runtime.parse_err_free (G := grammarInst) (A := automatonInst)
     safety (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps
   generalize hDependent : Runtime.parse (⟨0, of_decide_eq_true rfl⟩ : InitState)
     (toStream input) logNSteps = dependent at related dependentFree
-  generalize hParser : C99Parser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = result at related ⊢
+  generalize hParser : C99Parser.run input logNSteps = result at related ⊢
   cases related with
   | fail state token => trivial
   | parsed value stream => trivial
@@ -5844,7 +5855,7 @@ theorem parser_err_free (input : List grammarInst.Token) (logNSteps : Nat) :
 
 theorem parser_ne_err (input : List grammarInst.Token) (logNSteps : Nat)
     (message : String) :
-    C99Parser.run (input.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps ≠ .err message := by
+    C99Parser.run input logNSteps ≠ .err message := by
   intro isError
   have errorFree := parser_err_free input logNSteps
   rw [isError] at errorFree
@@ -5860,13 +5871,15 @@ theorem toStream_eq_appList (input : List grammarInst.Token) :
       | zero => rfl
       | succ index => exact ih index
 
+/-- **Completeness.** The word of a parse tree is accepted, with the tree's value, when the
+    fuel covers the tree's size. -/
 theorem parser_complete {word : List grammarInst.Token}
     (tree : ParserStartTree word) (logNSteps : Nat)
     (fuel : Grammar.ptSize tree ≤ 2 ^ logNSteps) :
-    C99Parser.parse (word.map (fun t => ⟨t, Runtime.Span.dummy⟩)) logNSteps = some (Grammar.ptSem tree) := by
+    C99Parser.parse word logNSteps = some (SpanGrammar.ptSem ⟨0⟩ tree) := by
   rw [parse_eq_dependent]
   unfold parse
-  have complete := Runtime.parseComplete (G := grammarInst) (A := automatonInst)
+  have complete := SpanGrammar.parseComplete (SG := spanGrammarInst) (A := automatonInst)
     (S := Runtime.NatStream grammarInst.Token) completeness
     (⟨0, of_decide_eq_true rfl⟩ : InitState) logNSteps (toStream []) tree
   rw [← toStream_eq_appList] at complete
@@ -5876,14 +5889,20 @@ theorem parser_complete {word : List grammarInst.Token}
   | Fail state token => exact complete.elim
   | Err message => exact complete.elim
   | Timeout => omega
-  | Parsed semantic rest => exact congrArg some complete.1
+  | Parsed semantic rest =>
+      have h0 := complete.1 ⟨0⟩
+      show some (semantic ⟨0⟩).2 = _
+      rw [h0]
 
+/-- **Unambiguity.** Two parse trees over the same positioned word have the same span and
+    value (at every start position `pe`). -/
 theorem parser_unambiguous {word : List grammarInst.Token}
-    (tree1 tree2 : ParserStartTree word) :
-    Grammar.ptSem tree1 = Grammar.ptSem tree2 := by
-  letI : Inhabited grammarInst.Token := ⟨.EOF⟩
-  exact Runtime.unambiguity (G := grammarInst) (A := automatonInst)
-    completeness (⟨0, of_decide_eq_true rfl⟩ : InitState) tree1 tree2
+    (tree1 tree2 : ParserStartTree word) (pe : String.Pos.Raw := ⟨0⟩) :
+    SpanGrammar.ptSpan pe tree1 = SpanGrammar.ptSpan pe tree2 ∧
+      SpanGrammar.ptSem pe tree1 = SpanGrammar.ptSem pe tree2 := by
+  letI : Inhabited Tok := ⟨.EOF⟩
+  exact SpanGrammar.unambiguity (SG := spanGrammarInst) (A := automatonInst)
+    completeness (⟨0, of_decide_eq_true rfl⟩ : InitState) tree1 tree2 pe
 
 end C99Verified
 

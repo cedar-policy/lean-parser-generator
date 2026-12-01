@@ -58,30 +58,19 @@ def valOf : Tok → V
 def decode : Runtime.Positioned Tok → Nat × VP :=
   Runtime.Exec.decodeWith termOf valOf
 
-def semS : Nat → List VP → Runtime.Span
-  | 0, [(e_span, .v0 e), (__s1, _), (t_span, .v0 t)] => Runtime.Span.merge e_span t_span
-  | 1, [(t_span, .v0 t)] => t_span
-  | 2, [(t_span, .v0 t), (__s1, _), (f_span, .v0 f)] => Runtime.Span.merge t_span f_span
-  | 3, [(t_span, .v0 t), (__s1, _), (f_span, .v0 f)] => Runtime.Span.merge t_span f_span
-  | 4, [(f_span, .v0 f)] => f_span
-  | 5, [(__s0, _), (e_span, .v0 e), (__s2, _)] => Runtime.Span.merge __s0 __s2
-  | 6, [(n_span, .v0 n)] => n_span
-  | 7, [x, _] => x.1
-  | _, _ => Runtime.Span.dummy
+def semV : Nat → List Runtime.Span → List V → V
+  | 0, _, [.v0 e, _, .v0 t] => .v0 (e + t)
+  | 1, _, [.v0 t] => .v0 (t)
+  | 2, _, [.v0 t, _, .v0 f] => .v0 (t * f)
+  | 3, _, [.v0 t, _, .v0 f] => .v0 (t / f)
+  | 4, _, [.v0 f] => .v0 (f)
+  | 5, _, [_, .v0 e, _] => .v0 (e)
+  | 6, _, [.v0 n] => .v0 (n)
+  | 7, _, [x, _] => x
+  | _, _, _ => .unit ()
 
-def semV : Nat → List V → V
-  | 0, [.v0 e, _, .v0 t] => .v0 (e + t)
-  | 1, [.v0 t] => .v0 (t)
-  | 2, [.v0 t, _, .v0 f] => .v0 (t * f)
-  | 3, [.v0 t, _, .v0 f] => .v0 (t / f)
-  | 4, [.v0 f] => .v0 (f)
-  | 5, [_, .v0 e, _] => .v0 (e)
-  | 6, [.v0 n] => .v0 (n)
-  | 7, [x, _] => x
-  | _, _ => .unit ()
-
-def sem (p : Nat) (args : List VP) : VP :=
-  (semS p args, semV p (args.map Prod.snd))
+def sem : Nat → Runtime.Exec.Stack VP → List VP → VP :=
+  Runtime.Exec.spanSem semV
 
 /-- The parser stack: one cell constructor per semantic type (`cUnit` for `Unit`),
     each holding the state, the span offsets, and the unwrapped value. -/
@@ -115,6 +104,26 @@ theorem Stk.toList_ofList (l : Runtime.Exec.Stack VP) : (Stk.ofList l).toList = 
   | .fail _ => start
   | .cUnit st _ _ _ => st
   | .c0 st _ _ _ _ => st
+
+/-- The end of the span of the top cell, byte 0 when empty (`Runtime.Exec.stackEnd`). -/
+@[inline] def Stk.endPos : Stk → String.Pos.Raw
+  | .nil => ⟨0⟩
+  | .fail _ => ⟨0⟩
+  | .cUnit _ _ e _ => e
+  | .c0 _ _ e _ _ => e
+
+/-- The top state and the end of the top cell, read with one match on the stack (an
+    empty right-hand side needs both). -/
+@[inline] def Stk.withTop (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) : Stk :=
+  match s with
+  | .nil => k start ⟨0⟩
+  | .fail _ => k start ⟨0⟩
+  | .cUnit st _ e _ => k st e
+  | .c0 st _ e _ _ => k st e
+
+theorem Stk.withTop_eq (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) :
+    Stk.withTop start s k = k (Stk.top start s) (Stk.endPos s) := by
+  cases s <;> rfl
 
 @[inline] def Stk.isFail : Stk → Bool
   | .fail _ => true
@@ -151,6 +160,7 @@ instance stackOps : Runtime.Exec.StackOps V Tok Stk where
   accept := Stk.accept
   toList := Stk.toList
   ofList := Stk.ofList
+  endPos := Stk.endPos
 
 def actionData : Array Runtime.Exec.Act :=
   #[.error, .error, .shift 4, .error, .error, .shift 5, .error, .error, .shift 6, .error, .error, .error, .error,
@@ -243,6 +253,7 @@ theorem stackLawful : stackOps.Lawful valOf flat.eof.2 where
   pushEof_eq := by intro st s; rfl
   accept_eq := by intro s; cases s <;> rfl
   toList_ofList := Stk.toList_ofList
+  endPos_eq := by intro s; cases s <;> rfl
 
 theorem fuseOK0 : Runtime.Exec.FuseOKAt stackOps flat 0 fuse0 := by
   intro stk
@@ -369,19 +380,6 @@ theorem parseStr_total (input : String) (k : Nat) :
     rcases hr tail with h | h
     · left; rw [h]
     · right; rw [h]
-
-theorem semSpanFree : Runtime.Exec.SemSpanFree sem :=
-  Runtime.Exec.SemSpanFree.of_split semS semV
-
-theorem parse_spanIndependent : Runtime.Exec.SpanIndependent (fun ts k => parse ts k) :=
-  Runtime.Exec.SpanIndependent.of_run flat.toExecTable semSpanFree termOf valOf
-    (fun r => match r with | .ok (.v0 x) => some x | _ => none) (by
-      intro ts k
-      unfold parse run
-      rw [Runtime.Exec.runFast_eq_run stackOps flat fuse termOf valOf stackLawful fuseOK]
-      cases Runtime.Exec.run flat.toExecTable (ts.map (Runtime.Exec.decodeWith termOf valOf)) k with
-      | ok v => obtain ⟨_, v⟩ := v; cases v <;> rfl
-      | _ => rfl)
 
 /-- The readable name of a terminal index (EOF is "end of input"). -/
 def terminalName : Nat → String

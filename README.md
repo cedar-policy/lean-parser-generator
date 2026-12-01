@@ -121,7 +121,7 @@ The generator infers the outputs from the input path and writes them next to the
 | `%option compress_tables` | none | Write the executable parser's tables in a compact form. The tables hold the same values at runtime and the proofs are unchanged, but the generated source is smaller and compiles faster. See [`docs/DESIGN.md`](docs/DESIGN.md) §10. |
 | `%option gen_rust <path>` | file path, relative to the `.lig` file | Also write the Rust parser to `<path>`. Experimental. `--rust-out` overrides it. |
 | `%option roundtrip_lexer` | none | Also write `<Base>LexerRoundtrip.lean`. Experimental, see [`docs/ROUNDTRIP.md`](docs/ROUNDTRIP.md). |
-| `%option parseStr` | none | With a `%lexer` block, also emit `parseStr : String → …` in `<Base>Parser`, which lexes and parses in one pass without building the token list, and stops at the first lex or syntax error. `<Base>Verified` relates it to `tokenize`, `parse` and `parser_sound`, proves that it returns `none` when `tokenize` fails, and, for a single-mode lexer, connects an accepted `parseStr` to a maximal-munch tokenization of the input (`parseStr_sound_tokenization`). These take the hypothesis `SpanIndependent` only when an action names a span variable. See [`docs/DESIGN.md`](docs/DESIGN.md) §13. Ignored without a `%lexer` block and by the Rust backend. |
+| `%option parseStr` | none | With a `%lexer` block, also emit `parseStr : String → …` in `<Base>Parser`, which lexes and parses in one pass without building the token list, and stops at the first lex or syntax error. `<Base>Verified` relates it to `tokenize`, `parse` and `parser_sound`, proves that it returns `none` when `tokenize` fails, and, for a single-mode lexer, connects an accepted `parseStr` to a maximal-munch tokenization of the input (`parseStr_sound_tokenization`). For a single-mode lexer it also proves completeness and unambiguity from the string (`parseStr_complete_lexing`, `parseStr_unambiguous`, and the positioned forms `parseStr_*_lexes`, in which each token's span delimits its lexeme). None of these takes a hypothesis. See [`docs/DESIGN.md`](docs/DESIGN.md) §6.1, §13. Ignored without a `%lexer` block and by the Rust backend. |
 | `%option roundtrip_parser <function>` | Lean function name | Also write `<Base>ParserRoundtrip.lean`. Experimental. |
 | `%option roundtrip_format <function>` | Lean function name | Add `format`, `relex` and `fullRoundtrip` to the parser roundtrip module. Experimental. |
 
@@ -233,8 +233,12 @@ lexer builds the same list; when it has no real positions it wraps each token wi
 An action can refer to the span of any bound symbol. For a binder `x=sym`, the
 name `x_span : Runtime.Span` is in scope in the action body alongside `x`. So
 `add := l=expr p=PLUS r=expr { … }` may use `p_span` for the operator's span or
-`l_span`/`r_span` for the operands'. A production's own span is the merge of its
-first and last symbols. An action that never mentions `_span` costs nothing—spans
+`l_span`/`r_span` for the operands'. A production's own span runs from the start
+of its first symbol to the end of its last; an empty right-hand side gets the empty
+span at the end of the last token before it (byte 0 at the start of the input), as in
+the Rust backend. The verified specification has the same spans: its parse trees
+have positioned tokens, its actions receive the spans of their right-hand side, and
+the theorems hold for actions that read spans. An action that never mentions `_span` costs nothing—spans
 ride in the parser value but the binder is only introduced where it is named, and
 generated code does not warn about the ones you ignore.
 

@@ -37,6 +37,8 @@ The generic runtime proves:
 | A supplied parse tree is followed exactly; timeout obeys the tree-size fuel bound; `.Fail` and `.Err` are impossible on that trace | `Complete` | `Runtime.parseComplete` |
 | Two parse trees for one word have equal semantics | `Complete` | `Runtime.unambiguity` |
 | Parser execution simulates the dependent interpreter at matching fuel | generated `ExecRefinement`, `Safe` | `Runtime.Refinement.run_refines`, generated `parse_eq_dependent` |
+| For a span grammar, the derived semantics of a tree is its span and value; the three theorems above hold over positioned trees | none / `Complete` | `Runtime.SpanGrammar.ptSem_toGrammar`, `SpanGrammar.parseCorrect`, `parseComplete`, `unambiguity` |
+| Every node's span ends at its last token and starts at its first token (or at the end of the previous token, for an empty or leading-empty node) | none | `Runtime.SpanGrammar.allSpanFacts` |
 
 `Safe` and `Complete` are derived from executable Boolean validators:
 
@@ -106,9 +108,10 @@ LeanParserGenerator/
 │  ├─ Exec.lean                 # native non-dependent engine
 │  ├─ ExecStream.lean           # Source, goSrc/runSrc: the LR engine over a pull source = goFast
 │  ├─ ParseEnd.lean             # parse consumes ≤ 1 token per step; no accept before `$`
-│  ├─ Span.lean                 # source spans on tokens/values, line:col rendering
+│  ├─ Span.lean                 # source spans on tokens/values, Span.fold, line:col rendering
+│  ├─ SpanGrammar.lean          # span grammars: positioned trees, ptSpan/ptSem, derived Grammar
 │  ├─ Diagnostic.lean           # Menhir-style syntax-error diagnostics (unverified)
-│  └─ Refinement.lean           # generic native/dependent simulation
+│  └─ Refinement.lean           # generic native/dependent simulation, with spans
 ├─ IR/Grammar.lean
 ├─ Construct/
 │  ├─ Analysis.lean             # nullable and FIRST
@@ -136,6 +139,7 @@ LeanParserGenerator/
    ├─ ByteUnicode.lean          # byteUnicodeValid → byte agreements for every Char
    ├─ ByteAgree.lean            # byteScan = flatScanStr, lexPosAux = tokenizeFlatStrPosAux
    ├─ LexerSound.lean           # tokenizeFlatStrPos_sound, pullSource_fails_tokens
+   ├─ Lexing.lean               # Lexing/PosLexing: completeness and uniqueness of tokenization
    └─ StreamRun.lean            # goStream/runStream (specialized stream engine) = goSrc, runStreamFast
 ```
 
@@ -203,6 +207,54 @@ The dependent stack's element type depends on a runtime state through
 interpreter after type erasure. Generated dependent specification parsers run by kernel
 reduction (`decide`), while their Boolean certificates use `native_decide`.
 
+### 4.4 Span grammars
+
+Generated grammars are `Runtime.SpanGrammar`s (`Runtime/SpanGrammar.lean`). A span grammar
+has the fields of `Grammar` except that its tokens are positioned and its actions take
+the spans of their right-hand-side symbols first:
+
+```lean
+class SpanGrammar extends GrammarSig where
+  semT : Symbol Terminal NonTerminal → Type
+  prodAction : (p : Production) → List Span →
+    arrowsRight (semT (.NT (prodLhs p))) ((prodRhsRev p).map semT)
+  Tok : Type
+  tokenTerm : Tok → Terminal
+  tokenSem : (tok : Tok) → semT (.T (tokenTerm tok))
+```
+
+`semT` carries no span. The spans live in the parse tree, whose leaves are
+`Positioned Tok`, and are computed by library functions:
+
+- `ptSpan pe t` is the span of a tree whose preceding token ends at `pe`: a leaf's token
+  span, or `Span.fold pe` of the children's spans. `Span.fold pe []` is the empty span
+  `(pe, pe)`; otherwise the span runs from the start of the first child to the end of the
+  last. This is the convention of the Rust backend (`prev_end` in
+  `Emit/Rust/Values.lean`).
+- A child starts after the word before it: in `ptlSpans`/`ptlSem` the child of the cell
+  `cons q t` is evaluated at `wordEnd pe wordQ`, the end of the last token of `q`'s word
+  (or `pe` when that word is empty).
+- `ptSem pe t` passes each action the spans of its children.
+
+Facts proved once: `ptSpan_endPos` (a node's span ends at `wordEnd pe word`),
+`ptSpan_startPos` (it starts at `pe` or at the start of the first token of its word),
+`ptSpan_of_nil` (an empty word gives `(pe, pe)`), and `allSpanFacts` (the same for
+every node of a tree, `AllSpanFacts`). With the Rust convention, a node whose leftmost
+children derive the empty word starts at `pe`, not at its first token.
+
+The interpreter is not changed. A span grammar runs on its derived grammar
+`SpanGrammar.toGrammar`, whose semantic value for `s` is `semR s = Pos → Span × semT s`
+and whose token type is `Positioned Tok`. An `ε` subtree needs the position `pe` of the
+token before it, which its own word does not determine, so the derived value is a
+function of that position. `readerAction p` evaluates the children left to right, each
+from the end of the previous one, and applies the action to their spans. The theorem
+`ptSem_toGrammar` proves that the derived semantics of a tree is
+`fun pe => (ptSpan pe t, ptSem pe t)`, so `parseCorrect`, `parseComplete` and
+`unambiguity` transfer without new proofs (`SpanGrammar.parseCorrect`,
+`SpanGrammar.parseComplete`, `SpanGrammar.unambiguity`). The value of a parse is the
+derived value at byte 0. The derived values are evaluated by `decide +kernel` in the
+calculator regression test; the elaborator's `decide` does not finish on them.
+
 ## 5. Pager construction
 
 `Construct/LR1.lean` implements Menhir's two-phase Pager design:
@@ -267,48 +319,79 @@ The dependent specification output contains:
 - validator certificates and derived `Safe`/`Complete` properties;
 - a kernel-reducible parser entry point.
 
+The grammar is a `SpanGrammar` (`spanGrammarInst`, §4.4), and `grammarInst` is its
+derived `Grammar`. Each `semanticAction<p>` takes the list of right-hand-side spans first
+and binds the span variables its action names (`x_span := spans.getD i Span.dummy`);
+`ParserStartTree word` is a tree over a word of positioned tokens. The parser theorems
+are stated on the positioned tokens the executable parser reads:
+
+- `parse_eq_dependent input k : E.parse input k = parse input k` for every
+  `input : List (Positioned Tok)`;
+- `parser_sound`: an accepted input starts with the word of a tree whose value at byte 0,
+  `SpanGrammar.ptSem ⟨0⟩ tree`, is the result;
+- `parser_complete`: a tree over `word` within the fuel is accepted with that value;
+- `parser_unambiguous tree₁ tree₂ pe`: two trees over the same word have the same span
+  and value at every `pe`;
+- `parser_err_free`, `parser_ne_err`.
+
 With `%option parseStr`, a `%lexer` block and a paired executable module, the
 specification module also relates `parseStr` to `tokenize`, the dependent parser and the
-lexer specification (§13, "The stream engines"):
+lexer specification (§13, "The stream engines"). No theorem takes a hypothesis about
+spans or the lexer:
 
 - `abbrev PosLexerAgrees : Prop := Lexer.PosLexerAgrees L.cbyte L.tokenize` and
   `posLexerAgrees : PosLexerAgrees`, from `L.posLexerAgrees` in the lexer module: the
   positioned byte lexer `lexPos` and `tokenize` give the same `toOption` on every input;
-- `abbrev SpanIndependent : Prop := Runtime.Exec.SpanIndependent (fun ts k => E.parse ts k)`:
-  `parse` gives the same result when every token span is replaced by `Span.dummy`. When
-  no action names a span variable, it is proved: `spanIndependent` (from
-  `E.parse_spanIndependent`, §6.2), with the corollary
-  `parse_eq_dependent_spans input k : E.parse input k = parse (input.map (·.val)) k` for
-  any spans, and the theorems below do not take `hspan`;
 - `parseStr_eq s k ts (h : L.tokenize s = .ok ts) : E.parseStr s k = E.parse ts k`;
-- `parseStr_eq_dependent (hspan) …`: `E.parseStr s k = parse (ts.map (·.val)) k`,
-  the dependent parser on the token values;
-- `parseStr_sound (hspan) …`: an accepted `parseStr` has a parse tree, through
-  `parser_sound`;
+- `parseStr_eq_dependent … : E.parseStr s k = parse ts k`, the dependent parser on the
+  positioned tokens;
+- `parseStr_sound …`: an accepted `parseStr` has a parse tree, through `parser_sound`;
 - `parseStr_of_tokenize_error … (h : L.tokenize s = .error e)`: the pull source delivers a
   prefix `ts` and fails, and `parseStr` is `none` or `parse` of an extension of `ts`;
-- `parseStr_eq_none_of_tokenize_error (hspan) s k e (h : L.tokenize s = .error e) :
+- `parseStr_eq_none_of_tokenize_error s k e (h : L.tokenize s = .error e) :
   E.parseStr s k = none`, and `parseStr_eq_none_of_lexPos` for a failing `lexPos`;
-- `runStream_ne_ok_of_tokenize_error s k e h : ∀ v, E.runStream s k ≠ .ok v` (only when
-  `SpanIndependent` is proved). The result can be `.reject` or `.timeout` as well as `.err`:
-  the parser can stop on a syntax error before it reaches the lex error;
-- `parseStr_sound_tokenize (hspan) s k p (accepted : E.parseStr s k = some p)`: some
-  `ts` with `L.tokenize s = .ok ts`, and a parse tree over `ts.map (·.val)` with semantics
-  `p`;
-- for a lexer with one mode whose rules all `stay`, `parseStr_sound_tokenization (hspan)`
-  adds `Lexer.Tokenization L.rules0 s.toList` (a maximal-munch tokenization of the input,
-  `Lexer/Spec.lean`) and `Lexer.tokenize L.lexer s = .ok (ts.map (·.val))` (the spec
-  tokenizer over `DFA.scan`), and `tokenize_parse_sound (hspan) s k ts p h accepted` is the
-  same for `L.tokenize s = .ok ts` followed by `E.parse ts k = some p`.
+- `runStream_ne_ok_of_tokenize_error s k e h : ∀ v, E.runStream s k ≠ .ok v`. The result
+  can be `.reject` or `.timeout` as well as `.err`: the parser can stop on a syntax error
+  before it reaches the lex error;
+- `parseStr_sound_tokenize s k p (accepted : E.parseStr s k = some p)`: some `ts` with
+  `L.tokenize s = .ok ts`, and a parse tree over a prefix of `ts` (followed by EOF
+  padding) with value `p`.
+
+For a lexer with one mode whose rules all `stay`:
+
+- `parseStr_sound_tokenization` adds `Lexer.Tokenization L.rules0 s.toList` and
+  `Lexer.tokenize L.lexer s = .ok (ts.map (·.val))`, and `tokenize_parse_sound s k ts p h
+  accepted` is the same for `L.tokenize s = .ok ts` followed by `E.parse ts k = some p`;
+- completeness and unambiguity at the string level, value level (the tokenization is a
+  `Lexer.Lexing` with its steps, §9.8): `parseStr_complete s k ts h tree fuel`
+  (`E.parseStr s k = some (ptSem ⟨0⟩ tree)` for a tree over the tokens of `tokenize s`),
+  `parseStr_complete_lexing` (from a `Lexing` of `s` with steps `steps`: `tokenize s` is
+  `ts` with `ts.map (·.val) = Lexer.lexingTokens L.lexer L.lexer.start s.toList steps`,
+  and every tree over `ts` within the fuel is accepted), `parseStr_unambiguous` (two
+  `Lexing`s of `s` have the same steps, and two trees over the same tokens have the same
+  value);
+- the same over positioned tokens, where `L.Lexes s ts` is the positioned tokenization of
+  `s` (`Lexer.PosLexing`, §9.8: each token's span delimits its lexeme and skip rules
+  consume the bytes between tokens): `parseStr_sound_lexes` (an accepted `s` has
+  `L.Lexes s ts` and a tree over a prefix of `ts` with the result as value),
+  `parseStr_complete_lexes`, `parseStr_unambiguous_lexes` (two derivations of `s`, each a
+  positioned tokenization and a tree over it, have the same tokens, and their trees the
+  same span and value), and `parseStr_node_spans` (`L.Lexes s ts` and
+  `SpanGrammar.AllSpanFacts ⟨0⟩ tree`: every node's span ends at the end of its last
+  token and starts at its first token, or at the end of the token before it when its word
+  is empty or its leftmost children derive the empty word).
+
+The soundness theorems give a tree over a prefix of the EOF-padded token stream
+(`toStream ts = appList word rest`), not over `ts` itself: a grammar may use the `%eof`
+token inside the start symbol, so the word need not end at the first `$`.
 
 The lex-failure theorems use `startProds_end` (every production of `S'` has `$` on its
 right-hand side, by `native_decide`), `tokenTerm_eq_end` (only the `%eof` token has
 terminal `$`, by a case split on the token type) and the lexer module's `L.noEofEmit`.
 They are emitted when the `%eof` token carries no value.
 
-Here `L` is the lexer namespace and `E` the parser namespace. The transfer theorems
-use `parse_eq_dependent` and `parser_sound`; `#print axioms` on them shows the standard
-axioms and per-grammar `native_decide` axioms only.
+Here `L` is the lexer namespace and `E` the parser namespace. `#print axioms` on these
+theorems shows the standard axioms and per-grammar `native_decide` axioms only.
 
 ### 6.2 Parser module
 
@@ -319,13 +402,18 @@ The executable output contains:
   semantic value together with its source span;
 - token decoding `decode : Runtime.Positioned Tok → Nat × VP`, attaching each
   token's span;
-- semantic actions over `List VP`: `sem` and the fused reduces `fuse<p>` bind, for a symbol `x`, both the
-  value `x` and its span `x_span`, and fold the production's span as
-  `Runtime.Span.merge (first symbol) (last symbol)` (Menhir's `$startpos`/
-  `$endpos`; a single symbol folds to its own span, an empty RHS to the dummy
-  span). An action that never mentions `x_span` pays nothing — generated `sem`/
-  `fuse<p>` set `linter.unusedVariables false` so an ignored span binder is not a
-  warning;
+- semantic actions: `semV : Nat → List Span → List V → V` runs the action of a
+  production on the values of its right-hand side and, when the action names
+  `x_span`, binds it from the span list (`spans.getD i Span.dummy`). The engine's action
+  is `sem := Runtime.Exec.spanSem semV`, which computes the node span in the library:
+  `Span.fold (stackEnd rest) spans`, where `stackEnd rest` is the end of the cell below
+  the popped cells (byte 0 on the empty stack). That is the end of the last shifted
+  token, so an empty right-hand side gets the empty span there, as in the Rust backend.
+  The fused reduces `fuse<p>` compute the same span inline from the cell offsets; for an
+  empty right-hand side they read the top state and the end of the top cell with one
+  match (`Stk.withTop`, with `Stk.withTop_eq`). An action that never mentions `x_span`
+  pays nothing — generated `semV`/`fuse<p>` set `linter.unusedVariables false` so an
+  ignored span binder is not a warning;
 - flat Pager action/goto arrays;
 - `run : List (Runtime.Positioned Tok) → Runtime.Exec.Result VP` and
   `parse : List (Runtime.Positioned Tok) → Option StartTy`, which drops the span;
@@ -343,28 +431,20 @@ The executable output contains:
   the lexer delivers a prefix and fails, and `parseStr` is `none` or `parse` of an
   extension of the prefix). Each proof unfolds the entry points and applies one library
   lemma with `L.fastActs_agree_byte`;
-- with `%option parseStr`, a `%lexer` block and no action that names a span variable
-  (`x_span` or `__s<i>`), `sem p args` is emitted as `(semS p args, semV p (args.map
-  Prod.snd))`: `semS` has the patterns of `sem` and returns the span fold, `semV` matches
-  the values only and runs the action, and the fallback of each gives the same result as
-  the one-match `sem`. `semSpanFree : Runtime.Exec.SemSpanFree sem` then holds by
-  `SemSpanFree.of_split`, and `parse_spanIndependent` follows from
-  `Runtime.Exec.SpanIndependent.of_run` (§13). At run time the accept production calls
-  `sem`; the other productions run `fuse<p>`, which falls back to `sem` only when its
-  stack pattern does not match;
 - Menhir-style diagnostics wrappers `terminalName`/`diagnose`/`diagnoseSpanned`/
   `errorMessage` (§ error messages), where `diagnoseSpanned` recovers the
   offending token's span from `VP` for `line:col` rendering.
 
 Both modules are generated from identical augmented grammar, state graph, and
 parse tables. The paired specification module additionally emits a symbol-indexed
-encoding into `VP` — `refinementEncodeValue` wraps each dependent value as
-`(Runtime.Span.dummy, .ctor value)` — native-checked table/decoder obligations,
-per-production semantic-action proofs, `parserRunRefines`, and
-`parse_eq_dependent`. The dependent side has no spans: the refinement feeds
-`Span.dummy`-tagged values, and because `Span.merge dummy dummy` reduces to
-`dummy`, the per-production `refinementSemanticAgrees` still closes by `rfl`, so
-the span machinery does not disturb the verified refinement.
+encoding into `V` (`refinementEncodeValue s v = .ctor v`), native-checked table/decoder
+obligations, per-production semantic-action proofs, `parserRunRefines`, and
+`parse_eq_dependent`. The per-production obligation is span-free:
+`refinementSemanticAgrees<p> : ∀ spans values, E.semV p spans (values.encode …).reverse =
+refinementEncodeValue _ (values.apply (prodAction' p spans))`, closed by `rfl`. The spans
+are handled once in the library: `Runtime.Refinement.eraseStack` evaluates each derived
+stack value (a function of a position, §4.4) at the end of the erased cell below it,
+which is where `spanSem` reads the position of an empty right-hand side.
 The generic simulation in `Runtime/Refinement.lean` relates stacks, shifts,
 reductions, finite EOF-padded inputs, matching logarithmic fuel, and final parser
 results. The sum representation uses no `unsafeCast`.
@@ -1242,6 +1322,29 @@ code points — so no code-point budget gate is needed.
   rules all `stay` emits `FooLexer.stay0`, `FooLexer.textIndep0` and
   `FooLexer.tokenize_sound`; every lexer with a valueless `%eof` token emits
   `FooLexer.noEofEmit` (no rule emits it).
+- **Completeness and uniqueness of tokenization** (`Lexer/Lexing.lean`). `Tokenization`
+  is a `Prop` without data, so it has nothing to be unique about; `Lexing rules cs steps`
+  is the same derivation with its steps `(rule, len)`, each consuming at most the
+  remaining input. `Lexing.unique` (the steps are determined by `cs`, from
+  `matchStep_unique`), `tokenize_complete` (a `Lexing` makes `tokenize` succeed with
+  `lexingTokens`, the tokens the actions emit plus the end-of-input token; the fuel
+  `length + 1` covers every step since each consumes at least one character),
+  `tokenize_lexing` (the converse, with steps) and `tokenizeFlatStrPos_complete`.
+  Over byte positions, `PosLexing rules act eof s p ts` is the positioned tokenization
+  of `s` from `p`: a step from `p` to `q` is the maximal-munch winner on `charsFrom p`,
+  `q` is `len` characters further, the lexeme is `s.extract p q`, and an emitted token
+  has the span `⟨p.offset, q.offset⟩`; a skip step emits nothing, so the bytes between
+  two tokens are consumed by skip steps; the end-of-input token has the empty span at
+  the end. `tokenizeFlatStrPos_iff_posLexing` (and `…'` with fast actions):
+  `tokenizeFlatStrPos cf s = .ok ts ↔ PosLexing … s s.startPos ts`, by one induction per
+  direction over the loop, using the scan facts of `tokenizeStrAux_eq`
+  (`scanStr_eq_scan_at`, `scanStrGo_pos`, `scanStrGo_pos_le`) and `charsFrom_inj` (two
+  positions with the same remaining characters are equal). `PosLexing.unique` and
+  `PosLexing.spans_ordered` (spans lie in the input, are not reversed, and each ends at
+  or before the next starts). `lexPos_ok_iff` carries the result to the byte lexer
+  through `PosLexerAgrees`. Each single-mode `stay` lexer emits `FooLexer.tokenize_complete`,
+  `FooLexer.Lexes`, `FooLexer.tokenize_iff_lexes`, `FooLexer.lexPos_iff_lexes` and
+  `FooLexer.lexes_unique`.
 
 ## 10. Build and validation
 
@@ -1356,6 +1459,8 @@ split: `CalcParser` 1.49 → 1.55 s, `CalcVerified` 2.04 → 2.04 s, `CedarParse
 `CedarEntitiesVerified` 4.13 → 4.23 s, `AsmParser` 6.83 → 7.2–7.3 s, `AsmVerified`
 7.63 → 7.95 s. The new library modules (`ExecStream`, `FastAct`, `BytePull`,
 `StreamRun`, and `ByteTokenize` with `lexPos`) check in 1.5–1.6 s each.
+The span-grammar change (§4.4) removed this split again: `sem` is
+`Runtime.Exec.spanSem semV`.
 
 Closing `PosLexerAgrees` and the lex-failure case (§13) adds `byteUnicodeValidated`,
 `posLexerAgrees`, `noEofEmit` and `tokenize_sound` to each lexer module and the
@@ -1366,6 +1471,14 @@ end-to-end theorems to each verified module. Cold time as reported by Lake under
 The `native_decide` interpretation of `byteUnicodeValidated` is 143 ms for asm, 71 ms for
 Cedar, 29 ms for CedarEntities and 8 ms for calc. The new library modules
 `ByteUnicode`, `ByteAgree`, `LexerSound` and `ParseEnd` check in 1.5, 0.9, 0.6 and 0.7 s.
+
+Spans in the specification (§4.4) and the string-level completeness and unambiguity
+theorems (§6.1) change every verified module: a span grammar instance, actions over span
+lists, the span refinement, and seven `parseStr_*` theorems. Cold time as reported by
+Lake under `taskset -c 0-7`, at `89a1931` → after: `CalcVerified` 1.3 → 1.4 s,
+`AsmVerified` 8.1 → 7.8 s, `CedarVerified` 17 → 17 s, `CedarEntitiesVerified` 3.7 →
+3.6 s; `SpanUseVerified` (did not compile before) 0.96 s; `C99Verified` 28 s, peak RSS
+1.8 GB with one Lake job.
 
 ## 11. Parser refinement against the dependent specification
 
@@ -1710,11 +1823,12 @@ differs from `tokenize` followed by `parse` in three ways:
 It also differs from the Rust `parse_str`, which lexes the rest of the input after a
 parse error.
 
-**The two hypotheses.** The `*Verified` theorems that relate `parseStr` to `tokenize`
-and the dependent parser (§6.1) used to take `PosLexerAgrees` and `SpanIndependent` as
-arguments. `PosLexerAgrees` is now a theorem for every generated lexer, multi-mode ones
-included. `SpanIndependent` is proved for every grammar whose actions name no span
-variable, and stays an argument (`hspan`) otherwise.
+**No hypotheses.** The `*Verified` theorems that relate `parseStr` to `tokenize` and the
+dependent parser (§6.1) used to take `PosLexerAgrees` and `SpanIndependent` as arguments.
+`PosLexerAgrees` is now a theorem for every generated lexer, multi-mode ones included.
+`SpanIndependent` is gone: the dependent specification has spans (§4.4), so the
+refinement holds on the real positioned tokens and no theorem compares a run with real
+spans to a run with dummy spans.
 
 - `PosLexerAgrees` is `Lexer.PosLexerAgrees L.cbyte L.tokenize`:
   `∀ s, (lexPos L.cbyte s).toOption = (L.tokenize s).toOption`. It relates the byte
@@ -1757,23 +1871,14 @@ variable, and stays an argument (`hspan`) otherwise.
 
   `byteUnicodeValidated` takes 70 ms of `native_decide` interpretation for Cedar (57 flat
   states, 59 classes, 71 byte states).
-- `SpanIndependent` is `Runtime.Exec.SpanIndependent (fun ts k => E.parse ts k)`:
-  `∀ ts k, E.parse ts k = E.parse (ts.map fun t => ⟨t.val, Span.dummy⟩) k`. It is needed
-  because the dependent specification has no spans (§6.2). The library proves it from
-  `SemSpanFree tbl.sem` (`sem` builds the value of its result from the values of its
-  arguments): `run_erase` runs `Exec.run` on two inputs that differ only in spans in
-  lockstep and shows the results agree after `Result.eraseSpan`, and
-  `SpanIndependent.of_run` lifts that to a `parse` that reads only the erased result. The
-  generator emits `SemSpanFree` by construction (the `semS`/`semV` split of §6.2), so the
-  per-grammar proof is one application of `SemSpanFree.of_split` and a case split on the
-  result. Proving `SemSpanFree` for the one-match `sem` instead is too slow: `split` on the
-  Cedar or asm `sem` exceeds the heartbeat limit, and a case analysis on the argument
-  list and value constructors took 12 minutes for Cedar. `SpanIndependent` is false for a
-  grammar whose actions read `x_span`: `test/spanuse` returns the width of `w_span`, so
-  its `sem` keeps the one-match form, it keeps `hspan`, and its `parseStr_eq_dependent`
-  and `parseStr_sound` are vacuous. (`test/spanuse/SpanUseVerified.lean` does not compile,
-  before or after this change, because its dependent `semanticAction` reads `w_span`; no
-  build target includes it.)
+- Spans. The dependent specification is a span grammar (§4.4); `parse_eq_dependent` holds
+  on every positioned token list, and the executable parser computes node spans with
+  `Runtime.Exec.spanSem`, the same fold as `SpanGrammar.ptSpan`. The previous design kept
+  the dependent side span-free and transferred results to real spans through
+  `SpanIndependent`, which was proved only for grammars whose actions read no span; it
+  was false for `test/spanuse`, whose theorems took it as the hypothesis `hspan` and
+  were vacuous. `SpanIndependent`, `SemSpanFree`, `run_erase`, `runFast_ok_dummy`,
+  `parse_eq_dependent_spans` and the `semS`/`semV` split were removed.
 
 **Lex failure.** If the lexer fails, `parseStr` is `none`
 (`parseStr_eq_none_of_tokenize_error`). `parseStr_total` gives, in that case, a prefix `ts`
@@ -1787,9 +1892,9 @@ list has no `$` token and more than `2^k` tokens. `Runtime.parse_ne_parsed_of_no
 token per step (`parseFix_consumed`), and every word a start tree yields contains a `$`
 token, because `S' → S $` is the only production of `S'` (`parseTree_has_end`), so by
 `parseCorrect` an accepted run would have read past the list. For `runStream` the same
-argument gives `runStream_ne_ok_of_tokenize_error` when `SpanIndependent` is proved
-(through `runFast_ok_dummy` and the refinement). The result is not always `.err`: a
-syntax error before the lex error is `.reject`.
+argument gives `runStream_ne_ok_of_tokenize_error`, through the refinement on the padded
+positioned list. The result is not always `.err`: a syntax error before the lex error is
+`.reject`.
 
 If a rule emits the `%eof` token, the lex-failure theorems are false (the parser can
 accept on that token before the lexer reaches the error), and `L.noEofEmit` does not

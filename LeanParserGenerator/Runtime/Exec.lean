@@ -35,6 +35,7 @@ is the specification; generated parsers run `Runtime.Exec.runFast`
 (`Runtime/ExecFast.lean`), which is proved equal to it.
 -/
 
+public import LeanParserGenerator.Runtime.Span
 
 @[expose] public section
 
@@ -51,6 +52,9 @@ inductive Act where
   /-- No entry: reject. -/
   | error : Act
   deriving Repr, Inhabited, DecidableEq
+
+/-- The stack: a list of `(stateIndex, semanticValue)` cells, top of stack first. -/
+abbrev Stack (V : Type) := List (Nat × V)
 
 /-- All the plain-data tables the executable engine needs, over a synthesized
     value type `V`. Produced by the code generator. -/
@@ -74,12 +78,11 @@ structure ExecTable (V : Type) where
   /-- `prodRhsLen p` : the number of symbols on the right of production `p` (how
       many stack cells a reduce by `p` pops). -/
   prodRhsLen : Nat → Nat
-  /-- `sem p args` : the semantic action of production `p`, applied to the popped
-      values in left-to-right right-hand-side order. -/
-  sem : Nat → List V → V
-
-/-- The stack: a list of `(stateIndex, semanticValue)` cells, top of stack first. -/
-abbrev Stack (V : Type) := List (Nat × V)
+  /-- `sem p rest args` : the semantic action of production `p`, applied to the popped
+      values in left-to-right right-hand-side order. `rest` is the stack below them;
+      an empty right-hand side reads the position of its span from it
+      (`Runtime.Exec.spanSem`). -/
+  sem : Nat → Stack V → List V → V
 
 /-- The outcome of a parse. -/
 inductive Result (V : Type) where
@@ -127,7 +130,7 @@ def reduce (tbl : ExecTable V) (p : Nat) (stk : Stack V) : Result V ⊕ Stack V 
   match popN (tbl.prodRhsLen p) stk with
   | none => .inl (.err s!"reduce: stack underflow on production {p}")
   | some (args, stk') =>
-    let v := tbl.sem p args
+    let v := tbl.sem p stk' args
     match tbl.goto (topState tbl stk') (tbl.prodLhs p) with
     | some s' => .inr ((s', v) :: stk')
     | none =>
@@ -209,7 +212,7 @@ structure FlatTable (V : Type) where
   defRedData : Array (Option Nat)
   lhsData : Array Nat
   lenData : Array Nat
-  sem : Nat → List V → V
+  sem : Nat → Stack V → List V → V
 
 /-- The `ExecTable` whose closure fields are exactly the ones the emitter writes
     over a `FlatTable`'s arrays. This is definitionally the emitted `table`. -/
@@ -235,7 +238,7 @@ def reduceInline (f : FlatTable V) (p : Nat) (stk : Stack V) : Result V ⊕ Stac
   match popN (f.lenData.getD p 0) stk with
   | none => .inl (.err s!"reduce: stack underflow on production {p}")
   | some (args, stk') =>
-    let v := f.sem p args
+    let v := f.sem p stk' args
     match f.gotoData.getD ((f.topState stk') * f.gotoWidth + f.lhsData.getD p 0) none with
     | some s' => .inr ((s', v) :: stk')
     | none => .inl (.ok v)
@@ -331,6 +334,28 @@ theorem runInline_eq_run (f : FlatTable V) (input : List (Nat × V)) (logNSteps 
     operand list. `reduceInline` is this followed by the goto. The generated fused
     reduces are proved against it (`Runtime/ExecFast.lean`). -/
 def popNsem (f : FlatTable V) (p : Nat) (stk : Stack V) : Option (V × Stack V) :=
-  (popN (f.lenData.getD p 0) stk).map (fun r => (f.sem p r.1, r.2))
+  (popN (f.lenData.getD p 0) stk).map (fun r => (f.sem p r.2 r.1, r.2))
+
+/-! ### Spans of reduced cells
+
+The executable value type of a generated parser is `Span × W`. The span of a reduced
+cell is computed here, not by generated code: `Span.fold` of the popped spans, with the
+end of the cell below (`stackEnd`) as the position of an empty right-hand side. The
+end of the top cell is the end of the last shifted token, since a shifted cell ends
+there and a reduced cell ends where its last child ends (or, when empty, where the cell
+below ends). This is the convention of the Rust backend. -/
+
+/-- The end of the span of the top cell, or byte 0 on the empty stack. -/
+def stackEnd {W : Type} : Stack (Span × W) → String.Pos.Raw
+  | [] => ⟨0⟩
+  | (_, (sp, _)) :: _ => sp.endPos
+
+/-- The executable semantic action of a generated parser: the node span is
+    `Span.fold (stackEnd rest)` of the argument spans, and the value is `semV p spans
+    values`, where `semV` is the generated per-production action. -/
+@[inline] def spanSem {W : Type} (semV : Nat → List Span → List W → W) (p : Nat)
+    (rest : Stack (Span × W)) (args : List (Span × W)) : Span × W :=
+  let spans := args.map Prod.fst
+  (Span.fold (stackEnd rest) spans, semV p spans (args.map Prod.snd))
 
 end Runtime.Exec

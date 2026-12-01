@@ -14,8 +14,8 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 - a streaming parser option, `%option parseStr`. When a `%lexer` block is also present,
  `<Base>Parser` also defines `parseStr : String → …`, which pulls one token at a time from the
   byte lexer instead of building the token list. `<Base>Verified` relates `parseStr` to
-  `tokenize`, `parse_eq_dependent` and `parser_sound`, under `SpanIndependent` only when an
-  action reads a span. The stream stops at the first error, lex or parse.
+  `tokenize`, `parse_eq_dependent` and `parser_sound`. The stream stops at the first error,
+  lex or parse.
 - `PosLexerAgrees` (the positioned byte lexer `lexPos` and `tokenize` succeed on the same
   inputs with the same tokens and spans) is proved for every generated lexer, multi-mode
   lexers included: `<Base>Lexer.posLexerAgrees`, from a Boolean check over every Unicode
@@ -24,19 +24,65 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
   `Lexer/ByteAgree.lean`.
 - End-to-end theorems in `<Base>Verified` for `%option parseStr`:
   `parseStr_eq_none_of_tokenize_error` (lexing fails → `parseStr` is `none`),
-  `runStream_ne_ok_of_tokenize_error` (when spans are ignored), `parseStr_sound_tokenize`,
+  `runStream_ne_ok_of_tokenize_error`, `parseStr_sound_tokenize`,
   and, for a lexer with one mode whose rules all stay, `parseStr_sound_tokenization` (an
   accepted `parseStr s` comes with a maximal-munch `Lexer.Tokenization` of `s`, the spec
   tokenizer's tokens and a parse tree) and `tokenize_parse_sound` (the same for `tokenize`
   then `parse`). Library: `Lexer/LexerSound.lean`, `Runtime/ParseEnd.lean`.
 - Lexer modules emit `noEofEmit` (no rule emits the `%eof` token) and, for one mode whose
   rules all stay, `stay0`, `textIndep0` and `tokenize_sound`.
+- Spans in the verified specification. `Runtime.SpanGrammar` (`Runtime/SpanGrammar.lean`):
+  a grammar whose parse trees have positioned tokens and whose actions receive the spans
+  of their right-hand-side symbols; `ptSpan`/`ptSem`, `ptSpan_endPos`, `ptSpan_startPos`,
+  `allSpanFacts`, and `SpanGrammar.parseCorrect`, `parseComplete`, `unambiguity`, which
+  transfer the generic theorems through the derived grammar `SpanGrammar.toGrammar`
+  (`ptSem_toGrammar`). The refinement simulation (`Runtime/Refinement.lean`) relates the
+  executable parser to it on real spans. `Span.fold`, `Span.listEnd`,
+  `Positioned.wordEnd`.
+- String-level completeness and unambiguity. Library (`Lexer/Lexing.lean`): `Lexing`
+  (a maximal-munch tokenization with its steps), `Lexing.unique`, `tokenize_complete`,
+  `tokenize_lexing`, `tokenizeFlatStrPos_complete`; `PosLexing` (the positioned
+  tokenization: spans delimit lexemes, skip rules consume the bytes between tokens),
+  `tokenizeFlatStrPos_iff_posLexing`, `PosLexing.unique`, `PosLexing.spans_ordered`,
+  `lexPos_ok_iff`. Lexer modules (one mode, all rules stay): `tokenize_complete`,
+  `Lexes`, `tokenize_iff_lexes`, `lexPos_iff_lexes`, `lexes_unique`. `<Base>Verified`:
+  `parseStr_complete`, `parseStr_complete_lexing`, `parseStr_unambiguous`,
+  `parseStr_sound_lexes`, `parseStr_complete_lexes`, `parseStr_unambiguous_lexes`,
+  `parseStr_node_spans`.
+- `spanuse.SpanUseVerified`, a grammar whose action reads a span, is in `VerifiedSmoke`.
 - Lexer modules emit `tokenizeByte_toOption`: `tokenizeByte` succeeds exactly when
   `tokenize` does, with the same token values. Library: `Lexer.tokenizeByte_eq_lexPos`
   (`tokenizeByte` is `lexPos` without spans) and `Lexer.tokenizeByte_toOption`.
 
 ### Changed
 
+- Breaking: the generated specification is a `Runtime.SpanGrammar` (`spanGrammarInst`);
+  `grammarInst` is its derived `Grammar`, with token type `Runtime.Positioned Tok`. Each
+  `semanticAction<p>` takes the right-hand-side spans first. `ParserStartTree`,
+  `toStream` and the dependent `parse` take positioned tokens. `parse_eq_dependent`,
+  `parser_sound`, `parser_complete`, `parser_err_free` and `parser_ne_err` are stated on
+  positioned tokens with their real spans (`E.parse input`, not
+  `E.parse (input.map (⟨·, Span.dummy⟩))`); the tree value is
+  `Runtime.SpanGrammar.ptSem ⟨0⟩ tree`. `parser_unambiguous` takes a start position
+  (default byte 0) and also equates the spans. `parseStr_*` theorems state
+  `toStream ts` instead of `toStream (ts.map (·.val))`. No generated theorem takes `hspan`.
+- Breaking: the span of an empty right-hand side is the empty span at the end of the last
+  shifted token (byte 0 at the start), as in the Rust backend, instead of `Span.dummy`.
+  This changes `run` results and span values read by actions, not `parse` values of
+  span-free grammars.
+- Breaking (runtime API): `ExecTable.sem` and `FlatTable.sem` take the stack below the
+  popped cells (`Nat → Stack V → List V → V`); generated parsers define
+  `sem := Runtime.Exec.spanSem semV` with `semV : Nat → List Span → List V → V`.
+  `StackOps` has a new field `endPos` with the law `endPos_eq`; generated stacks define
+  `Stk.endPos` and `Stk.withTop`. `Runtime.Refinement.ExecRefinement` is over a
+  `SpanGrammar`, with the new fields `semV` and `sem_agrees`, and `semantic_agrees` takes a
+  span list. `Runtime.Refinement.Values` is now `Runtime.SpanGrammar.Values`.
+- Breaking: parse-tree constructors of `%option roundtrip_parser` build trees over
+  dummy-positioned words (`(w : List Tok).map Positioned.dummy`), their `_sem` lemmas are
+  stated for `SpanGrammar.ptSem pe`, and `Certificate.tree` is over
+  `(tokens ++ [EOF]).map Positioned.dummy` with `semantics : SpanGrammar.ptSem ⟨0⟩ tree = value`.
+- The dependent `parse` is evaluated by `decide +kernel` in tests; plain `decide` does not
+  finish on the derived span semantics.
 - Breaking: `parseStr_eq`, `parseStr_eq_dependent`, `parseStr_sound` and
   `parseStr_of_tokenize_error` in `<Base>Verified` no longer take `hlex : PosLexerAgrees`.
   A caller that passed `hlex` must drop that argument. `PosLexerAgrees` stays as an
@@ -61,6 +107,12 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 
 ### Removed
 
+- `Runtime.Exec.SpanIndependent`, `SemSpanFree`, `SemSpanFree.of_split`,
+  `SpanIndependent.of_run`, `run_erase` and its helpers (`Runtime/ExecStream.lean`),
+  `Runtime.Exec.runFast_ok_dummy` (`Runtime/ParseEnd.lean`); in generated modules,
+  `semS`, `semSpanFree`, `parse_spanIndependent`, `SpanIndependent`, `spanIndependent`,
+  `parse_eq_dependent_spans`, the `hspan` arguments, and the dummy-span form of
+  `parse_eq_dependent`. They are not needed now that the specification has spans.
 - Lexer modules no longer emit `byteValidated{m}` (`Lexer.byteValidate`, a
   one-character-per-class check of the byte tables, `native_decide`). It does not imply
   that the byte and flat lexers agree, and no theorem used it; `byteUnicodeValidated`
