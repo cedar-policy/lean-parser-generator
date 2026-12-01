@@ -62,7 +62,7 @@ The repository contains no `sorry`. I checked the axioms of the six exported the
 The library and every generated module use Lean's module system. Each file has a `module` header, and imports are `public import`. The generated code separates its public API from its internals:
 
 - A generated parser exposes its value type, `parse`, `diagnose` and `errorMessage`. It also exposes `run`, because the theorems are stated about it, but `run` is not a stable interface. The LR tables, `decode` and `sem` are internal, so a caller that imports the parser sees only the API. The specification module reaches the internals with `import all`, which is allowed because both modules are in the same package, and uses them in its refinement proofs.
-- A generated lexer exposes the token type, `tokenize` and `tokenizeByte`. The DFA tables and validator certificates are internal.
+- A generated lexer exposes the token type, `tokenize` and `tokenizeByte`. The DFA tables and validator certificates are internal. `tokenizeByte_toOption` relates `tokenizeByte` to `tokenize`: both succeed on the same inputs, with the same token values.
 - The specification module is exposed in full, because its grammar, automaton, dependent types and exported theorems are what proofs use.
 
 `native_decide` runs at the meta phase, so a module that a generated `native_decide` certificate reduces is also imported with `meta import`. This does not change the trust boundary or the axioms listed above. [`DESIGN.md`](DESIGN.md) §16.2 has the full design.

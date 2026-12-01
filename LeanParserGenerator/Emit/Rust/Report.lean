@@ -21,6 +21,7 @@ lexer rule, say whether its action can be emitted as Rust and, if not, why
 (docs/RUST_PARSER.md).
 -/
 public import LeanParserGenerator.Emit.Rust.Domain
+public import LeanParserGenerator.Emit.Builder
 public import LeanParserGenerator.Frontend.File
 
 
@@ -44,15 +45,6 @@ def headerOpens (header : String) : List String :=
       ((ln.drop 5).toString.splitOn " ").filter (fun w => !w.isEmpty && w != "in")
     else []
 
-/-- Names defined with `def` (or `abbrev`) in header text. -/
-def headerDefs (header : String) : List String :=
-  let ws := (header.replace "\n" " ").splitOn " " |>.filter (!·.isEmpty)
-  let rec go : List String → List String
-    | "def" :: n :: rest | "abbrev" :: n :: rest => n :: go rest
-    | _ :: rest => go rest
-    | [] => []
-  go ws
-
 /-- The constructors of the token type, which the lexer module (not the environment)
     defines. -/
 def tokenResolver (s : Surface) : Resolver where
@@ -67,7 +59,7 @@ def tokenResolver (s : Surface) : Resolver where
 /-- The analysis context for the parser actions: the header's environment. -/
 def parserCtx (s : Surface) (res : Resolver) : Ctx :=
   { res := res.orElse (tokenResolver s), opens := headerOpens s.header,
-    headerDefs := headerDefs (s.header ++ "\n" ++ s.lexerHeader) }
+    headerDefs := Builder.headerDefs (s.header ++ "\n" ++ s.lexerHeader) }
 
 /-- The type of the value a symbol carries. -/
 def symTy (s : Surface) (sym : String) : Ty :=

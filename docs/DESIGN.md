@@ -874,15 +874,17 @@ win would be larger on multi-byte input (the byte scanner reads each byte once; 
 `String.Pos` path decodes a code point per step).
 
 The emitter (`Emit/CodegenLexer.lean`) now generates the byte scanner into every
-lexer: per mode a `ByteDFA` (`FooLexer.cbyte = CompiledByte.ofFlat cflat`), a
-`FooLexer.byteValidated{m} : byteValidate … = true := by native_decide` check, and a
+lexer: per mode a `ByteDFA` (`FooLexer.cbyte = CompiledByte.ofFlat cflat`) and a
 `FooLexer.tokenizeByte` entry point. The proven `FooLexer.tokenize` stays on the flat
 `String.Pos` scanner. Every lexer module also emits `FooLexer.byteUnicodeValidated :
 Lexer.byteValidAll FooLexer.cbyte = true` (all modes, `native_decide`) and
 `FooLexer.posLexerAgrees : Lexer.PosLexerAgrees FooLexer.cbyte FooLexer.tokenize`, which
-is what `parseStr` (the stream engine over `lexPos`) uses. `byteValidated{m}` is still
-emitted; no theorem depends on it. `tokenizeByte` (bare tokens, no spans) has no theorem
-of its own; `lexPos` is its positioned form.
+is what `parseStr` (the stream engine over `lexPos`) uses. `tokenizeByte` is `lexPos`
+without the spans (`Lexer.tokenizeByte_eq_lexPos`, by induction on the fuel), so
+`FooLexer.tokenizeByte_toOption` gives `(tokenizeByte s).toOption =
+(tokenize s).toOption.map (List.map (·.val))` from `posLexerAgrees`. The earlier
+one-character-per-class check `byteValidated{m}` (`Lexer.byteValidate`) is no longer
+emitted: it does not imply the agreements and no theorem used it.
 
 ### 9.6.4 Further lexer optimization candidates
 
@@ -1177,15 +1179,14 @@ code points — so no code-point budget gate is needed.
   `tokenizeStr_eq_tokenize`) is the `String.Pos` cursor the flat scanner builds on.
 
 - **Byte scanner (§9.6.3).** A `UInt8`/`ByteArray` scanner (`Lexer/ByteScan.lean`,
-  `Lexer/ByteTokenize.lean`) is emitted into every lexer as `FooLexer.tokenizeByte`
-  and validated per lexer by `FooLexer.byteValidated⟨m⟩` (`native_decide`, same axiom
-  budget as `flatValidated⟨m⟩`). It is ~1.17x faster than the flat scanner on
-  Cedar (tokens identical). `byteValidated⟨m⟩` checks one character per class and
-  does not imply the agreements. `FooLexer.byteUnicodeValidated` (`byteValidAll`, every
+  `Lexer/ByteTokenize.lean`) is emitted into every lexer as `FooLexer.tokenizeByte`.
+  It is ~1.17x faster than the flat scanner on Cedar (tokens identical).
+  `FooLexer.byteUnicodeValidated` (`byteValidAll`, every
   mode, `Lexer/ByteUnicode.lean`) checks every `Char`, and from it
   `posLexerAgrees_of_byteValidAll` (`Lexer/ByteAgree.lean`) proves that the positioned
   byte lexer `lexPos` returns what `tokenize` returns, spans included, or both fail
-  (§13). `tokenize` stays on the flat scanner.
+  (§13). `FooLexer.tokenizeByte_toOption` carries this to `tokenizeByte`. `tokenize`
+  stays on the flat scanner.
 
 - **Action table and pull step** (`Lexer/FastAct.lean`, `Lexer/BytePull.lean`,
   `Lexer/ByteTokenize.lean`).
@@ -1779,8 +1780,8 @@ variable, and stays an argument (`hspan`) otherwise.
 that the pull lexer delivered before the error and, for every continuation `tail`,
 `parseStr = none` or `parseStr = E.parse (ts ++ tail) k`. Take `tail` to be `2^k + 1`
 copies of the first token. No token of `ts` is the `%eof` token
-(`Lexer.pullSource_fails_tokens` with `L.noEofEmit`, one proof per rule; a rule that calls
-a helper is proved by unfolding the helper and splitting on its branches), so the padded
+(`Lexer.pullSource_fails_tokens` with `L.noEofEmit`, one proof per rule; for a rule that
+calls a helper, see `docs/LEXER.md`), so the padded
 list has no `$` token and more than `2^k` tokens. `Runtime.parse_ne_parsed_of_no_end`
 (`Runtime/ParseEnd.lean`) shows that `parse` does not accept it: `parse` reads at most one
 token per step (`parseFix_consumed`), and every word a start tree yields contains a `$`

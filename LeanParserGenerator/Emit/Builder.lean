@@ -82,4 +82,13 @@ def natListLit (l : List Nat) : String := listLit (l.map natLit)
 def arrayDef (name ty : String) (elems : List String) : String :=
   s!"def {name} : Array {ty} := " ++ arrayLit elems
 
+/-- Names defined with `def` (or `abbrev`) in header text. -/
+def headerDefs (header : String) : List String :=
+  let ws := (header.replace "\n" " ").splitOn " " |>.filter (!·.isEmpty)
+  let rec go : List String → List String
+    | "def" :: n :: rest | "abbrev" :: n :: rest => n :: go rest
+    | _ :: rest => go rest
+    | [] => []
+  go ws
+
 end Emit.Builder

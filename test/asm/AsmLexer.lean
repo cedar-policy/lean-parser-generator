@@ -476,10 +476,6 @@ theorem AsmLexer.fastActs_agree_byte :
     Lexer.FastActs.Agrees AsmLexer.fastActs AsmLexer.cbyte.flat.base.acts :=
   AsmLexer.fastActs_agree
 
-theorem AsmLexer.byteValidated0 :
-    Lexer.byteValidate (AsmLexer.cbyte.bytes.getD 0 default)
-      (AsmLexer.cflat.flats.getD 0 default) = true := by native_decide
-
 def AsmLexer.tokenizeByte (input : String) : Except Lexer.LexError (List Tok) :=
   Lexer.tokenizeByte AsmLexer.cbyte input
 
@@ -492,6 +488,11 @@ theorem AsmLexer.posLexerAgrees : Lexer.PosLexerAgrees AsmLexer.cbyte AsmLexer.t
   intro s
   rw [AsmLexer.tokenize_eq_flat]
   exact Lexer.posLexerAgrees_of_byteValidAll AsmLexer.cbyte AsmLexer.byteUnicodeValidated s
+
+/-- `tokenizeByte` succeeds exactly when `tokenize` does, with its token values. -/
+theorem AsmLexer.tokenizeByte_toOption (s : String) :
+    (AsmLexer.tokenizeByte s).toOption = (AsmLexer.tokenize s).toOption.map (List.map (·.val)) :=
+  Lexer.tokenizeByte_toOption AsmLexer.cbyte AsmLexer.posLexerAgrees s
 
 /-- No rule emits the end-of-input token `Tok.EOF`. -/
 theorem AsmLexer.noEofEmit :

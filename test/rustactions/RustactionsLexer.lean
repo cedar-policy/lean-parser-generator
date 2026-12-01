@@ -222,10 +222,6 @@ theorem RustactionsLexer.fastActs_agree_byte :
     Lexer.FastActs.Agrees RustactionsLexer.fastActs RustactionsLexer.cbyte.flat.base.acts :=
   RustactionsLexer.fastActs_agree
 
-theorem RustactionsLexer.byteValidated0 :
-    Lexer.byteValidate (RustactionsLexer.cbyte.bytes.getD 0 default)
-      (RustactionsLexer.cflat.flats.getD 0 default) = true := by native_decide
-
 def RustactionsLexer.tokenizeByte (input : String) : Except Lexer.LexError (List Tok) :=
   Lexer.tokenizeByte RustactionsLexer.cbyte input
 
@@ -238,6 +234,11 @@ theorem RustactionsLexer.posLexerAgrees : Lexer.PosLexerAgrees RustactionsLexer.
   intro s
   rw [RustactionsLexer.tokenize_eq_flat]
   exact Lexer.posLexerAgrees_of_byteValidAll RustactionsLexer.cbyte RustactionsLexer.byteUnicodeValidated s
+
+/-- `tokenizeByte` succeeds exactly when `tokenize` does, with its token values. -/
+theorem RustactionsLexer.tokenizeByte_toOption (s : String) :
+    (RustactionsLexer.tokenizeByte s).toOption = (RustactionsLexer.tokenize s).toOption.map (List.map (·.val)) :=
+  Lexer.tokenizeByte_toOption RustactionsLexer.cbyte RustactionsLexer.posLexerAgrees s
 
 /-- No rule emits the end-of-input token `Tok.EOF`. -/
 theorem RustactionsLexer.noEofEmit :

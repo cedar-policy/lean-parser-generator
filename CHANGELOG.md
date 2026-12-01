@@ -31,12 +31,20 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
   then `parse`). Library: `Lexer/LexerSound.lean`, `Runtime/ParseEnd.lean`.
 - Lexer modules emit `noEofEmit` (no rule emits the `%eof` token) and, for one mode whose
   rules all stay, `stay0`, `textIndep0` and `tokenize_sound`.
+- Lexer modules emit `tokenizeByte_toOption`: `tokenizeByte` succeeds exactly when
+  `tokenize` does, with the same token values. Library: `Lexer.tokenizeByte_eq_lexPos`
+  (`tokenizeByte` is `lexPos` without spans) and `Lexer.tokenizeByte_toOption`.
 
 ### Changed
 
-- `parseStr_eq`, `parseStr_eq_dependent`, `parseStr_sound` and `parseStr_of_tokenize_error`
-  in `<Base>Verified` no longer take `hlex : PosLexerAgrees`; callers drop that argument.
-  `PosLexerAgrees` stays as an `abbrev`, with `posLexerAgrees : PosLexerAgrees`.
+- Breaking: `parseStr_eq`, `parseStr_eq_dependent`, `parseStr_sound` and
+  `parseStr_of_tokenize_error` in `<Base>Verified` no longer take `hlex : PosLexerAgrees`.
+  A caller that passed `hlex` must drop that argument. `PosLexerAgrees` stays as an
+  `abbrev`, with `posLexerAgrees : PosLexerAgrees`.
+- A `noEofEmit` proof for a rule that calls a helper falls back to `simp` with every
+  `%lexerheader` definition when unfolding the helper alone fails, so a helper that calls
+  another helper or branches on a `let` no longer makes the lexer fail to compile
+  (`docs/LEXER.md`).
 
 - The list macros (`list`, `nonempty_list`, `separated_list`, `separated_nonempty_list`)
   are left-recursive and produce an `Array` in Lean and a `Vec` in Rust, instead of a
@@ -50,6 +58,15 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 - Generated Lean lexers read their actions from a table, `fastActs`, with
   `fastActs_agree` and `tokenize_eq_flat` proving the results unchanged. Lexing is
   11–15% faster on the benchmarks.
+
+### Removed
+
+- Lexer modules no longer emit `byteValidated{m}` (`Lexer.byteValidate`, a
+  one-character-per-class check of the byte tables, `native_decide`). It does not imply
+  that the byte and flat lexers agree, and no theorem used it; `byteUnicodeValidated`
+  checks every character. It is removed rather than deprecated because nothing depends on
+  it and versions before 1.0 may change the generated module API. `Lexer.byteValidate`
+  stays in the library.
 
 ### Experimental
 

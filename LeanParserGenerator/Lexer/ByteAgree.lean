@@ -417,4 +417,13 @@ theorem posLexerAgrees_of_byteValidAll (cb : CompiledByte Tok) (h : byteValidAll
     PosLexerAgrees cb (tokenizeFlatStrPos cb.flat) :=
   posLexerAgrees_of_scanAgree cb (scanAgree_of_byteValidAll cb h)
 
+/-- **`tokenizeByte` from `PosLexerAgrees`.** The bare byte tokenizer succeeds exactly when
+    `tokenize` does, with the token values of `tokenize`. -/
+theorem tokenizeByte_toOption (cb : CompiledByte Tok)
+    {tokenize : String → Except LexError (List (Runtime.Positioned Tok))}
+    (h : PosLexerAgrees cb tokenize) (s : String) :
+    (tokenizeByte cb s).toOption = ((tokenize s).toOption).map (List.map (·.val)) := by
+  rw [tokenizeByte_eq_lexPos, ← h s]
+  cases lexPos cb s <;> rfl
+
 end Lexer

@@ -222,10 +222,6 @@ theorem CedarEntitiesLexer.fastActs_agree_byte :
     Lexer.FastActs.Agrees CedarEntitiesLexer.fastActs CedarEntitiesLexer.cbyte.flat.base.acts :=
   CedarEntitiesLexer.fastActs_agree
 
-theorem CedarEntitiesLexer.byteValidated0 :
-    Lexer.byteValidate (CedarEntitiesLexer.cbyte.bytes.getD 0 default)
-      (CedarEntitiesLexer.cflat.flats.getD 0 default) = true := by native_decide
-
 def CedarEntitiesLexer.tokenizeByte (input : String) : Except Lexer.LexError (List Tok) :=
   Lexer.tokenizeByte CedarEntitiesLexer.cbyte input
 
@@ -239,13 +235,18 @@ theorem CedarEntitiesLexer.posLexerAgrees : Lexer.PosLexerAgrees CedarEntitiesLe
   rw [CedarEntitiesLexer.tokenize_eq_flat]
   exact Lexer.posLexerAgrees_of_byteValidAll CedarEntitiesLexer.cbyte CedarEntitiesLexer.byteUnicodeValidated s
 
+/-- `tokenizeByte` succeeds exactly when `tokenize` does, with its token values. -/
+theorem CedarEntitiesLexer.tokenizeByte_toOption (s : String) :
+    (CedarEntitiesLexer.tokenizeByte s).toOption = (CedarEntitiesLexer.tokenize s).toOption.map (List.map (·.val)) :=
+  Lexer.tokenizeByte_toOption CedarEntitiesLexer.cbyte CedarEntitiesLexer.posLexerAgrees s
+
 /-- No rule emits the end-of-input token `Tok.EOF`. -/
 theorem CedarEntitiesLexer.noEofEmit :
     ∀ m r, (CedarEntitiesLexer.fastActs.get m r).emit = true → ∀ s, (CedarEntitiesLexer.fastActs.get m r).tok s ≠ Tok.EOF :=
   Lexer.FastActs.get_of_allL CedarEntitiesLexer.fastActs
     (fun f => f.emit = true → ∀ s, f.tok s ≠ Tok.EOF) (by intro h; cases h)
     (Lexer.AllL.cons
-    (Lexer.AllL.cons (by intro h; cases h) (Lexer.AllL.cons (by intro h; cases h) (Lexer.AllL.cons (fun _ _ h => by dsimp only at h; unfold keywordOrIdentifier at h; (repeat' split at h) <;> nomatch h) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) Lexer.AllL.nil)))))))))))))))))
+    (Lexer.AllL.cons (by intro h; cases h) (Lexer.AllL.cons (by intro h; cases h) (Lexer.AllL.cons (fun _ _ h => by first | (dsimp only at h; unfold keywordOrIdentifier at h; (repeat' split at h) <;> contradiction) | (dsimp only at h; set_option linter.unusedSimpArgs false in simp [keywordOrIdentifier, stripStringQuotes] at h; (repeat' split at h) <;> simp_all)) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) (Lexer.AllL.cons (fun _ _ => nofun) Lexer.AllL.nil)))))))))))))))))
     Lexer.AllL.nil)
 
 theorem CedarEntitiesLexer.stay0 : ∀ r, (CedarEntitiesLexer.fastActs.get 0 r).trans = Lexer.Trans.stay :=

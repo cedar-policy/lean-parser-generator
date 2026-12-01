@@ -113,10 +113,6 @@ theorem SpanUseLexer.fastActs_agree_byte :
     Lexer.FastActs.Agrees SpanUseLexer.fastActs SpanUseLexer.cbyte.flat.base.acts :=
   SpanUseLexer.fastActs_agree
 
-theorem SpanUseLexer.byteValidated0 :
-    Lexer.byteValidate (SpanUseLexer.cbyte.bytes.getD 0 default)
-      (SpanUseLexer.cflat.flats.getD 0 default) = true := by native_decide
-
 def SpanUseLexer.tokenizeByte (input : String) : Except Lexer.LexError (List Tok) :=
   Lexer.tokenizeByte SpanUseLexer.cbyte input
 
@@ -129,6 +125,11 @@ theorem SpanUseLexer.posLexerAgrees : Lexer.PosLexerAgrees SpanUseLexer.cbyte Sp
   intro s
   rw [SpanUseLexer.tokenize_eq_flat]
   exact Lexer.posLexerAgrees_of_byteValidAll SpanUseLexer.cbyte SpanUseLexer.byteUnicodeValidated s
+
+/-- `tokenizeByte` succeeds exactly when `tokenize` does, with its token values. -/
+theorem SpanUseLexer.tokenizeByte_toOption (s : String) :
+    (SpanUseLexer.tokenizeByte s).toOption = (SpanUseLexer.tokenize s).toOption.map (List.map (·.val)) :=
+  Lexer.tokenizeByte_toOption SpanUseLexer.cbyte SpanUseLexer.posLexerAgrees s
 
 /-- No rule emits the end-of-input token `Tok.EOF`. -/
 theorem SpanUseLexer.noEofEmit :

@@ -103,10 +103,11 @@ a small recursive function in `imp/ParserTestImp.lean`.
 `asm/asm.lig`, `calc/calc.lig`, `cedar/cedar.lig`, `cedarentities/CedarEntities.lig`
 and `spanuse/SpanUse.lig` set `%option parseStr`, so their `*Parser.lean` modules also
 define `runStream`/`parseStr : String → …` with their theorems, and their
-`*Verified.lean` modules the transfer theorems over `PosLexerAgrees` and
-`SpanIndependent` (DESIGN §13). `SpanIndependent` is proved for `asm`, `calc`, `cedar`
-and `cedarentities` (`spanIndependent`, `parse_eq_dependent_spans`); `PosLexerAgrees`
-is not proved for any of them. `cedarschema` and `rustactions` do not opt in, and
+`*Verified.lean` modules the transfer theorems to `parseStr` and the end-to-end
+corollaries (DESIGN §13). `PosLexerAgrees` is a theorem of every lexer module
+(`posLexerAgrees`), so these theorems take no lexer hypothesis. `SpanIndependent` is
+proved for `asm`, `calc`, `cedar` and `cedarentities` (`spanIndependent`,
+`parse_eq_dependent_spans`); only `spanuse`'s theorems take it as `hspan`. `cedarschema` and `rustactions` do not opt in, and
 `imp` and `c99` have no `%lexer` block. `SpanIndependent` is false for `spanuse`, whose
 action reads `w_span`; no target builds `spanuse/SpanUseVerified.lean`.
 

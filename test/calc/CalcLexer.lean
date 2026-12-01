@@ -135,10 +135,6 @@ theorem CalcLexer.fastActs_agree_byte :
     Lexer.FastActs.Agrees CalcLexer.fastActs CalcLexer.cbyte.flat.base.acts :=
   CalcLexer.fastActs_agree
 
-theorem CalcLexer.byteValidated0 :
-    Lexer.byteValidate (CalcLexer.cbyte.bytes.getD 0 default)
-      (CalcLexer.cflat.flats.getD 0 default) = true := by native_decide
-
 def CalcLexer.tokenizeByte (input : String) : Except Lexer.LexError (List Tok) :=
   Lexer.tokenizeByte CalcLexer.cbyte input
 
@@ -151,6 +147,11 @@ theorem CalcLexer.posLexerAgrees : Lexer.PosLexerAgrees CalcLexer.cbyte CalcLexe
   intro s
   rw [CalcLexer.tokenize_eq_flat]
   exact Lexer.posLexerAgrees_of_byteValidAll CalcLexer.cbyte CalcLexer.byteUnicodeValidated s
+
+/-- `tokenizeByte` succeeds exactly when `tokenize` does, with its token values. -/
+theorem CalcLexer.tokenizeByte_toOption (s : String) :
+    (CalcLexer.tokenizeByte s).toOption = (CalcLexer.tokenize s).toOption.map (List.map (·.val)) :=
+  Lexer.tokenizeByte_toOption CalcLexer.cbyte CalcLexer.posLexerAgrees s
 
 /-- No rule emits the end-of-input token `Tok.EOF`. -/
 theorem CalcLexer.noEofEmit :
