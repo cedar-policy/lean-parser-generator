@@ -140,6 +140,7 @@ LeanParserGenerator/
    ├─ ByteAgree.lean            # byteScan = flatScanStr, lexPosAux = tokenizeFlatStrPosAux
    ├─ LexerSound.lean           # tokenizeFlatStrPos_sound, pullSource_fails_tokens
    ├─ Lexing.lean               # Lexing/PosLexing: completeness and uniqueness of tokenization
+   ├─ SpanText.lean             # AllNodeText: node spans of a tree over a PosLexing as text of s
    └─ StreamRun.lean            # goStream/runStream (specialized stream engine) = goSrc, runStreamFast
 ```
 
@@ -241,6 +242,9 @@ Facts proved once: `ptSpan_endPos` (a node's span ends at `wordEnd pe word`),
 `ptSpan_of_nil` (an empty word gives `(pe, pe)`), and `allSpanFacts` (the same for
 every node of a tree, `AllSpanFacts`). With the Rust convention, a node whose leftmost
 children derive the empty word starts at `pe`, not at its first token.
+`Lexer.PosLexing.allNodeText` (`Lexer/SpanText.lean`) combines these facts with a
+positioned tokenization of `s`: every node's span delimits a substring of `s`, and every
+leaf's span is its lexeme (`AllNodeText`, §6.1).
 
 The interpreter is not changed. A span grammar runs on its derived grammar
 `SpanGrammar.toGrammar`, whose semantic value for `s` is `semR s = Pos → Span × semT s`
@@ -367,23 +371,46 @@ For a lexer with one mode whose rules all `stay`:
   (`E.parseStr s k = some (ptSem ⟨0⟩ tree)` for a tree over the tokens of `tokenize s`),
   `parseStr_complete_lexing` (from a `Lexing` of `s` with steps `steps`: `tokenize s` is
   `ts` with `ts.map (·.val) = Lexer.lexingTokens L.lexer L.lexer.start s.toList steps`,
-  and every tree over `ts` within the fuel is accepted), `parseStr_unambiguous` (two
-  `Lexing`s of `s` have the same steps, and two trees over the same tokens have the same
-  value);
+  and every tree over `ts` within the fuel is accepted), `parseStr_unambiguous s h₁ h₂
+  tree₁ tree₂` (two derivations of `s`, each the tokens of `L.tokenize s = .ok tsᵢ` and a
+  tree over them, have `ts₁ = ts₂` and the same value). The value-level statement ties the
+  tokens to `s` through `tokenize`, not through a `Lexing` alone: a `Lexing` fixes the
+  token values but not their spans, and an action that reads a span can give different
+  values for different spans. `Lexer.Lexing.unique` states that the steps of `s` are
+  unique;
 - the same over positioned tokens, where `L.Lexes s ts` is the positioned tokenization of
   `s` (`Lexer.PosLexing`, §9.8: each token's span delimits its lexeme and skip rules
   consume the bytes between tokens): `parseStr_sound_lexes` (an accepted `s` has
   `L.Lexes s ts` and a tree over a prefix of `ts` with the result as value),
   `parseStr_complete_lexes`, `parseStr_unambiguous_lexes` (two derivations of `s`, each a
   positioned tokenization and a tree over it, have the same tokens, and their trees the
-  same span and value), and `parseStr_node_spans` (`L.Lexes s ts` and
-  `SpanGrammar.AllSpanFacts ⟨0⟩ tree`: every node's span ends at the end of its last
-  token and starts at its first token, or at the end of the token before it when its word
-  is empty or its leftmost children derive the empty word).
+  same span and value), and `parseStr_node_spans s ts h tree`
+  (`Lexer.AllNodeText (Lexer.modeAct L.lexer L.lexer.start) L.lexer.eofToken s ⟨0⟩ tree`,
+  `Lexer/SpanText.lean`: every leaf's span is `[a, b)` for positions `a ≤ b` of `s` and a
+  rule's action emits its token from the lexeme `s.extract a b`, or it is the end-of-input
+  token at the end of `s` (`Lexer.TokenLexeme`); every inner node's span is `[a, b)` for
+  positions `a ≤ b` of `s` (`Lexer.SpanIn`) that satisfy `SpanFacts`: `b` is the end of the
+  lexeme of its last token, and `a` is the start of the lexeme of its first token or, when
+  its word is empty or its leftmost children derive the empty word, the end of the token
+  before it);
+- the tree covers the tokens: `word_eq_of_lexes s ts h tree rest hs` (if `L.Lexes s ts` and
+  `toStream ts = appList word rest` for a start tree over `word`, then `word = ts`) and
+  `parseStr_sound_exact s k p accepted` (an accepted `s` has `L.tokenize s = .ok ts`,
+  `L.Lexes s ts` and a tree over exactly `ts` with value `p`). They use the lexer module's
+  `L.lexes_eof_last` (the positioned tokenization ends with the `%eof` token at the end of
+  `s`, and no other token is the `%eof` token, from `L.noEofEmit`) and `endMarker_last`
+  (`native_decide`: `$` is the last symbol of every `S'` production, and no other
+  position of a right-hand side holds `$` or `S'`). The library lemma is
+  `Runtime.start_word_eq` (`Runtime/ParseEnd.lean`): a start tree's word ends with its only
+  `$` token, so a word that begins the stream of a list whose only `$` token is the last
+  one is that list. `endMarker_last` holds for every grammar the frontend accepts: `$` and
+  `S'` come from the augmentation, and a production that names the `%eof` token is
+  rejected.
 
-The soundness theorems give a tree over a prefix of the EOF-padded token stream
-(`toStream ts = appList word rest`), not over `ts` itself: a grammar may use the `%eof`
-token inside the start symbol, so the word need not end at the first `$`.
+The other soundness theorems (`parser_sound`, `parseStr_sound`, `parseStr_sound_tokenize`,
+`parseStr_sound_tokenization`, `tokenize_parse_sound`, `parseStr_sound_lexes`) give a tree
+over a prefix of the EOF-padded token stream (`toStream ts = appList word rest`). They
+hold at the token level, for any token list, without the lexer facts above.
 
 The lex-failure theorems use `startProds_end` (every production of `S'` has `$` on its
 right-hand side, by `native_decide`), `tokenTerm_eq_end` (only the `%eof` token has
@@ -1340,11 +1367,16 @@ code points — so no code-point budget gate is needed.
   direction over the loop, using the scan facts of `tokenizeStrAux_eq`
   (`scanStr_eq_scan_at`, `scanStrGo_pos`, `scanStrGo_pos_le`) and `charsFrom_inj` (two
   positions with the same remaining characters are equal). `PosLexing.unique` and
+  `PosLexing.tokenLexeme` (each token's span is `[a, b)` for positions of `s`, and the
+  action of a rule emits it from `s.extract a b`, or it is the end-of-input token),
+  `PosLexing.eof_last` (the end-of-input token is last, and no action emits it, so no
+  other token is it) and
   `PosLexing.spans_ordered` (spans lie in the input, are not reversed, and each ends at
   or before the next starts). `lexPos_ok_iff` carries the result to the byte lexer
   through `PosLexerAgrees`. Each single-mode `stay` lexer emits `FooLexer.tokenize_complete`,
   `FooLexer.Lexes`, `FooLexer.tokenize_iff_lexes`, `FooLexer.lexPos_iff_lexes` and
-  `FooLexer.lexes_unique`.
+  `FooLexer.lexes_unique`, and, with a valueless `%eof` token, `FooLexer.lexes_eof_last`
+  (from `PosLexing.eof_last`, `modeAct_emit_of_agrees` and `noEofEmit`).
 
 ## 10. Build and validation
 

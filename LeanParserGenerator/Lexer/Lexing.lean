@@ -345,6 +345,92 @@ theorem PosLexing.spans_ordered {rules : Array Regex} {act : Nat → String → 
               exact ⟨String.Pos.Raw.le_trans hpq' h1, h2, h3⟩
           · exact List.Pairwise.cons (fun t ht => (hall t ht).1) hpair
 
+/-- The span `sp` delimits a substring of `s`: its ends are positions `a ≤ b` of `s`. The
+    substring is `s.extract a b`. -/
+def SpanIn (s : String) (sp : Runtime.Span) : Prop :=
+  ∃ a b : s.Pos, a.offset = sp.startPos ∧ b.offset = sp.endPos ∧ a ≤ b
+
+/-- The token `t` and its lexeme in `s`: the span of `t` is `[a, b)` for positions `a ≤ b` of
+    `s`, and either the action of some rule on the lexeme `s.extract a b` emits `t`, or `t` is
+    the end-of-input token `eof` at the empty span at the end of `s`. -/
+def TokenLexeme (act : Nat → String → Act Tok) (eof : Option Tok) (s : String)
+    (t : Runtime.Positioned Tok) : Prop :=
+  ∃ a b : s.Pos, a.offset = t.span.startPos ∧ b.offset = t.span.endPos ∧ a ≤ b ∧
+    ((∃ rule, (act rule (s.extract a b)).emit = some t.val) ∨
+      (a = s.endPos ∧ b = s.endPos ∧ eof = some t.val))
+
+theorem TokenLexeme.spanIn {act : Nat → String → Act Tok} {eof : Option Tok} {s : String}
+    {t : Runtime.Positioned Tok} (h : TokenLexeme act eof s t) : SpanIn s t.span :=
+  let ⟨a, b, ha, hb, hab, _⟩ := h
+  ⟨a, b, ha, hb, hab⟩
+
+/-- **Every token is its lexeme.** Each token of a positioned tokenization has the span of
+    its lexeme, which its rule's action emits it from (or it is the end-of-input token). -/
+theorem PosLexing.tokenLexeme {rules : Array Regex} {act : Nat → String → Act Tok}
+    {eof : Option Tok} {s : String} {p : s.Pos} {ts : List (Runtime.Positioned Tok)}
+    (h : PosLexing rules act eof s p ts) : ∀ t ∈ ts, TokenLexeme act eof s t := by
+  induction h with
+  | done =>
+      intro t ht
+      cases eof with
+      | none => cases ht
+      | some e =>
+          simp only [Option.toList_some, List.map_cons, List.map_nil, List.mem_singleton] at ht
+          subst ht
+          exact ⟨s.endPos, s.endPos, rfl, rfl, String.Pos.le_refl _, .inr ⟨rfl, rfl, rfl⟩⟩
+  | @step p q rule len rest _ _ hpq _ _ ih =>
+      intro t ht
+      rcases List.mem_append.mp ht with ht | ht
+      · unfold emitAt at ht
+        cases he : (act rule (s.extract p q)).emit with
+        | none => rw [he] at ht; cases ht
+        | some tok =>
+            rw [he, List.mem_singleton] at ht
+            subst ht
+            exact ⟨p, q, rfl, rfl, hpq, .inl ⟨rule, he⟩⟩
+      · exact ih t ht
+
+/-- **The end-of-input token is last, and only there.** In a positioned tokenization ending
+    with `eof`, every other token satisfies `P` when every token an action emits does. -/
+theorem PosLexing.eof_last {rules : Array Regex} {act : Nat → String → Act Tok} {eof : Tok}
+    {s : String} {p : s.Pos} {ts : List (Runtime.Positioned Tok)} (P : Tok → Prop)
+    (hact : ∀ rule lexeme t, (act rule lexeme).emit = some t → P t)
+    (h : PosLexing rules act (some eof) s p ts) :
+    ∃ ts0, ts = ts0 ++ [⟨eof, Runtime.Span.point s.endPos.offset⟩] ∧ ∀ t ∈ ts0, P t.val := by
+  induction h with
+  | done => exact ⟨[], rfl, fun _ ht => by cases ht⟩
+  | @step p q rule len rest _ _ _ _ _ ih =>
+      obtain ⟨ts0, hts, hP⟩ := ih
+      refine ⟨emitAt (act rule (s.extract p q)) p q ++ ts0, by rw [hts, List.append_assoc], ?_⟩
+      intro t ht
+      rcases List.mem_append.mp ht with ht | ht
+      · unfold emitAt at ht
+        cases he : (act rule (s.extract p q)).emit with
+        | none => rw [he] at ht; cases ht
+        | some tok =>
+            rw [he, List.mem_singleton] at ht
+            subst ht
+            exact hact rule _ tok he
+      · exact hP t ht
+
+/-- A property of every token a fast action table emits holds of every token the closure
+    actions it agrees with emit. -/
+theorem modeAct_emit_of_agrees [Inhabited Tok] (c : Compiled Tok) (fa : FastActs Tok)
+    (hagree : fa.Agrees c.acts) (P : Tok → Prop)
+    (hP : ∀ m r, (fa.get m r).emit = true → ∀ s, P ((fa.get m r).tok s)) (m : Nat) :
+    ∀ rule lexeme t, (modeAct c m rule lexeme).emit = some t → P t := by
+  intro rule lexeme t he
+  have hd : modeAct c m rule lexeme = (fa.get m rule).toAct lexeme := hagree m rule lexeme
+  rw [hd] at he
+  simp only [FastAct.toAct] at he
+  cases hf : (fa.get m rule).emit with
+  | false => rw [hf] at he; cases he
+  | true =>
+      rw [hf] at he
+      simp only [Bool.cond_true, Option.some.injEq] at he
+      rw [← he]
+      exact hP m rule hf lexeme
+
 /-- The lexeme the flat loop passes to an action is the extract, up to the text
     independence of the action. -/
 private theorem matched_eq [Inhabited Tok] (cf : CompiledFlat Tok) (m : Nat)

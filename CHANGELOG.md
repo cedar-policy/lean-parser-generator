@@ -50,6 +50,20 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
   `parseStr_sound_lexes`, `parseStr_complete_lexes`, `parseStr_unambiguous_lexes`,
   `parseStr_node_spans`.
 - `spanuse.SpanUseVerified`, a grammar whose action reads a span, is in `VerifiedSmoke`.
+- Soundness over the whole input. `<Base>Verified` (with `%option parseStr`, a lexer with
+  one mode whose rules all stay, and a valueless `%eof` token): `endMarker_last`
+  (`native_decide`: `$` is the last symbol of every start production, and no other
+  right-hand-side position holds `$` or the start symbol), `word_eq_of_lexes` (a start
+  tree whose word begins the stream of `ts`, for `Lexes s ts`, has the word `ts`) and
+  `parseStr_sound_exact` (an accepted `parseStr s` gives `tokenize s = .ok ts`,
+  `Lexes s ts` and a parse tree over exactly `ts`). Lexer modules: `lexes_eof_last`.
+  Library: `Runtime.EndMarkerLast`, `Runtime.parseTree_start_word`,
+  `Runtime.start_word_eq` (`Runtime/ParseEnd.lean`), `Lexer.PosLexing.eof_last`,
+  `Lexer.modeAct_emit_of_agrees` (`Lexer/Lexing.lean`).
+- Node spans as text of the input. Library (`Lexer/SpanText.lean`, new):
+  `Lexer.AllNodeText`, `Lexer.NodeText`, `Lexer.allNodeText`,
+  `Lexer.PosLexing.allNodeText`; in `Lexer/Lexing.lean`: `Lexer.SpanIn`,
+  `Lexer.TokenLexeme`, `Lexer.PosLexing.tokenLexeme`.
 - Lexer modules emit `tokenizeByte_toOption`: `tokenizeByte` succeeds exactly when
   `tokenize` does, with the same token values. Library: `Lexer.tokenizeByte_eq_lexPos`
   (`tokenizeByte` is `lexPos` without spans) and `Lexer.tokenizeByte_toOption`.
@@ -83,6 +97,14 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
   `(tokens ++ [EOF]).map Positioned.dummy` with `semantics : SpanGrammar.ptSem ⟨0⟩ tree = value`.
 - The dependent `parse` is evaluated by `decide +kernel` in tests; plain `decide` does not
   finish on the derived span semantics.
+- Breaking: `parseStr_unambiguous` in `<Base>Verified` takes two derivations of `s`,
+  `tokenize s = .ok ts₁` with a tree over `ts₁` and `tokenize s = .ok ts₂` with a tree over
+  `ts₂`, and gives `ts₁ = ts₂` and equal values. It no longer takes two `Lexer.Lexing`
+  derivations and two trees over an unrelated `ts`; `Lexer.Lexing.unique` gives the
+  uniqueness of the steps.
+- Breaking: `parseStr_node_spans` concludes `Lexer.AllNodeText … s ⟨0⟩ tree` (every leaf
+  is its lexeme in `s`, every node's span is a substring of `s` with `SpanFacts`) instead of
+  `Lexes s ts ∧ SpanGrammar.AllSpanFacts ⟨0⟩ tree`.
 - Breaking: `parseStr_eq`, `parseStr_eq_dependent`, `parseStr_sound` and
   `parseStr_of_tokenize_error` in `<Base>Verified` no longer take `hlex : PosLexerAgrees`.
   A caller that passed `hlex` must drop that argument. `PosLexerAgrees` stays as an

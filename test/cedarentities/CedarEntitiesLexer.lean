@@ -303,3 +303,13 @@ theorem CedarEntitiesLexer.lexPos_iff_lexes (s : String) (ts : List (Runtime.Pos
 theorem CedarEntitiesLexer.lexes_unique {s : String} {ts₁ ts₂ : List (Runtime.Positioned Tok)}
     (h₁ : CedarEntitiesLexer.Lexes s ts₁) (h₂ : CedarEntitiesLexer.Lexes s ts₂) : ts₁ = ts₂ :=
   Lexer.PosLexing.unique h₁ h₂
+
+/-- **The end-of-input token is last.** The positioned tokenization of `s` ends with
+    `Tok.EOF` at the end of `s`, and no other token is `Tok.EOF` (`noEofEmit`). -/
+theorem CedarEntitiesLexer.lexes_eof_last {s : String} {ts : List (Runtime.Positioned Tok)}
+    (h : CedarEntitiesLexer.Lexes s ts) :
+    ∃ ts0, ts = ts0 ++ [⟨Tok.EOF, Runtime.Span.point s.endPos.offset⟩] ∧
+      ∀ t ∈ ts0, t.val ≠ Tok.EOF :=
+  Lexer.PosLexing.eof_last (eof := Tok.EOF) (fun t => t ≠ Tok.EOF)
+    (Lexer.modeAct_emit_of_agrees CedarEntitiesLexer.lexer CedarEntitiesLexer.fastActs CedarEntitiesLexer.fastActs_agree
+      _ CedarEntitiesLexer.noEofEmit _) h

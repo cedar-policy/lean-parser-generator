@@ -45,5 +45,6 @@ public import LeanParserGenerator.Lexer.BytePull
 public import LeanParserGenerator.Lexer.ByteAgree
 public import LeanParserGenerator.Lexer.LexerSound
 public import LeanParserGenerator.Lexer.Lexing
+public import LeanParserGenerator.Lexer.SpanText
 public import LeanParserGenerator.Lexer.StreamRun
 public import LeanParserGenerator.Lexer.Roundtrip

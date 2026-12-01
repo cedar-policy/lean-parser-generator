@@ -557,3 +557,13 @@ theorem AsmLexer.lexPos_iff_lexes (s : String) (ts : List (Runtime.Positioned To
 theorem AsmLexer.lexes_unique {s : String} {ts₁ ts₂ : List (Runtime.Positioned Tok)}
     (h₁ : AsmLexer.Lexes s ts₁) (h₂ : AsmLexer.Lexes s ts₂) : ts₁ = ts₂ :=
   Lexer.PosLexing.unique h₁ h₂
+
+/-- **The end-of-input token is last.** The positioned tokenization of `s` ends with
+    `Tok.EOF` at the end of `s`, and no other token is `Tok.EOF` (`noEofEmit`). -/
+theorem AsmLexer.lexes_eof_last {s : String} {ts : List (Runtime.Positioned Tok)}
+    (h : AsmLexer.Lexes s ts) :
+    ∃ ts0, ts = ts0 ++ [⟨Tok.EOF, Runtime.Span.point s.endPos.offset⟩] ∧
+      ∀ t ∈ ts0, t.val ≠ Tok.EOF :=
+  Lexer.PosLexing.eof_last (eof := Tok.EOF) (fun t => t ≠ Tok.EOF)
+    (Lexer.modeAct_emit_of_agrees AsmLexer.lexer AsmLexer.fastActs AsmLexer.fastActs_agree
+      _ AsmLexer.noEofEmit _) h

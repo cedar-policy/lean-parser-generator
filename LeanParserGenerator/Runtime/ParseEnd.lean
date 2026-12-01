@@ -29,6 +29,11 @@ is an end token and `l` is longer than `2^logN`, `parse` does not return `Parsed
 
 This is what closes the lex-failure case of the stream parser: the tokens it has read before
 a lex error contain no EOF token, and it can be given any continuation of them.
+
+`start_word_eq`: when `$` is the last symbol of every start production and no other
+right-hand side contains `$` or the start symbol (`EndMarkerLast`, also decidable), a start
+tree's word ends with its only `$` token. So if the word begins the stream of a list
+`ts0 ++ [a]` whose only `$` token is the last one, the word is `ts0 ++ [a]`.
 -/
 public import LeanParserGenerator.Runtime.Correct
 public import LeanParserGenerator.Runtime.ExecStream
@@ -281,5 +286,109 @@ theorem parse_ne_parsed_of_no_end (init : A.InitState) (e : G.Terminal)
   have := hl (l.getD j pad) (by rw [list_getD_lt _ _ _ (by omega)]; exact List.getElem_mem _)
   rw [← hw] at this
   exact this hpad
+
+/-! ### The end marker closes the word -/
+
+/-- `$` (`e`) is the last symbol of every production of the start symbol `n0`, and no other
+    position of a right-hand side holds `$` or `n0`. The generated augmented grammar
+    `S' → S $` has this property: `$` and `S'` are not symbols of the source grammar. -/
+abbrev EndMarkerLast (n0 : G.NonTerminal) (e : G.Terminal) : Prop :=
+  ∀ p : G.Production,
+    (G.prodLhs p = n0 → (G.prodRhsRev p).head? = some (.T e) ∧
+      ∀ x ∈ (G.prodRhsRev p).tail, x ≠ .T e ∧ x ≠ .NT n0) ∧
+    (G.prodLhs p ≠ n0 → ∀ x ∈ G.prodRhsRev p, x ≠ .T e ∧ x ≠ .NT n0)
+
+mutual
+/-- Under `EndMarkerLast`, a tree of a symbol other than `$` and `n0` has no `$` token. -/
+theorem parseTree_no_end {n0 : G.NonTerminal} {e : G.Terminal} (h : EndMarkerLast n0 e) :
+    ∀ {sym : Sym} {w : List G.Token}, ParseTree sym w → sym ≠ .T e → sym ≠ .NT n0 →
+      ∀ t ∈ w, G.tokenTerm t ≠ e
+  | _, _, .terminal tok, h1, _ => fun t ht he => by
+      rw [List.mem_singleton.mp ht] at he
+      exact h1 (by rw [he])
+  | _, _, .nonTerminal p l, _, h2 =>
+      parseTreeList_no_end h l ((h p).2 (fun hp => h2 (by rw [hp])))
+
+theorem parseTreeList_no_end {n0 : G.NonTerminal} {e : G.Terminal} (h : EndMarkerLast n0 e) :
+    ∀ {syms : List Sym} {w : List G.Token}, ParseTreeList syms w →
+      (∀ x ∈ syms, x ≠ .T e ∧ x ≠ .NT n0) → ∀ t ∈ w, G.tokenTerm t ≠ e
+  | _, _, .nil, _ => fun _ ht => by cases ht
+  | _, _, .cons q t, hs => fun x hx => by
+      rcases List.mem_append.mp hx with hx | hx
+      · exact parseTreeList_no_end h q (fun y hy => hs y (List.mem_cons_of_mem _ hy)) x hx
+      · have h0 := hs _ List.mem_cons_self
+        exact parseTree_no_end h t h0.1 h0.2 x hx
+end
+
+theorem parseTree_terminal_word {e : G.Terminal} :
+    ∀ {sym : Sym} {w : List G.Token}, ParseTree sym w → sym = .T e →
+      ∃ tok, w = [tok] ∧ G.tokenTerm tok = e
+  | _, _, .terminal tok, h => ⟨tok, rfl, by cases h; rfl⟩
+  | _, _, .nonTerminal _ _, h => by cases h
+
+theorem parseTree_start_word_aux {n0 : G.NonTerminal} {e : G.Terminal} (h : EndMarkerLast n0 e) :
+    ∀ {sym : Sym} {w : List G.Token}, ParseTree sym w → sym = .NT n0 →
+      ∃ w0 tok, w = w0 ++ [tok] ∧ G.tokenTerm tok = e ∧ ∀ t ∈ w0, G.tokenTerm t ≠ e
+  | _, _, .terminal _, hs => by cases hs
+  | _, _, .nonTerminal p l, hs => by
+      have hp : G.prodLhs p = n0 := by cases hs; rfl
+      obtain ⟨hhead, htail⟩ := (h p).1 hp
+      revert hhead htail
+      generalize G.prodRhsRev p = syms at l
+      intro hhead htail
+      cases l with
+      | nil => cases hhead
+      | cons q t =>
+          simp only [List.head?_cons, Option.some.injEq] at hhead
+          simp only [List.tail_cons] at htail
+          obtain ⟨tok, rfl, htok⟩ := parseTree_terminal_word t hhead
+          exact ⟨_, tok, rfl, htok, parseTreeList_no_end h q htail⟩
+
+/-- **A start tree's word ends with its only `$` token.** -/
+theorem parseTree_start_word (init : A.InitState) (e : G.Terminal)
+    (h : EndMarkerLast (A.startNt init) e) {w : List G.Token}
+    (pt : ParseTree (.NT (A.startNt init)) w) :
+    ∃ w0 tok, w = w0 ++ [tok] ∧ G.tokenTerm tok = e ∧ ∀ t ∈ w0, G.tokenTerm t ≠ e :=
+  parseTree_start_word_aux h pt rfl
+
+/-- Two lists that each end with their only `P` element and begin the same stream are equal. -/
+theorem NatStream.appList_eq_of_last {T : Type} (P : T → Prop) (pad : T) (ts0 w0 : List T)
+    (a b : T) (rest : NatStream T) (hts : ∀ t ∈ ts0, ¬ P t) (hw : ∀ t ∈ w0, ¬ P t)
+    (ha : P a) (hb : P b)
+    (hs : (fun n => (ts0 ++ [a]).getD n pad) = NatStream.appList (w0 ++ [b]) rest) :
+    w0 ++ [b] = ts0 ++ [a] := by
+  have hat : ∀ n (h1 : n < (w0 ++ [b]).length) (h2 : n < (ts0 ++ [a]).length),
+      (w0 ++ [b])[n] = (ts0 ++ [a])[n] := by
+    intro n h1 h2
+    have := congrFun hs n
+    rw [list_getD_lt _ _ _ h2, NatStream.appList_lt _ _ _ h1] at this
+    exact this.symm
+  have hlen : w0.length = ts0.length := by
+    rcases Nat.lt_trichotomy w0.length ts0.length with hlt | heq | hgt
+    · exfalso
+      have := hat w0.length (by simp) (by simp; omega)
+      rw [List.getElem_append_right (by simp), List.getElem_append_left hlt] at this
+      simp only [Nat.sub_self, List.getElem_cons_zero] at this
+      exact hts _ (List.getElem_mem hlt) (this ▸ hb)
+    · exact heq
+    · exfalso
+      have := hat ts0.length (by simp; omega) (by simp)
+      rw [List.getElem_append_left hgt, List.getElem_append_right (by simp)] at this
+      simp only [Nat.sub_self, List.getElem_cons_zero] at this
+      exact hw _ (List.getElem_mem hgt) (this ▸ ha)
+  exact List.ext_getElem (by simp [hlen]) (fun n h1 h2 => hat n h1 h2)
+
+/-- **The word of an accepting start tree is the whole token list.** If `ts0 ++ [a]` has its
+    only `$` token last, and the word of a start tree begins its stream (padded with `pad`),
+    the word is `ts0 ++ [a]`. -/
+theorem start_word_eq (init : A.InitState) (e : G.Terminal)
+    (h : EndMarkerLast (A.startNt init) e) (pad : G.Token) (ts0 : List G.Token) (a : G.Token)
+    (ha : G.tokenTerm a = e) (hts : ∀ t ∈ ts0, G.tokenTerm t ≠ e) {word : List G.Token}
+    (pt : ParseTree (.NT (A.startNt init)) word) (rest : NatStream G.Token)
+    (hs : (fun n => (ts0 ++ [a]).getD n pad) = NatStream.appList word rest) :
+    word = ts0 ++ [a] := by
+  obtain ⟨w0, tok, rfl, htok, hw⟩ := parseTree_start_word init e h pt
+  exact NatStream.appList_eq_of_last (fun t => G.tokenTerm t = e) pad ts0 w0 a tok rest
+    hts hw ha htok hs
 
 end Runtime

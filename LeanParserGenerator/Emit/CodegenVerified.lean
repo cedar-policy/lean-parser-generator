@@ -1265,13 +1265,15 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     s!"  obtain ⟨ts, ht, hv⟩ := {l}.tokenize_complete hsteps",
     "  exact ⟨ts, ht, hv, fun tree fuel => parseStr_complete s k ts ht tree fuel⟩",
     "",
-    "/-- **Unambiguity (value level).** Two maximal-munch tokenizations of `s` have the same",
-    "    steps, and two parse trees over the same tokens have the same value. -/",
-    "theorem parseStr_unambiguous (s : String) {steps₁ steps₂ : List (Nat × Nat)}",
-    s!"    (h₁ : Lexer.Lexing {l}.rules0 s.toList steps₁) (h₂ : Lexer.Lexing {l}.rules0 s.toList steps₂)",
-    s!"    \{ts : {posToks}} (tree₁ tree₂ : ParserStartTree ts) :",
-    "    steps₁ = steps₂ ∧ SpanGrammar.ptSem ⟨0⟩ tree₁ = SpanGrammar.ptSem ⟨0⟩ tree₂ :=",
-    "  ⟨Lexer.Lexing.unique h₁ h₂, (parser_unambiguous tree₁ tree₂).2⟩",
+    "/-- **Unambiguity (value level).** Two derivations of `s`, each the tokens `tokenize` returns",
+    "    for `s` and a parse tree over them, have the same tokens and the same value. -/",
+    s!"theorem parseStr_unambiguous (s : String) \{ts₁ ts₂ : {posToks}}",
+    s!"    (h₁ : {l}.tokenize s = .ok ts₁) (h₂ : {l}.tokenize s = .ok ts₂)",
+    "    (tree₁ : ParserStartTree ts₁) (tree₂ : ParserStartTree ts₂) :",
+    "    ts₁ = ts₂ ∧ SpanGrammar.ptSem ⟨0⟩ tree₁ = SpanGrammar.ptSem ⟨0⟩ tree₂ := by",
+    "  rw [h₁] at h₂",
+    "  cases h₂",
+    "  exact ⟨rfl, (parser_unambiguous tree₁ tree₂).2⟩",
     "",
     "/-- **Completeness over positioned tokens.** If `ts` is the positioned tokenization of `s`",
     s!"    (`{l}.Lexes`) and a parse tree of the start symbol spans exactly `ts`, within the fuel,",
@@ -1293,16 +1295,18 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     "  subst he",
     "  exact ⟨rfl, parser_unambiguous tree₁ tree₂⟩",
     "",
-    "/-- **Node spans.** In a parse tree over the positioned tokenization `ts` of `s`, every",
-    "    token's span delimits its lexeme in `s` and skip rules consume the bytes between tokens",
-    s!"    (`{l}.Lexes`, `Lexer.PosLexing`); every node's span ends at the end of its last token and",
-    "    starts at the start of its first token, or, when its word is empty or its leftmost",
-    "    children derive the empty word, at the end of the token before it",
-    "    (`SpanGrammar.AllSpanFacts`). -/",
+    "/-- **Node spans as text of `s`.** In a parse tree over the positioned tokenization `ts` of",
+    s!"    `s` (`{l}.Lexes`), every leaf's span is `[a, b)` for positions `a ≤ b` of `s`, and a rule's",
+    "    action emits the leaf's token from the lexeme `s.extract a b` (or the leaf is the",
+    "    end-of-input token at the end of `s`). Every inner node's span is `[a, b)` for positions",
+    "    `a ≤ b` of `s`; `b` is the end of the lexeme of the node's last token, and `a` is the start",
+    "    of the lexeme of its first token or, when its word is empty or its leftmost children",
+    "    derive the empty word, the end of the token before it (`Lexer.AllNodeText`). -/",
     s!"theorem parseStr_node_spans (s : String) (ts : {posToks}) (h : {l}.Lexes s ts)",
     "    (tree : ParserStartTree ts) :",
-    s!"    {l}.Lexes s ts ∧ SpanGrammar.AllSpanFacts ⟨0⟩ tree :=",
-    "  ⟨h, SpanGrammar.allSpanFacts _ tree⟩" ]
+    s!"    Lexer.AllNodeText (Lexer.modeAct {l}.lexer {l}.lexer.start) {l}.lexer.eofToken s ⟨0⟩ tree :=",
+    "  Lexer.PosLexing.allNodeText h tree" ]
+  let eofC := eofCtor.getD "EOF"
   let lexesSound := if tokSound && eofCtor.isSome then "\n\n" ++ lines [
     "/-- **End to end over positioned tokens.** If `parseStr` accepts `s` with value `p`, then",
     s!"    `s` has a positioned tokenization `ts` (`{l}.Lexes`), and `ts` starts with the word of a",
@@ -1315,7 +1319,43 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     "        toStream ts = Runtime.NatStream.appList word rest ∧",
     "        SpanGrammar.ptSem ⟨0⟩ tree = p := by",
     "  obtain ⟨ts, ht, hp⟩ := parseStr_sound_tokenize s k p accepted",
-    s!"  exact ⟨ts, ({l}.tokenize_iff_lexes s ts).mp ht, hp⟩" ] else ""
+    s!"  exact ⟨ts, ({l}.tokenize_iff_lexes s ts).mp ht, hp⟩",
+    "",
+    "/-- The end marker `$` is the last symbol of every production of the start symbol, and no",
+    "    other position of a right-hand side holds `$` or the start symbol. -/",
+    "theorem endMarker_last : ∀ p : Production,",
+    "    (prodLhs' p = startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState) →",
+    s!"      (prodRhsRev' p).head? = some (Symbol.T (⟨{eofIdx}, of_decide_eq_true rfl⟩ : Terminal)) ∧",
+    s!"      ∀ x ∈ (prodRhsRev' p).tail, x ≠ Symbol.T (⟨{eofIdx}, of_decide_eq_true rfl⟩ : Terminal) ∧",
+    "        x ≠ Symbol.NT (startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState))) ∧",
+    "    (prodLhs' p ≠ startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState) →",
+    s!"      ∀ x ∈ prodRhsRev' p, x ≠ Symbol.T (⟨{eofIdx}, of_decide_eq_true rfl⟩ : Terminal) ∧",
+    "        x ≠ Symbol.NT (startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState))) := by",
+    "  native_decide",
+    "",
+    s!"/-- **The tree covers the tokens.** If `ts` is the positioned tokenization of `s`",
+    s!"    (`{l}.Lexes`), the word of a start tree that begins the stream of `ts` is `ts`: the lexer",
+    s!"    emits `{eofC}` only as its last token (`{l}.lexes_eof_last`), and a start tree's word ends",
+    "    with its only `$` token (`endMarker_last`). -/",
+    s!"theorem word_eq_of_lexes (s : String) (ts : {posToks}) (h : {l}.Lexes s ts)",
+    "    {word : List grammarInst.Token} (tree : ParserStartTree word)",
+    "    (rest : Runtime.NatStream grammarInst.Token)",
+    "    (hs : toStream ts = Runtime.NatStream.appList word rest) : word = ts := by",
+    s!"  obtain ⟨ts0, rfl, hno⟩ := {l}.lexes_eof_last h",
+    "  exact Runtime.start_word_eq (G := grammarInst) (A := automatonInst) _ _ endMarker_last _ ts0 _",
+    "    rfl (fun t ht he => hno t ht (tokenTerm_eq_end t.val he)) tree rest hs",
+    "",
+    "/-- **End to end, over the whole input.** If `parseStr` accepts `s` with value `p`, then",
+    s!"    `tokenize` lexes `s` to `ts`, `ts` is the positioned tokenization of `s` (`{l}.Lexes`),",
+    "    and a parse tree over exactly `ts` has the value `p`. -/",
+    s!"theorem parseStr_sound_exact (s : String) (k : Nat) (p : {startTy})",
+    s!"    (accepted : {E}.parseStr s k = some p) :",
+    s!"    ∃ ts, {l}.tokenize s = .ok ts ∧ {l}.Lexes s ts ∧",
+    "      ∃ tree : ParserStartTree ts, SpanGrammar.ptSem ⟨0⟩ tree = p := by",
+    "  obtain ⟨ts, ht, word, tree, rest, hs, hp⟩ := parseStr_sound_tokenize s k p accepted",
+    s!"  have hl := ({l}.tokenize_iff_lexes s ts).mp ht",
+    "  obtain rfl := word_eq_of_lexes s ts hl tree rest hs",
+    "  exact ⟨word, ht, hl, tree, hp⟩" ] else ""
   base ++ failBlock ++ tokParse ++ lexesSound
 
 /-- Render the dependent specification from shared prepared construction data. -/
@@ -1412,7 +1452,7 @@ def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
     | some _, some m => if s.options.parseStr then some ((m.splitOn ".").getLastD m) else none
     | _, _ => none
   let refinementImports := refinementImports ++ (if streamLexer.isSome then
-    "\npublic import LeanParserGenerator.Lexer.StreamRun\npublic import LeanParserGenerator.Lexer.LexerSound\npublic import LeanParserGenerator.Runtime.ParseEnd" else "")
+    "\npublic import LeanParserGenerator.Lexer.StreamRun\npublic import LeanParserGenerator.Lexer.LexerSound\npublic import LeanParserGenerator.Lexer.SpanText\npublic import LeanParserGenerator.Runtime.ParseEnd" else "")
   let refinementProof := match executable with
     | some (_, execModule) => emitRefinement s g' execModule ++
         (match streamLexer with

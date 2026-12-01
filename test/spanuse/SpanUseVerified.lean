@@ -31,6 +31,7 @@ import all spanuse.SpanUseParser
 meta import spanuse.SpanUseParser
 public import LeanParserGenerator.Lexer.StreamRun
 public import LeanParserGenerator.Lexer.LexerSound
+public import LeanParserGenerator.Lexer.SpanText
 public import LeanParserGenerator.Runtime.ParseEnd
 
 public import spanuse.SpanUseLexer
@@ -891,13 +892,15 @@ theorem parseStr_complete_lexing (s : String) (k : Nat) (steps : List (Nat × Na
   obtain ⟨ts, ht, hv⟩ := SpanUseLexer.tokenize_complete hsteps
   exact ⟨ts, ht, hv, fun tree fuel => parseStr_complete s k ts ht tree fuel⟩
 
-/-- **Unambiguity (value level).** Two maximal-munch tokenizations of `s` have the same
-    steps, and two parse trees over the same tokens have the same value. -/
-theorem parseStr_unambiguous (s : String) {steps₁ steps₂ : List (Nat × Nat)}
-    (h₁ : Lexer.Lexing SpanUseLexer.rules0 s.toList steps₁) (h₂ : Lexer.Lexing SpanUseLexer.rules0 s.toList steps₂)
-    {ts : List (Runtime.Positioned Tok)} (tree₁ tree₂ : ParserStartTree ts) :
-    steps₁ = steps₂ ∧ SpanGrammar.ptSem ⟨0⟩ tree₁ = SpanGrammar.ptSem ⟨0⟩ tree₂ :=
-  ⟨Lexer.Lexing.unique h₁ h₂, (parser_unambiguous tree₁ tree₂).2⟩
+/-- **Unambiguity (value level).** Two derivations of `s`, each the tokens `tokenize` returns
+    for `s` and a parse tree over them, have the same tokens and the same value. -/
+theorem parseStr_unambiguous (s : String) {ts₁ ts₂ : List (Runtime.Positioned Tok)}
+    (h₁ : SpanUseLexer.tokenize s = .ok ts₁) (h₂ : SpanUseLexer.tokenize s = .ok ts₂)
+    (tree₁ : ParserStartTree ts₁) (tree₂ : ParserStartTree ts₂) :
+    ts₁ = ts₂ ∧ SpanGrammar.ptSem ⟨0⟩ tree₁ = SpanGrammar.ptSem ⟨0⟩ tree₂ := by
+  rw [h₁] at h₂
+  cases h₂
+  exact ⟨rfl, (parser_unambiguous tree₁ tree₂).2⟩
 
 /-- **Completeness over positioned tokens.** If `ts` is the positioned tokenization of `s`
     (`SpanUseLexer.Lexes`) and a parse tree of the start symbol spans exactly `ts`, within the fuel,
@@ -919,16 +922,17 @@ theorem parseStr_unambiguous_lexes (s : String) {ts₁ ts₂ : List (Runtime.Pos
   subst he
   exact ⟨rfl, parser_unambiguous tree₁ tree₂⟩
 
-/-- **Node spans.** In a parse tree over the positioned tokenization `ts` of `s`, every
-    token's span delimits its lexeme in `s` and skip rules consume the bytes between tokens
-    (`SpanUseLexer.Lexes`, `Lexer.PosLexing`); every node's span ends at the end of its last token and
-    starts at the start of its first token, or, when its word is empty or its leftmost
-    children derive the empty word, at the end of the token before it
-    (`SpanGrammar.AllSpanFacts`). -/
+/-- **Node spans as text of `s`.** In a parse tree over the positioned tokenization `ts` of
+    `s` (`SpanUseLexer.Lexes`), every leaf's span is `[a, b)` for positions `a ≤ b` of `s`, and a rule's
+    action emits the leaf's token from the lexeme `s.extract a b` (or the leaf is the
+    end-of-input token at the end of `s`). Every inner node's span is `[a, b)` for positions
+    `a ≤ b` of `s`; `b` is the end of the lexeme of the node's last token, and `a` is the start
+    of the lexeme of its first token or, when its word is empty or its leftmost children
+    derive the empty word, the end of the token before it (`Lexer.AllNodeText`). -/
 theorem parseStr_node_spans (s : String) (ts : List (Runtime.Positioned Tok)) (h : SpanUseLexer.Lexes s ts)
     (tree : ParserStartTree ts) :
-    SpanUseLexer.Lexes s ts ∧ SpanGrammar.AllSpanFacts ⟨0⟩ tree :=
-  ⟨h, SpanGrammar.allSpanFacts _ tree⟩
+    Lexer.AllNodeText (Lexer.modeAct SpanUseLexer.lexer SpanUseLexer.lexer.start) SpanUseLexer.lexer.eofToken s ⟨0⟩ tree :=
+  Lexer.PosLexing.allNodeText h tree
 
 /-- **End to end over positioned tokens.** If `parseStr` accepts `s` with value `p`, then
     `s` has a positioned tokenization `ts` (`SpanUseLexer.Lexes`), and `ts` starts with the word of a
@@ -942,6 +946,42 @@ theorem parseStr_sound_lexes (s : String) (k : Nat) (p : Nat)
         SpanGrammar.ptSem ⟨0⟩ tree = p := by
   obtain ⟨ts, ht, hp⟩ := parseStr_sound_tokenize s k p accepted
   exact ⟨ts, (SpanUseLexer.tokenize_iff_lexes s ts).mp ht, hp⟩
+
+/-- The end marker `$` is the last symbol of every production of the start symbol, and no
+    other position of a right-hand side holds `$` or the start symbol. -/
+theorem endMarker_last : ∀ p : Production,
+    (prodLhs' p = startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState) →
+      (prodRhsRev' p).head? = some (Symbol.T (⟨3, of_decide_eq_true rfl⟩ : Terminal)) ∧
+      ∀ x ∈ (prodRhsRev' p).tail, x ≠ Symbol.T (⟨3, of_decide_eq_true rfl⟩ : Terminal) ∧
+        x ≠ Symbol.NT (startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState))) ∧
+    (prodLhs' p ≠ startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState) →
+      ∀ x ∈ prodRhsRev' p, x ≠ Symbol.T (⟨3, of_decide_eq_true rfl⟩ : Terminal) ∧
+        x ≠ Symbol.NT (startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState))) := by
+  native_decide
+
+/-- **The tree covers the tokens.** If `ts` is the positioned tokenization of `s`
+    (`SpanUseLexer.Lexes`), the word of a start tree that begins the stream of `ts` is `ts`: the lexer
+    emits `EOF` only as its last token (`SpanUseLexer.lexes_eof_last`), and a start tree's word ends
+    with its only `$` token (`endMarker_last`). -/
+theorem word_eq_of_lexes (s : String) (ts : List (Runtime.Positioned Tok)) (h : SpanUseLexer.Lexes s ts)
+    {word : List grammarInst.Token} (tree : ParserStartTree word)
+    (rest : Runtime.NatStream grammarInst.Token)
+    (hs : toStream ts = Runtime.NatStream.appList word rest) : word = ts := by
+  obtain ⟨ts0, rfl, hno⟩ := SpanUseLexer.lexes_eof_last h
+  exact Runtime.start_word_eq (G := grammarInst) (A := automatonInst) _ _ endMarker_last _ ts0 _
+    rfl (fun t ht he => hno t ht (tokenTerm_eq_end t.val he)) tree rest hs
+
+/-- **End to end, over the whole input.** If `parseStr` accepts `s` with value `p`, then
+    `tokenize` lexes `s` to `ts`, `ts` is the positioned tokenization of `s` (`SpanUseLexer.Lexes`),
+    and a parse tree over exactly `ts` has the value `p`. -/
+theorem parseStr_sound_exact (s : String) (k : Nat) (p : Nat)
+    (accepted : SpanUseParser.parseStr s k = some p) :
+    ∃ ts, SpanUseLexer.tokenize s = .ok ts ∧ SpanUseLexer.Lexes s ts ∧
+      ∃ tree : ParserStartTree ts, SpanGrammar.ptSem ⟨0⟩ tree = p := by
+  obtain ⟨ts, ht, word, tree, rest, hs, hp⟩ := parseStr_sound_tokenize s k p accepted
+  have hl := (SpanUseLexer.tokenize_iff_lexes s ts).mp ht
+  obtain rfl := word_eq_of_lexes s ts hl tree rest hs
+  exact ⟨word, ht, hl, tree, hp⟩
 
 end SpanUseVerified
 
