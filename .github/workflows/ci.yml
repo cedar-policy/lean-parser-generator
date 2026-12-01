@@ -28,9 +28,10 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Show toolchain
         run: lake --version
-      # Default targets: the generator, the language server, and VerifiedSmoke
-      # (calc proofs, lexer/parser roundtrips). VerifiedMid and VerifiedHeavy are
-      # not built here; they are minutes-to-hours of native_decide.
+      # Default targets: the generator and its library, LeanParserGeneratorRuntime, the
+      # language server and LspDiagnosticsTest, the Asm and RustActions fixtures, and
+      # VerifiedSmoke (the calc, asm and spanuse proofs and the calc and
+      # spanuse roundtrips). VerifiedMid and VerifiedHeavy are not built here.
       - name: Build default targets (includes VerifiedSmoke)
         run: lake build
       # Build the runtime library's static archive on its own. This is the

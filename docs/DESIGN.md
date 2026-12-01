@@ -38,7 +38,7 @@ The generic runtime proves:
 | Two parse trees for one word have equal semantics | `Complete` | `Runtime.unambiguity` |
 | Parser execution simulates the dependent interpreter at matching fuel | generated `ExecRefinement`, `Safe` | `Runtime.Refinement.run_refines`, generated `parse_eq_dependent` |
 | For a span grammar, the derived semantics of a tree is its span and value; the three theorems above hold over positioned trees | none / `Complete` | `Runtime.SpanGrammar.ptSem_toGrammar`, `SpanGrammar.parseCorrect`, `parseComplete`, `unambiguity` |
-| Every node's span ends at its last token and starts at its first token (or at the end of the previous token, for an empty or leading-empty node) | none | `Runtime.SpanGrammar.allSpanFacts` |
+| Every node's span ends at the end of its word (the end `pe` of the previous token for an empty word) and starts at `pe` or at its first token | none | `Runtime.SpanGrammar.allSpanFacts` |
 
 `Safe` and `Complete` are derived from executable Boolean validators:
 
@@ -58,8 +58,10 @@ theorem completeness : Complete :=
 
 `native_decide` discharges generated certificate and finite refinement-agreement
 checks. It trusts compiled Boolean evaluation; the parametric runtime theorems
-themselves use no `sorry` and no custom axioms. `parser_complete` depends on
-`Classical.choice`; the other exported theorems do not.
+themselves use no `sorry` and no custom axioms. Of the six parser theorems,
+`parser_complete` is the only one that depends on `Classical.choice`. The lexer's
+`tokenize_sound` and `posLexerAgrees` and the `parseStr_*` theorems depend on it too
+([`GUARANTEES.md`](GUARANTEES.md)).
 
 The validators establish that the emitted automaton satisfies the runtime
 properties. They do not prove that the untrusted frontend preserved the author's
@@ -67,12 +69,16 @@ intended grammar; semantic correctness is relative to the emitted `Grammar`.
 
 ## 2. Trust boundary
 
-**Trusted verified core** (`LeanParserGenerator/Runtime`, excluding `Exec.lean`):
+**Trusted verified core** (`LeanParserGenerator/Runtime`, excluding `Exec.lean`,
+`ExecFast.lean`, `ExecStream.lean` and `Diagnostic.lean`):
 
 - dependent grammar, parse-tree, automaton, and stream interfaces;
 - interpreter;
 - safety and completeness validators plus their linking theorems;
-- soundness, operational safety, completeness, and unambiguity proofs.
+- soundness, operational safety, completeness, and unambiguity proofs;
+- the lexer specification that the string-level theorems are stated against:
+  `MatchStep` and `Tokenization` (`Lexer/Spec.lean`), `Lexing`, `PosLexing` and
+  `TokenLexeme` (`Lexer/Lexing.lean`), and `AllNodeText` (`Lexer/SpanText.lean`).
 
 **Untrusted implementation:**
 
@@ -82,8 +88,10 @@ intended grammar; semantic correctness is relative to the emitted `Grammar`.
 - lexer DFA construction and table emission (the emitted tables are validated by
   `native_decide` and the scanner is proved sound, §9.7–9.8 — parallel to the
   parser: construction is untrusted, the checked tables are not; the `lexre`
-  frontend and the bytes-to-`Char` layer stay unverified);
-- `Runtime/Exec.lean` and the executable backend.
+  frontend stays unverified; the byte tables are checked by `byteUnicodeValidated`,
+  and Lean's `String` decoding is trusted as part of the runtime);
+- `Runtime/Exec.lean`, `Runtime/ExecFast.lean`, `Runtime/ExecStream.lean`,
+  `Lexer/StreamRun.lean`, `Runtime/Diagnostic.lean` and the executable backend.
 
 A malformed automaton certificate or refinement witness fails generated
 validation. `Runtime/Exec.lean` remains an implementation rather than part of the
@@ -106,11 +114,13 @@ LeanParserGenerator/
 │  ├─ Validator/Safe.lean
 │  ├─ Validator/Complete.lean
 │  ├─ Exec.lean                 # native non-dependent engine
+│  ├─ ExecFast.lean             # fused-reduce engine runFast, StackOps, FuseOK; runFast_eq_run
 │  ├─ ExecStream.lean           # Source, goSrc/runSrc: the LR engine over a pull source = goFast
 │  ├─ ParseEnd.lean             # parse consumes ≤ 1 token per step; no accept before `$`
 │  ├─ Span.lean                 # source spans on tokens/values, Span.fold, line:col rendering
 │  ├─ SpanGrammar.lean          # span grammars: positioned trees, ptSpan/ptSem, derived Grammar
 │  ├─ Diagnostic.lean           # Menhir-style syntax-error diagnostics (unverified)
+│  ├─ GrammarView.lean          # inspectable grammar view (§12)
 │  └─ Refinement.lean           # generic native/dependent simulation, with spans
 ├─ IR/Grammar.lean
 ├─ Construct/
@@ -119,10 +129,19 @@ LeanParserGenerator/
 │  ├─ LR1.lean                  # canonical LR(1) operations and Pager
 │  ├─ Tables.lean               # Pager tables
 │  └─ Annotate.lean             # validator certificate
-├─ Frontend/File.lean           # .lig parser
-├─ Emit/Codegen.lean            # parser backend
-├─ Emit/CodegenVerified.lean    # dependent specification backend
-├─ Emit/CodegenLexer.lean       # lexer backend
+├─ Frontend/
+│  ├─ File.lean                 # hand-written .lig parser, prepareGrammar
+│  ├─ Macros.lean               # parameterized-rule macros (list, separated_list, …)
+│  ├─ Diagnostics.lean          # grammar checks shared by the CLI and the language server
+│  ├─ LigLexer.lean, LigParse.lean, lig.lig, Generated/   # bootstrapped .lig parser (§15)
+├─ Emit/
+│  ├─ Codegen.lean              # parser backend
+│  ├─ CodegenVerified.lean      # dependent specification backend
+│  ├─ CodegenLexer.lean         # lexer backend
+│  ├─ CodegenLexerRoundtrip.lean, CodegenParserRoundtrip.lean   # roundtrip modules
+│  ├─ CodegenRust.lean, Rust/   # Rust backend (experimental, no proofs)
+│  └─ ErrorList.lean, Builder.lean, Quote.lean
+├─ LSP/                         # language server
 └─ Lexer/
    ├─ Regex.lean                # regex, CharClass, nullable/deriv, longestMatch
    ├─ Engine.lean               # Tokenizer, Compiled tables, tokenize, tokenizeStr
@@ -135,12 +154,14 @@ LeanParserGenerator/
    ├─ FlatValidator.lean        # a-posteriori flatValidate → the three agreements
    ├─ FlatTokenize.lean         # tokenizeFlatStr = tokenize (the emitted runtime)
    ├─ FastAct.lean              # FastActs action table, lexemeAt, tokenizeFlatStrPosF = tokenizeFlatStrPos
+   ├─ ByteScan.lean, ByteValidator.lean, ByteTokenize.lean   # byte scanner, lexPos, tokenizeByte
    ├─ BytePull.lean             # pullAux/pullAuxF byte pull step, pullSource, PosLexerAgrees
    ├─ ByteUnicode.lean          # byteUnicodeValid → byte agreements for every Char
    ├─ ByteAgree.lean            # byteScan = flatScanStr, lexPosAux = tokenizeFlatStrPosAux
    ├─ LexerSound.lean           # tokenizeFlatStrPos_sound, pullSource_fails_tokens
    ├─ Lexing.lean               # Lexing/PosLexing: completeness and uniqueness of tokenization
    ├─ SpanText.lean             # AllNodeText: node spans of a tree over a PosLexing as text of s
+   ├─ Roundtrip.lean            # lexer roundtrip theorem (docs/ROUNDTRIP.md)
    └─ StreamRun.lean            # goStream/runStream (specialized stream engine) = goSrc, runStreamFast
 ```
 
@@ -206,7 +227,7 @@ List (Σ state : NonInitState, semT (lastSymb state))
 The dependent stack's element type depends on a runtime state through
 `semT : Symbol → Type`. Lean therefore cannot compile the generic verified
 interpreter after type erasure. Generated dependent specification parsers run by kernel
-reduction (`decide`), while their Boolean certificates use `native_decide`.
+reduction (`decide +kernel`, §4.4), while their Boolean certificates use `native_decide`.
 
 ### 4.4 Span grammars
 
@@ -297,7 +318,7 @@ automaton, is unchanged.
 Permanent tests cover:
 
 - an LR(1)-not-LALR grammar requiring split same-core states;
-- a genuinely ambiguous grammar that must still report a conflict;
+- an ambiguous grammar that must still report a conflict;
 - the no-incoming-edge invariant for state 0;
 - generated safety/completeness validation and parser behavior.
 
@@ -331,8 +352,9 @@ are stated on the positioned tokens the executable parser reads:
 
 - `parse_eq_dependent input k : E.parse input k = parse input k` for every
   `input : List (Positioned Tok)`;
-- `parser_sound`: an accepted input starts with the word of a tree whose value at byte 0,
-  `SpanGrammar.ptSem ⟨0⟩ tree`, is the result;
+- `parser_sound`: the EOF-padded stream of an accepted input (`toStream input`) starts
+  with the word of a tree whose value at byte 0, `SpanGrammar.ptSem ⟨0⟩ tree`, is the
+  result;
 - `parser_complete`: a tree over `word` within the fuel is accepted with that value;
 - `parser_unambiguous tree₁ tree₂ pe`: two trees over the same word have the same span
   and value at every `pe`;
@@ -351,7 +373,10 @@ spans or the lexer:
   positioned tokens;
 - `parseStr_sound …`: an accepted `parseStr` has a parse tree, through `parser_sound`;
 - `parseStr_of_tokenize_error … (h : L.tokenize s = .error e)`: the pull source delivers a
-  prefix `ts` and fails, and `parseStr` is `none` or `parse` of an extension of `ts`;
+  prefix `ts` and fails, and `parseStr` is `none` or `parse` of an extension of `ts`.
+
+With a `%eof` token that carries no value, also:
+
 - `parseStr_eq_none_of_tokenize_error s k e (h : L.tokenize s = .error e) :
   E.parseStr s k = none`, and `parseStr_eq_none_of_lexPos` for a failing `lexPos`;
 - `runStream_ne_ok_of_tokenize_error s k e h : ∀ v, E.runStream s k ≠ .ok v`. The result
@@ -363,9 +388,10 @@ spans or the lexer:
 
 For a lexer with one mode whose rules all `stay`:
 
-- `parseStr_sound_tokenization` adds `Lexer.Tokenization L.rules0 s.toList` and
-  `Lexer.tokenize L.lexer s = .ok (ts.map (·.val))`, and `tokenize_parse_sound s k ts p h
-  accepted` is the same for `L.tokenize s = .ok ts` followed by `E.parse ts k = some p`;
+- `parseStr_sound_tokenization` (also needs the valueless `%eof` token) adds
+  `Lexer.Tokenization L.rules0 s.toList` and `Lexer.tokenize L.lexer s = .ok (ts.map (·.val))`
+  to `parseStr_sound_tokenize`, and `tokenize_parse_sound s k ts p h accepted` is the same
+  for `L.tokenize s = .ok ts` followed by `E.parse ts k = some p`;
 - completeness and unambiguity at the string level, value level (the tokenization is a
   `Lexer.Lexing` with its steps, §9.8): `parseStr_complete s k ts h tree fuel`
   (`E.parseStr s k = some (ptSem ⟨0⟩ tree)` for a tree over the tokens of `tokenize s`),
@@ -380,9 +406,9 @@ For a lexer with one mode whose rules all `stay`:
   unique;
 - the same over positioned tokens, where `L.Lexes s ts` is the positioned tokenization of
   `s` (`Lexer.PosLexing`, §9.8: each token's span delimits its lexeme and skip rules
-  consume the bytes between tokens): `parseStr_sound_lexes` (an accepted `s` has
-  `L.Lexes s ts` and a tree over a prefix of `ts` with the result as value),
-  `parseStr_complete_lexes`, `parseStr_unambiguous_lexes` (two derivations of `s`, each a
+  consume the bytes between tokens): `parseStr_sound_lexes` (with a valueless `%eof`
+  token: an accepted `s` has `L.Lexes s ts` and a tree over a prefix of `ts` with the result
+  as value), `parseStr_complete_lexes`, `parseStr_unambiguous_lexes` (two derivations of `s`, each a
   positioned tokenization and a tree over it, have the same tokens, and their trees the
   same span and value), and `parseStr_node_spans s ts h tree`
   (`Lexer.AllNodeText (Lexer.modeAct L.lexer L.lexer.start) L.lexer.eofToken s ⟨0⟩ tree`,
@@ -390,10 +416,11 @@ For a lexer with one mode whose rules all `stay`:
   rule's action emits its token from the lexeme `s.extract a b`, or it is the end-of-input
   token at the end of `s` (`Lexer.TokenLexeme`); every inner node's span is `[a, b)` for
   positions `a ≤ b` of `s` (`Lexer.SpanIn`) that satisfy `SpanFacts`: `b` is the end of the
-  lexeme of its last token, and `a` is the start of the lexeme of its first token or, when
-  its word is empty or its leftmost children derive the empty word, the end of the token
-  before it);
-- the tree covers the tokens: `word_eq_of_lexes s ts h tree rest hs` (if `L.Lexes s ts` and
+  node's word, or the end `pe` of the token before the node when the word is empty, and `a`
+  is `pe` or the start of the lexeme of the first token of the word. `SpanFacts` does not
+  state which of the two `a` is; the parser takes `pe` when the word is empty or the
+  leftmost children derive the empty word);
+- with a valueless `%eof` token, the tree covers the tokens: `word_eq_of_lexes s ts h tree rest hs` (if `L.Lexes s ts` and
   `toStream ts = appList word rest` for a start tree over `word`, then `word = ts`) and
   `parseStr_sound_exact s k p accepted` (an accepted `s` has `L.tokenize s = .ok ts`,
   `L.Lexes s ts` and a tree over exactly `ts` with value `p`). They use the lexer module's
@@ -409,13 +436,16 @@ For a lexer with one mode whose rules all `stay`:
 
 The other soundness theorems (`parser_sound`, `parseStr_sound`, `parseStr_sound_tokenize`,
 `parseStr_sound_tokenization`, `tokenize_parse_sound`, `parseStr_sound_lexes`) give a tree
-over a prefix of the EOF-padded token stream (`toStream ts = appList word rest`). They
-hold at the token level, for any token list, without the lexer facts above.
+over a prefix of the EOF-padded token stream (`toStream ts = appList word rest`).
+`parser_sound` holds for any token list, without the lexer facts above; `parseStr_sound`,
+`parseStr_sound_tokenize`, `parseStr_sound_tokenization`, `parseStr_sound_lexes` and
+`tokenize_parse_sound` state the same prefix form for the tokens that `tokenize s` returns.
 
-The lex-failure theorems use `startProds_end` (every production of `S'` has `$` on its
+The theorems that need a valueless `%eof` token use `startProds_end` (every production of `S'` has `$` on its
 right-hand side, by `native_decide`), `tokenTerm_eq_end` (only the `%eof` token has
 terminal `$`, by a case split on the token type) and the lexer module's `L.noEofEmit`.
-They are emitted when the `%eof` token carries no value.
+They are emitted when the `%eof` token carries no value. The completeness, unambiguity
+and node-span theorems need only the one-mode, `stay` condition.
 
 Here `L` is the lexer namespace and `E` the parser namespace. `#print axioms` on these
 theorems shows the standard axioms and per-grammar `native_decide` axioms only.
@@ -439,8 +469,8 @@ The executable output contains:
   The fused reduces `fuse<p>` compute the same span inline from the cell offsets; for an
   empty right-hand side they read the top state and the end of the top cell with one
   match (`Stk.withTop`, with `Stk.withTop_eq`). An action that never mentions `x_span`
-  pays nothing — generated `semV`/`fuse<p>` set `linter.unusedVariables false` so an
-  ignored span binder is not a warning;
+  binds no span variable, and generated `semV`/`fuse<p>` set
+  `linter.unusedVariables false` so that an ignored span is not a warning;
 - flat Pager action/goto arrays;
 - `run : List (Runtime.Positioned Tok) → Runtime.Exec.Result VP` and
   `parse : List (Runtime.Positioned Tok) → Option StartTy`, which drops the span;
@@ -448,7 +478,7 @@ The executable output contains:
   (logNSteps := 20) : Runtime.Exec.Result VP` and `parseStr (input : String)
   (logNSteps := 20) : Option StartTy`, which pull tokens from the byte lexer as the
   parser needs them (`Lexer.runStreamFast` instantiated with `flat`, `fuse`, `termOf`,
-  `L.cbyte` and `L.fastActs`), and five theorems with no hypothesis:
+  `L.cbyte` and `L.fastActs`), and five theorems with no lexer or span hypothesis:
   `runStream_eq_runSrc` (the specialized loop equals `runSrc` over
   `pullSource (pullAux L.cbyte input.toUTF8)`), `runStream_eq_lexPos` and
   `parseStr_eq_lexPos` (if `Lexer.lexPos L.cbyte input = .ok ts`, the stream entry
@@ -459,7 +489,7 @@ The executable output contains:
   extension of the prefix). Each proof unfolds the entry points and applies one library
   lemma with `L.fastActs_agree_byte`;
 - Menhir-style diagnostics wrappers `terminalName`/`diagnose`/`diagnoseSpanned`/
-  `errorMessage` (§ error messages), where `diagnoseSpanned` recovers the
+  `errorMessage` ([`ERROR_MESSAGES.md`](ERROR_MESSAGES.md)), where `diagnoseSpanned` recovers the
   offending token's span from `VP` for `line:col` rendering.
 
 Both modules are generated from identical augmented grammar, state graph, and
@@ -642,8 +672,8 @@ lexers are written source files, not spliced definitions. `Compiled.ofTokenizer`
 cross-check reference used by `test/cedar/CedarBench.lean`, not as a generation
 path.
 
-A verified bytes-to-tokens layer is later work and can remain independent of the
-parser refinement.
+The byte-level lexer was later proved equal to `tokenize` (`PosLexerAgrees`, §9.6.3,
+§13), independently of the parser refinement.
 
 ### 9.1 Starting point and its cost
 
@@ -734,7 +764,8 @@ unprovable.
 §9.7 has since been carried out (steps 0, 2–5; §9.8): the emitted lexer tables are
 validated by `native_decide` and the scanner's maximal-munch soundness is proved,
 so the lexer's DFA scan is on the verified path. The token→character *frontend*
-(the `lexre` → `Regex` translation) and the bytes-to-`Char` layer remain unverified
+(the `lexre` → `Regex` translation) remains unverified; the byte tables are checked by
+`byteUnicodeValidated`, and Lean's `String` decoding is trusted as part of the runtime
 — see the §2 trust boundary and §9.7's "out of scope".
 
 ### 9.4 Properties to establish
@@ -772,7 +803,7 @@ The target properties, in the order §9.7 builds them:
   token. A correct rendering emits canonical surface text for each token
   constructor (for example, the keyword spelling for `.IF`, a canonical decimal
   for `.NUMBER n`, a re-quoted-and-escaped form for `.STRINGLIT`), and skipped
-  tokens are simply absent from `T₁`. Stating and proving this cleanly is a reason
+  tokens are absent from `T₁`. Stating and proving this is a reason
   to keep token payloads carrying enough information to reprint, or to accept the
   documented lossy cases explicitly.
 
@@ -786,7 +817,8 @@ in `FooLexer.lean`, removing the interpreter tokenizer; (4) verify per §9.7 (cl
 the blockers, define the `Tokenization` derivation, validator conditions, generic
 theorem, per-lexer `native_decide`), then the `String.Pos` runtime and the flat
 `state × class` scanner, each carried across a-posteriori without re-proving
-soundness. The round-trip rendering (§9.4) is independent and not yet done.
+soundness. The round-trip rendering (§9.4) was done later as the experimental
+`%option roundtrip_lexer` (§16.4, [`ROUNDTRIP.md`](ROUNDTRIP.md)).
 
 ### 9.6 Measurements
 
@@ -897,7 +929,7 @@ path on the 28-file corpus and all ran *slower* (0.95x, 0.88x, 0.47x). Removing 
 intermediate `List Tok` recovers nothing here: the list is cheap (§9.6 put list
 building at ~0), and each fused loop re-boxes a lookahead per parser step. The `Array`
 stack was 2x slower because through `Id.run do`/`let mut` the array reference is not
-provably unique, so `push`/`shrink` copy on nearly every step; a genuinely in-place
+provably unique, so `push`/`shrink` copy on nearly every step; an in-place
 stack needs linearity (`ST` with a unique ref), not pursued once fusion showed no
 benefit. Fusion is not made the primary spec anyway — if ever wanted it can be a
 library-level equivalence `runFused = runFast (tokenize |>.map decode)`, keeping the
@@ -959,7 +991,7 @@ state reaches that class's target uniformly over all continuations; it does not 
 `Utf8Ranges.compile` correct, it checks its output. `agreements_of_byteUnicodeValid`
 derives all four agreements from it, and `Lexer/ByteAgree.lean` extends the scan
 simulation to the end positions, to scans from any position, and to the tokenizer loop
-(§13, "The two hypotheses"). On Cedar the check takes 70 ms of `native_decide`
+(§13, "No hypotheses"). On Cedar the check takes 70 ms of `native_decide`
 interpretation. The runtime `String.toUTF8`
 input is bridged to the `encodeChars` list model by `toUTF8_size_eq`/`toUTF8_getElem_eq`
 (via `String.utf8Encode_toList`), the one place `String`/`ByteArray` internals appear.
@@ -1188,8 +1220,8 @@ it is proved in the library, not per lexer.
 
 **Step 5 — validate the emitted tables, not a rebuild.** Run the validator on the
 tables that actually run, discharged per lexer by `native_decide`, exactly as
-`CalcVerified.lean:457` does for `safeValidator`. This subsumes
-`test/LexerEmitAgreementTest.lean`: once the emitted tables are validated directly,
+`CalcVerified.lean` does for `safeValidator` (`safetyValidation`). This subsumes
+the former `test/LexerEmitAgreementTest.lean`: once the emitted tables are validated directly,
 comparing them against `Compiled.ofTokenizer` is redundant, and
 `Compiled.ofTokenizer` becomes purely untrusted scaffolding for the emitter. The
 `lexer` command then emits the tables, the certificate, the validation theorem, and
@@ -1209,10 +1241,10 @@ points remains unverified, as for the `String.Pos` runtime generally.
 Steps 0 and 2–5 are done and build; step 1 (the flat-table throughput
 optimization) is now also done and is the emitted runtime (see the Step 1 bullet
 below). The verified tokenizer is
-validated end-to-end for the generated lexers (calculator, Cedar, CedarSchema,
-and CedarEntities — their generated modules emit `validated⟨m⟩`/`scanSound⟨m⟩` and
+validated end-to-end for every generated lexer (test/README.md lists them; their
+generated modules emit `validated⟨m⟩`/`scanSound⟨m⟩` and
 `flatValidated⟨m⟩`, discharged by `native_decide`), with no `sorry` and the same
-axiom budget as the parser (`propext`, `Classical.choice`, `Quot.sound`, and one
+axiom budget as `parser_complete` (`propext`, `Classical.choice`, `Quot.sound`, and one
 `native_decide` axiom per emitted Boolean). The scanner's maximal-munch soundness is stated against the
 specification object `MatchStep` (`scan_matchStep` and its converse
 `scan_of_matchStep`), and holds for `DFA.scan` — the scanner the emitted lexers
@@ -1223,7 +1255,8 @@ code points — so no code-point budget gate is needed.
 
 - **Step 0.** `CharClass` is now the ranges-only structure `⟨neg, rs⟩` with
   `DecidableEq` (`Lexer/Regex.lean`); the opaque predicate and `opaqueWindow` are
-  gone, `Regex.asciiWhitespace` replaces `Char.isWhitespace` in the Cedar fixtures.
+  gone, `Regex.asciiWhitespace` was added to replace `Char.isWhitespace` in the Cedar fixtures
+  of that time; no current fixture uses it.
   `DFA.build?` returns `Option DFA`, `none` when the worklist did not empty
   (`Lexer/DFA.lean`). `DFA.repOf` documents that the theorem quantifies over valid
   scalar values, so the surrogate gap is never a match position.
@@ -1265,11 +1298,11 @@ code points — so no code-point budget gate is needed.
   `⟨name⟩.rules⟨m⟩`, `⟨name⟩.dfa⟨m⟩`, `⟨name⟩.cert⟨m⟩` as data,
   `⟨name⟩.validated⟨m⟩ : Lexer.validate … = true := by native_decide`, and
   `⟨name⟩.scanSound⟨m⟩`. Because `V2`/`V4` are interval-based (§9.3), there is no
-  code-point budget gate: the calculator, Cedar, and CedarSchema lexers all emit
-  and discharge the validation and soundness theorems, with the same axiom budget
-  as the parser (`propext`, `Classical.choice`, `Quot.sound`, and one per-lexer
+  code-point budget gate: every generated lexer (test/README.md lists them) emits
+  and discharges the validation and soundness theorems, with the same axiom budget
+  as `parser_complete` (`propext`, `Classical.choice`, `Quot.sound`, and one per-lexer
   `native_decide` axiom). This subsumes the intent of
-  `test/LexerEmitAgreementTest.lean` for the lexers that validate directly.
+  the former `test/LexerEmitAgreementTest.lean` for the lexers that validate directly.
 - **Step 1** (flat-table optimization) is done and is the emitted runtime. The
   derivative-vector `DFA.scan`/`tokenizeAuxDFA` remain the specification; the fast
   `FlatDFA` scanner is a verified-equal running object. `Lexer/FlatValidator.lean`'s
@@ -1280,7 +1313,7 @@ code points — so no code-point budget gate is needed.
   prove the emitted `FooLexer.tokenize := Lexer.tokenizeFlatStr FooLexer.cflat` equals
   the spec `tokenize`, so `tokenize_sound` transfers unchanged. Axioms are the same
   budget (`propext`/`Classical.choice`/`Quot.sound` + one per-lexer `native_decide`
-  axiom). The generated lexers (calc, Cedar, CedarSchema, CedarEntities) emit `cflat`,
+  axiom). Every generated lexer (test/README.md lists them) emits `cflat`,
   `flatValidated⟨m⟩`, and the flat `tokenize`, and compile. Measured ~2.2x lex-only on
   Cedar (145.7 → 66.8 us/policy), tokens identical (§9.6). The `List Char` removal (`Lexer/StringScan.lean`,
   `tokenizeStr_eq_tokenize`) is the `String.Pos` cursor the flat scanner builds on.
@@ -1385,10 +1418,10 @@ lake build                 # library, CLI, verified smoke regressions (no heavy 
 lake build parsers         # regenerate both backends for every non-heavy fixture
 lake build heavyParsers    # regenerate the heavy fixtures (c99)
 lake build Generated       # compile executable calc/IMP/Cedar/... modules
-lake build VerifiedSmoke   # compile verified calc smoke and agreement tests (default)
+lake build VerifiedSmoke   # verified calc, asm and spanuse modules and calc agreement tests (default)
 lake build VerifiedMid     # compile + cache the non-heavy *Verified proof modules
 lake build VerifiedHeavy   # compile + cache the heavy *Verified module (c99)
-lake build ParserTests     # calc/imp end-to-end, span, error-message, and x_span tests
+lake build ParserTests     # calc/imp/cedar end-to-end, span, error-message, error-list and x_span tests
 ```
 
 Lake 5.0.0 has no `-j` flag; bound build parallelism with the `LAKE_NUM_JOBS`
@@ -1397,24 +1430,28 @@ for the heavy fixtures: build `VerifiedHeavy` alone (see below).
 
 The paired `*Verified` proof modules are split across two non-default
 `lean_lib`s so plain `lake build` never pays their cost: `VerifiedMid` roots the
-ones that fit comfortably in memory (calc, imp, cedar, cedarschema, cedarentities),
+ones that fit comfortably in memory (calc, imp, cedar, cedarschema, cedarentities,
+rustactions; asm and spanuse are in `VerifiedSmoke`),
 and `VerifiedHeavy` roots the heavy one (c99), reached only through
 the separate `heavyParsers` regeneration target. Building either caches each
 module's `native_decide` certificates to `.olean`, so an unchanged rebuild is a
 Lake trace no-op (~0.9 s for Cedar) instead of the full re-check that
 `lake env lean test/<g>/<G>Verified.lean` pays every time (~20 s for Cedar).
-Neither is a default target — plain `lake build` (which builds `VerifiedSmoke`
-only) must not pay the Cedar/c99 proof cost. Measured cold vs cached: Cedar
+Neither is a default target — plain `lake build` (whose only verified library is
+`VerifiedSmoke`) must not pay the Cedar/c99 proof cost. Measured cold vs cached: Cedar
 ~20 s → 0.9 s.
 
-`c99` is split out for memory, not just time. `c99.C99Verified` checks
-cold in ~30 s on 32 cores (~18 min before the changes in the next subsection). Its peak memory has not been re-measured. Build the heavy fixture
+`c99` was split out for memory, not just time. `c99.C99Verified` checks
+cold in ~30 s on 32 cores (~18 min before the changes in the next subsection). Its peak
+RSS is 1.8 GB with one Lake job (end of this section). Build the heavy fixture
 one worker at a time on a host with enough RAM (or swap):
 `LAKE_NUM_JOBS=1 lake build VerifiedHeavy`, or one module at a time.
 
 The end-to-end functional tests are rooted in the `ParserTests` `lean_lib`
-(`lake build ParserTests`): `calc`/`imp` acceptance, `test/calc/PositionTest.lean`
-(span folding), `test/calc/ErrorMessageTest.lean` (diagnostics and `line:col`), and
+(`lake build ParserTests`): `calc`/`imp` acceptance, `test/cedar/ParserTestCedar.lean`
+(Cedar lexer and parser), `test/calc/PositionTest.lean` (span folding),
+`test/calc/ErrorMessageTest.lean` (diagnostics and `line:col`),
+`test/calc/ErrorListTest.lean` (the error-state enumerator), and
 `test/spanuse/` (an action reading `x_span`, and a sibling rule ignoring spans that
 compiles without a linter warning).
 
@@ -1484,8 +1521,9 @@ The lexer rows add `fastActs`, `fastActs_agree` and `tokenize_eq_flat`; the pars
 verified rows add the stream entry points and their theorems. The differences are within
 the noise of the host.
 
-The `semS`/`semV` split of `sem` and the span-independence theorems (§13) add a second
-match over the productions to each parser module. Same measurement, after → with the
+Before #20, the `semS`/`semV` split of `sem` and the span-independence theorems added a
+second match over the productions to each parser module (#20 removed both; the parser
+modules now have one `semV` match). Same measurement at the time, after → with the
 split: `CalcParser` 1.49 → 1.55 s, `CalcVerified` 2.04 → 2.04 s, `CedarParser` 13.52 →
 14.4–14.7 s, `CedarVerified` 16.66 → 17.25 s, `CedarEntitiesParser` 3.78 → 4.01 s,
 `CedarEntitiesVerified` 4.13 → 4.23 s, `AsmParser` 6.83 → 7.2–7.3 s, `AsmVerified`
@@ -1507,7 +1545,7 @@ Cedar, 29 ms for CedarEntities and 8 ms for calc. The new library modules
 Spans in the specification (§4.4) and the string-level completeness and unambiguity
 theorems (§6.1) change every verified module: a span grammar instance, actions over span
 lists, the span refinement, and seven `parseStr_*` theorems. Cold time as reported by
-Lake under `taskset -c 0-7`, at `89a1931` → after: `CalcVerified` 1.3 → 1.4 s,
+Lake under `taskset -c 0-7`, before #20 → after: `CalcVerified` 1.3 → 1.4 s,
 `AsmVerified` 8.1 → 7.8 s, `CedarVerified` 17 → 17 s, `CedarEntitiesVerified` 3.7 →
 3.6 s; `SpanUseVerified` (did not compile before) 0.96 s; `C99Verified` 28 s, peak RSS
 1.8 GB with one Lake job.
@@ -1535,8 +1573,8 @@ The generic proof:
 
 Executable finite lists and dependent `NatStream`s both pad exhausted input with
 the generated EOF token. Every paired specification module exports
-`parserRunRefines` and `parse_eq_dependent`; calculator, IMP, and
-Cedar compile these generated proofs. The existing `parseCorrect`,
+`parserRunRefines` and `parse_eq_dependent`; every fixture's specification module
+compiles these generated proofs. The existing `parseCorrect`,
 `parseComplete`, `parse_err_free`, and `unambiguity` theorems remain unchanged and
 transfer through this equality.
 
@@ -1592,8 +1630,8 @@ Paired specification modules export direct `parser_sound`, `parser_err_free` /
 `parser_ne_err`, `parser_complete`, and `parser_unambiguous` corollaries, so
 callers do not assemble refinement or validator witnesses. Existing-repository
 and automatic Lake generation workflows are documented in
-[`INTEGRATION.md`](INTEGRATION.md). Later independent work includes a verified
-lexer and `.lig` language-server diagnostics.
+[`INTEGRATION.md`](INTEGRATION.md). The verified lexer (§9.7–9.8, §13) and `.lig`
+language-server diagnostics ([`LANGUAGE_SERVER.md`](LANGUAGE_SERVER.md)) were added later.
 
 ## 13. Executable parser throughput: the inline and fused-reduce engines
 
@@ -1645,9 +1683,9 @@ Because `table` is definitionally the same closures as before, every generated
 (`Emit/CodegenVerified.lean`) bridges `parserRunRefines` with one line —
 `simp only [run, table, runInline_eq_run]` rewrites the emitted `run` to
 `Exec.run table` — so `parse_eq_dependent` and the `parser_sound`/`parser_complete`/
-`parser_err_free`/`parser_unambiguous` corollaries transfer with the **same axiom
-budget** (`propext`, `Quot.sound`, and the per-grammar `native_decide` safety and
-refinement axioms; no new axioms, no `sorry`).
+`parser_err_free`/`parser_unambiguous` corollaries transfer with the same axioms as
+before (no new axioms, no `sorry`); [`GUARANTEES.md`](GUARANTEES.md) lists the axioms of
+each theorem.
 
 Measured on Cedar: a direct A/B on the same tables (`Exec.run
 CedarParser.table` vs `Exec.runInline CedarParser.flat`, `cedar-spec/cedar-benchmarking/corpus`,
@@ -1912,8 +1950,8 @@ spans to a run with dummy spans.
   were vacuous. `SpanIndependent`, `SemSpanFree`, `run_erase`, `runFast_ok_dummy`,
   `parse_eq_dependent_spans` and the `semS`/`semV` split were removed.
 
-**Lex failure.** If the lexer fails, `parseStr` is `none`
-(`parseStr_eq_none_of_tokenize_error`). `parseStr_total` gives, in that case, a prefix `ts`
+**Lex failure.** If the lexer fails and the `%eof` token carries no value, `parseStr` is
+`none` (`parseStr_eq_none_of_tokenize_error`). `parseStr_total` gives, in that case, a prefix `ts`
 that the pull lexer delivered before the error and, for every continuation `tail`,
 `parseStr = none` or `parseStr = E.parse (ts ++ tail) k`. Take `tail` to be `2^k + 1`
 copies of the first token. No token of `ts` is the `%eof` token
@@ -1975,7 +2013,7 @@ have written. The refinement connects to the executable table only through
 `table.action s t = f.actionData.getD (st*w+t) .error`; since `actionData` has the
 identical value, `refinementLookaheadCheck` and the other `native_decide` agreement checks
 see identical values and stay true, and the runtime `Runtime/Exec.lean` `FlatTable` is
-untouched. A genuinely sparse *table* — a lookup with an `.error` default evaluated per
+untouched. A sparse *table* — a lookup with an `.error` default evaluated per
 `native_decide` entry — would instead trade the executable-side win for a verified-side
 cost (a binary search run ~57 000 times inside `native_decide`); compressing only the
 source literal avoids that tension.
@@ -2029,15 +2067,15 @@ The design must support automatic regeneration and build. Two mechanisms already
 this repository are the template for it:
 
 - **Regenerate-on-stale.** The `parsers` Lake target (see the lakefile) fetches the
-  generator executable, compares mtimes of each `.lig`, the generator, and the two
-  committed outputs, and regenerates only stale pairs before the library compiles.
+  generator executable, compares mtimes of each `.lig`, the generator, and the
+  committed outputs, and regenerates only stale fixtures before the library compiles.
   A downstream package copies this target, pointing it at its own grammars. Committing
   the generated modules keeps them reviewable and makes a plain `lake build` enough on
   a clean checkout; a from-scratch checkout regenerates once before the first build.
 
 - **Cache the proofs; do not re-check them.** The dependent-specification modules
   (`*Verified`) carry the expensive `native_decide` certificates — ~20 s for Cedar,
-  minutes and multiple GB for the largest grammars. Re-running `lake env lean` on them every time is the
+  ~30 s and 1.8 GB for C99 (§10). Re-running `lake env lean` on them every time is the
   wrong workflow. Instead they are rooted in a non-default `lean_lib`
   (`VerifiedMid`/`VerifiedHeavy` here) so Lake caches each certificate to `.olean`
   and an unchanged rebuild is a
@@ -2048,7 +2086,7 @@ this repository are the template for it:
   `lake build` away. This split — executable parser on the default path, proof modules
   in an opt-in cached library — is the intended integration shape.
 
-A published version therefore ships (a) the generator as a Lake exe dependency,
+A published version therefore consists of (a) the generator as a Lake exe dependency,
 (b) the runtime as a Lake lib dependency, and (c) a documented pair of Lake targets
 (regenerate-on-stale + a cached verified library) that a consumer instantiates for its
 own grammars. [`docs/INTEGRATION.md`](./INTEGRATION.md) carries the concrete setup.
@@ -2056,14 +2094,16 @@ own grammars. [`docs/INTEGRATION.md`](./INTEGRATION.md) carries the concrete set
 
 ## 15. The bootstrapped `.lig` frontend
 
-The `.lig` frontend is split in two. The structure of a `.lig` file — the sequence of
+The generator and the LSP parse `.lig` files with the hand-written `parseLig`. A second
+frontend, `parseLigGen`, is split in two. The structure of a `.lig` file — the sequence of
 `%`-directives, the rules, and the alternative/element shape of each rule — is parsed by
-a parser LPG generates from a `.lig` grammar of its own. The embedded-Lean leaves —
+a parser LPG generates from a `.lig` grammar of its own, `lig.lig`. The embedded-Lean leaves —
 `%header`, `%lexerheader`, `%lexer`, the `{ … }` action bodies, the rest-of-line
 `:: Type`, and the optional `!!rust{ … }` Rust counterparts of an action or a type — are
 read by a hand-written lexer. The leaves are brace-balanced Lean, not a
 regular language, so a DFA cannot tokenize them; everything else is context-free and
-LR(1), so it does not need to be hand-written.
+LR(1), so it does not need to be hand-written. `lig-bootstrap-test` checks that
+`parseLig` and `parseLigGen` agree on the repository's `.lig` files (see below).
 
 The pieces:
 
@@ -2095,9 +2135,8 @@ that shows up is `verifiedGrammarView` (§12), which the author has to read. A d
 grammar plus a focused lexer moves that structure out of control flow and into 59 lines
 that state it directly. The second reason is that a generated parser comes with the same
 proofs every generated parser gets — `LigVerified` proves `parser_sound`,
-`parser_complete`, and `parser_unambiguous` for the `.lig` grammar, with the usual axiom
-set (`propext`, `Classical.choice`, `Quot.sound`, and the safety/completeness/refinement
-`native_decide` certs; no new axioms, no `sorry`).
+`parser_complete`, and `parser_unambiguous` for the `.lig` grammar, with the axioms
+[`GUARANTEES.md`](GUARANTEES.md) lists for each theorem (no new axioms, no `sorry`).
 
 That proof is a bonus, not the reason, and I want to be exact about what it does and does
 not say. It is not a soundness claim about LPG. We do not make one, and the a-posteriori
@@ -2105,7 +2144,8 @@ architecture already makes a frontend bug unable to produce an unsound *user* pa
 frontend bug can only produce a parser for a different grammar than intended, never one
 that disagrees with its own emitted grammar. What the proof buys is an internal
 consistency check: `LigParser` matches the `.lig` grammar written in `lig.lig`, and
-`parser_unambiguous` shows that grammar is unambiguous.
+`parser_unambiguous` shows that two parse trees of one `.lig` token word have the same
+value.
 
 The scope is the structure only. `%header`, `%lexerheader`, `%lexer`, and the `{ … }`
 action bodies stay behind the `LigLexer` balanced-brace escape hatch, outside the
@@ -2156,7 +2196,7 @@ retired in favor of `parseLigGen`, spans have to be threaded through `LigLexer` 
 `lig.lig` first, or the LSP loses precise error locations.
 
 
-## 16. Other Features Planned
+## 16. Other features
 ### 16.1 Code generation
 
 The emitters build the generated module as `Lean.Syntax` via quotation and pretty-print it, rather
@@ -2223,7 +2263,7 @@ instance `{ field := … }` rendered by `ppCommand` daggers its field names (`in
 has nothing (only `Nat`s and `reprStr` strings) that string emission gets wrong — so `Syntax` there is
 net-negative.
 
-This is verified end to end: all fixtures plus `lig.lig` regenerate through both backends with
+This was checked on every fixture: all fixtures plus `lig.lig` regenerate through both backends with
 zero `✝` daggers, `lake build` is green, and the verified proof modules (calc, imp,
 cedarschema via the paired build, and cedar checked directly) discharge their `native_decide`
 certificates against the regenerated output. Nothing here moves the trust boundary: emission is
@@ -2231,10 +2271,11 @@ untrusted, and the a-posteriori validator re-checks the output however it was pr
 
 ### 16.2 Module system
 
-The library and the generated code use Lean 4.35's module system (`module` header,
+The library and the generated code use Lean's module system (`module` header,
 `public`/`meta`/`import all` imports, `@[expose] public section`). Every `.lean` file
-in the package is a `module`; a `module` file may only import other modules, so the
-whole graph — the 48 library files, `Main`, the LSP server, the generated
+in the package is a `module` except the executable roots `LeanParserGenerator/LSP/Main.lean`
+and `test/cli/CliTest.lean`; a `module` file may only import other modules, so the
+whole graph — the library files, `Main`, the LSP server, the generated
 parser/lexer/verified/roundtrip modules, and the hand-written test support — is ported
 together. The port follows the reference recipe (`module` first; `public import`;
 `@[expose] public section` for reasoned-about code, `public section` for programs) and
@@ -2294,8 +2335,10 @@ their own per-`native_decide` axioms, with no `sorry` and no new custom axioms.
 
 ### 16.3 Nice Error Handling
 
-We should work on providing nice error messages for when the lexer or parser fails. For the parser,
-let us take inspiration from how Menhir handles error messages. See [ERROR_MESSAGES](./ERROR_MESSAGES.md).
+Syntax-error messages follow Menhir's model: the parser reports the LR state and the expected
+terminals, and a per-state message function can override the text. See
+[ERROR_MESSAGES](./ERROR_MESSAGES.md). A lexer error (`Lexer.LexError`) carries the character offset
+and the offending character.
 
 ### 16.4 Universal lexer roundtrip
 
@@ -2347,7 +2390,7 @@ source-order `parseTreeToken*`, `parseTreeProductionN`, and
 and the reversed dependent `ParseTreeList`. `FooParserRoundtrip.lean` defines
 `Certificate tokens value`, computes sufficient logarithmic fuel from its tree, and proves
 `parse_certificate` by applying the existing `parser_complete` theorem. The input word is
-`tokens ++ [EOF]`, matching the augmented start production. No corpus is generated.
+`(tokens ++ [EOF]).map Positioned.dummy`, matching the augmented start production. No corpus is generated.
 
 The user supplies `FooUnparse.lean` with the named token function and a separate proof
 module. That proof selects productions with the generated helpers and constructs a

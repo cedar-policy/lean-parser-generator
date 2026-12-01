@@ -16,7 +16,7 @@
 
 module
 /-
-`test/cedar-schema/CedarSchemaAst.lean` — the Cedar schema concrete syntax tree
+`test/cedarschema/CedarSchemaAst.lean` — the Cedar schema concrete syntax tree
 and token type.
 
 This mirrors `cedar-policy-core/src/validator/cedar_schema/ast.rs` and the

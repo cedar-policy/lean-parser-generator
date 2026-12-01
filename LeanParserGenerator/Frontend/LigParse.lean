@@ -18,7 +18,8 @@ module
 public import LeanParserGenerator.Frontend.LigLexer
 public import LeanParserGenerator.Frontend.Generated.LigParser
 /-
-The verified `.lig` parser: its main entry point.
+The `.lig` parser generated from `lig.lig`: its main entry point. Its `LigParser` has the
+generated proofs; the lexer is hand-written.
 
 `parseLigGen` is the generated-parser counterpart of the hand-written
 `Frontend.parseLig`: it tokenizes `.lig` source with the hand-written

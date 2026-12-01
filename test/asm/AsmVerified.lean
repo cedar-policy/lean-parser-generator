@@ -3479,8 +3479,9 @@ abbrev ParserStartTree (word : List grammarInst.Token) :=
   Grammar.ParseTree (G := grammarInst)
     (.NT (startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState))) word
 
-/-- **Soundness.** An accepted token list starts with the word of a parse tree whose value,
-    at the start of the input, is the result. -/
+/-- **Soundness.** If `parse` accepts `input`, the EOF-padded stream of `input`
+    (`toStream input`) starts with the word of a parse tree whose value, at the start of the
+    input, is the result. -/
 theorem parser_sound (input : List grammarInst.Token) (logNSteps : Nat)
     (semantic : Program)
     (accepted : AsmParser.parse input logNSteps = some semantic) :
@@ -3505,6 +3506,8 @@ theorem parser_sound (input : List grammarInst.Token) (logNSteps : Nat)
       refine ⟨word, tree, rest, inputEq, ?_⟩
       rw [← valueEq, semanticEq]
 
+/-- **Error freedom.** The executable parser's `run` never returns `.err` (the result of
+    inconsistent tables), on every token list and fuel. -/
 theorem parser_err_free (input : List grammarInst.Token) (logNSteps : Nat) :
     Runtime.Exec.ResultErrFree (AsmParser.run input logNSteps) := by
   have related := parserRunRefines input logNSteps
@@ -3523,6 +3526,7 @@ theorem parser_err_free (input : List grammarInst.Token) (logNSteps : Nat) :
   | timeout => trivial
   | error message => exact dependentFree
 
+/-- `parser_err_free` as an inequality: `run` is not `.err message` for any `message`. -/
 theorem parser_ne_err (input : List grammarInst.Token) (logNSteps : Nat)
     (message : String) :
     AsmParser.run input logNSteps ≠ .err message := by
@@ -3531,6 +3535,7 @@ theorem parser_ne_err (input : List grammarInst.Token) (logNSteps : Nat)
   rw [isError] at errorFree
   exact errorFree
 
+/-- The EOF-padded stream of `input` is `input` followed by the stream of `[]`. -/
 theorem toStream_eq_appList (input : List grammarInst.Token) :
     toStream input = Runtime.AppStream.appList input (toStream []) := by
   funext index
@@ -3580,6 +3585,7 @@ abbrev PosLexerAgrees : Prop := Lexer.PosLexerAgrees AsmLexer.cbyte AsmLexer.tok
 
 theorem posLexerAgrees : PosLexerAgrees := AsmLexer.posLexerAgrees
 
+/-- When `tokenize` lexes `s` to `ts`, the positioned byte lexer `lexPos` returns `ts` too. -/
 theorem lexPos_eq_of_tokenize (s : String) (ts : List (Runtime.Positioned Tok)) (h : AsmLexer.tokenize s = .ok ts) :
     Lexer.lexPos AsmLexer.cbyte s = .ok ts := by
   have hagree := posLexerAgrees s
@@ -3589,16 +3595,21 @@ theorem lexPos_eq_of_tokenize (s : String) (ts : List (Runtime.Positioned Tok)) 
   | error e => intro hc; simp [Except.toOption] at hc
   | ok v => intro hc; simp [Except.toOption] at hc; rw [hc]
 
+/-- When `tokenize` lexes `s` to `ts`, `parseStr` on `s` is `parse` on `ts`. -/
 theorem parseStr_eq (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
     (h : AsmLexer.tokenize s = .ok ts) : AsmParser.parseStr s k = AsmParser.parse ts k := by
   have hp : Lexer.lexPos AsmLexer.cbyte s = .ok ts := lexPos_eq_of_tokenize s ts h
   exact AsmParser.parseStr_eq_lexPos s k ts hp
 
+/-- When `tokenize` lexes `s` to `ts`, `parseStr` on `s` is the dependent `parse` on `ts`. -/
 theorem parseStr_eq_dependent (s : String)
     (k : Nat) (ts : List (Runtime.Positioned Tok)) (h : AsmLexer.tokenize s = .ok ts) :
     AsmParser.parseStr s k = parse ts k := by
   rw [parseStr_eq s k ts h, parse_eq_dependent]
 
+/-- **Soundness of `parseStr`.** When `tokenize` lexes `s` to `ts` and `parseStr` accepts `s`
+    with value `p`, the EOF-padded stream of `ts` (`toStream ts`) starts with the word of a
+    parse tree whose value is `p`. -/
 theorem parseStr_sound (s : String)
     (k : Nat) (ts : List (Runtime.Positioned Tok)) (h : AsmLexer.tokenize s = .ok ts) (p : Program)
     (accepted : AsmParser.parseStr s k = some p) :
@@ -3631,6 +3642,7 @@ theorem startProds_end : ∀ p : Production,
       Symbol.T (⟨40, of_decide_eq_true rfl⟩ : Terminal) ∈ prodRhsRev' p := by
   native_decide
 
+/-- Only the `EOF` token has the terminal of the end marker `$`. -/
 theorem tokenTerm_eq_end (t : Tok)
     (h : tokenTerm' t = (⟨40, of_decide_eq_true rfl⟩ : Terminal)) : t = .EOF := by
   cases t <;> first | rfl | exact absurd (congrArg Fin.val h) (Nat.ne_of_beq_eq_false rfl)
@@ -3647,6 +3659,7 @@ theorem dependent_ne_parsed_of_no_eof (input : List (Runtime.Positioned Tok)) (k
     startProds_end input ⟨.EOF, Runtime.Span.dummy⟩ rfl
     (fun t ht he => hin t ht (tokenTerm_eq_end t.val he)) k hlen r rest
 
+/-- `dependent_ne_parsed_of_no_eof` for the dependent `parse`: it returns `none`. -/
 theorem parse_eq_none_of_no_eof (input : List (Runtime.Positioned Tok)) (k : Nat)
     (hin : ∀ t ∈ input, t.val ≠ .EOF) (hlen : 2 ^ k < input.length) : parse input k = none := by
   unfold parse
@@ -3655,7 +3668,8 @@ theorem parse_eq_none_of_no_eof (input : List (Runtime.Positioned Tok)) (k : Nat
   | Parsed r rest => exact absurd hp (dependent_ne_parsed_of_no_eof input k hin hlen r rest)
   | _ => rfl
 
-/-- A prefix of lexed tokens with no `EOF`, padded with copies of its first token. -/
+/-- A token list `t0 :: ts` with no `EOF`, padded with `2^k + 1` copies of `t0`, has no
+    `EOF` and is longer than `2^k`. -/
 theorem no_eof_pad (t0 : Runtime.Positioned Tok) (ts : List (Runtime.Positioned Tok))
     (hts : ∀ t ∈ t0 :: ts, t.val ≠ .EOF) (k : Nat) :
     (∀ t ∈ t0 :: ts ++ List.replicate (2 ^ k + 1) t0, t.val ≠ .EOF) ∧
@@ -3741,7 +3755,8 @@ theorem runStream_ne_ok_of_tokenize_error (s : String) (k : Nat) (e : Lexer.LexE
           exact dependent_ne_parsed_of_no_eof _ k hin hlen value stream hdep
 
 /-- **End to end.** If `parseStr` accepts `s` with value `p`, then `tokenize` lexes `s` to
-    `ts`, and `ts` starts with the word of a parse tree whose value is `p`. -/
+    `ts`, and the EOF-padded stream of `ts` (`toStream ts`) starts with the word of a parse
+    tree whose value is `p`. -/
 theorem parseStr_sound_tokenize (s : String) (k : Nat) (p : Program)
     (accepted : AsmParser.parseStr s k = some p) :
     ∃ ts, AsmLexer.tokenize s = .ok ts ∧
@@ -3757,8 +3772,8 @@ theorem parseStr_sound_tokenize (s : String) (k : Nat) (p : Program)
 
 /-- **End to end, with the lexer specification.** If `parseStr` accepts `s` with value `p`,
     then `s` has a maximal-munch tokenization (`Lexer.Tokenization`), the spec tokenizer
-    returns the token values of `ts = tokenize s`, and `ts` starts with the word of a parse
-    tree whose value is `p`. -/
+    returns the token values of `ts = tokenize s`, and the EOF-padded stream of `ts`
+    (`toStream ts`) starts with the word of a parse tree whose value is `p`. -/
 theorem parseStr_sound_tokenization (s : String) (k : Nat) (p : Program)
     (accepted : AsmParser.parseStr s k = some p) :
     ∃ ts, AsmLexer.tokenize s = .ok ts ∧ Lexer.Tokenization AsmLexer.rules0 s.toList ∧
@@ -3773,7 +3788,8 @@ theorem parseStr_sound_tokenization (s : String) (k : Nat) (p : Program)
 
 /-- **`tokenize` then `parse`.** If `tokenize` lexes `s` to `ts` and `parse` accepts `ts` with
     value `p`, then `s` has a maximal-munch tokenization, the spec tokenizer returns the token
-    values of `ts`, and `ts` starts with the word of a parse tree whose value is `p`. -/
+    values of `ts`, and the EOF-padded stream of `ts` (`toStream ts`) starts with the word of
+    a parse tree whose value is `p`. -/
 theorem tokenize_parse_sound (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok)) (p : Program)
     (h : AsmLexer.tokenize s = .ok ts) (accepted : AsmParser.parse ts k = some p) :
     Lexer.Tokenization AsmLexer.rules0 s.toList ∧ Lexer.tokenize AsmLexer.lexer s = .ok (ts.map (·.val)) ∧
@@ -3784,8 +3800,8 @@ theorem tokenize_parse_sound (s : String) (k : Nat) (ts : List (Runtime.Position
   obtain ⟨htok, hspec⟩ := AsmLexer.tokenize_sound h
   exact ⟨htok, hspec, parser_sound ts k p accepted⟩
 
-/-- **Completeness.** If `tokenize` lexes `s` to `ts` and a parse tree of the start symbol
-    spans exactly `ts`, within the fuel, `parseStr` returns the tree's value. -/
+/-- **Completeness.** If `tokenize` lexes `s` to `ts` and a start parse tree has word
+    exactly `ts`, within the fuel, `parseStr` returns the tree's value. -/
 theorem parseStr_complete (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
     (h : AsmLexer.tokenize s = .ok ts) (tree : ParserStartTree ts)
     (fuel : Grammar.ptSize tree ≤ 2 ^ k) :
@@ -3816,8 +3832,8 @@ theorem parseStr_unambiguous (s : String) {ts₁ ts₂ : List (Runtime.Positione
   exact ⟨rfl, (parser_unambiguous tree₁ tree₂).2⟩
 
 /-- **Completeness over positioned tokens.** If `ts` is the positioned tokenization of `s`
-    (`AsmLexer.Lexes`) and a parse tree of the start symbol spans exactly `ts`, within the fuel,
-    `parseStr` returns the tree's value. -/
+    (`AsmLexer.Lexes`) and a start parse tree has word exactly `ts`, within the fuel, `parseStr`
+    returns the tree's value. -/
 theorem parseStr_complete_lexes (s : String) (k : Nat) (ts : List (Runtime.Positioned Tok))
     (h : AsmLexer.Lexes s ts) (tree : ParserStartTree ts) (fuel : Grammar.ptSize tree ≤ 2 ^ k) :
     AsmParser.parseStr s k = some (SpanGrammar.ptSem ⟨0⟩ tree) :=
@@ -3839,17 +3855,17 @@ theorem parseStr_unambiguous_lexes (s : String) {ts₁ ts₂ : List (Runtime.Pos
     `s` (`AsmLexer.Lexes`), every leaf's span is `[a, b)` for positions `a ≤ b` of `s`, and a rule's
     action emits the leaf's token from the lexeme `s.extract a b` (or the leaf is the
     end-of-input token at the end of `s`). Every inner node's span is `[a, b)` for positions
-    `a ≤ b` of `s`; `b` is the end of the lexeme of the node's last token, and `a` is the start
-    of the lexeme of its first token or, when its word is empty or its leftmost children
-    derive the empty word, the end of the token before it (`Lexer.AllNodeText`). -/
+    `a ≤ b` of `s`, where `b` is the end of the node's word (the end `pe` of the token before
+    the node when the word is empty) and `a` is `pe` or the start of the first token of the
+    word (`Lexer.AllNodeText`). The theorem does not state which of the two `a` is. -/
 theorem parseStr_node_spans (s : String) (ts : List (Runtime.Positioned Tok)) (h : AsmLexer.Lexes s ts)
     (tree : ParserStartTree ts) :
     Lexer.AllNodeText (Lexer.modeAct AsmLexer.lexer AsmLexer.lexer.start) AsmLexer.lexer.eofToken s ⟨0⟩ tree :=
   Lexer.PosLexing.allNodeText h tree
 
 /-- **End to end over positioned tokens.** If `parseStr` accepts `s` with value `p`, then
-    `s` has a positioned tokenization `ts` (`AsmLexer.Lexes`), and `ts` starts with the word of a
-    parse tree whose value is `p`. -/
+    `s` has a positioned tokenization `ts` (`AsmLexer.Lexes`), and the EOF-padded stream of `ts`
+    (`toStream ts`) starts with the word of a parse tree whose value is `p`. -/
 theorem parseStr_sound_lexes (s : String) (k : Nat) (p : Program)
     (accepted : AsmParser.parseStr s k = some p) :
     ∃ ts, AsmLexer.Lexes s ts ∧

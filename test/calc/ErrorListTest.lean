@@ -23,6 +23,10 @@ Run with:  `lake env lean test/calc/ErrorListTest.lean`
 -/
 public import LeanParserGenerator.Emit.ErrorList
 public import LeanParserGenerator.Frontend.File
+-- `#guard` evaluates at the meta phase, so the frontend and the enumerator are also
+-- `meta`-imported.
+meta import LeanParserGenerator.Emit.ErrorList
+meta import LeanParserGenerator.Frontend.File
 
 
 public section
@@ -55,7 +59,7 @@ def tinyErrorStates : Array ErrorState :=
 -- The initial state (0) expects `A` and nothing has an empty expected set here.
 #guard tinyErrorStates.any (fun es => es.state == 0 && es.expected.contains "A")
 
--- Every listed error state genuinely rejects at least one terminal and accepts
+-- Every listed error state rejects at least one terminal and accepts
 -- at least one (a well-formed `.messages` template entry).
 #guard tinyErrorStates.all (fun es => es.rejecting.size > 0 && es.expected.size > 0)
 

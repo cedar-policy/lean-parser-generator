@@ -12,8 +12,8 @@ decimal/hex/binary/real literals with leading `-`, identifiers, tensor reference
 index expressions (`src[%g0, %g1 + 1]`), and register sets (`{%v0, %v1}`). In large
 files the `.code` section holds almost every token.
 
-The grammar is 232 lines: 41 terminals (14 carry a `String` or `Nat`), 32 nonterminals
-after macro expansion, 95 productions, 164 LR states, no conflict. Both backends are
+The grammar is 233 lines: 41 terminals (14 carry a `String` or `Nat`), 41 nonterminals
+after macro expansion, 104 productions, 172 LR states, no conflict. Both backends are
 generated from it: the Lean lexer, parser and `AsmVerified.lean`, and
 `rust/src/generated.rs`, whose `!!rust{…}` actions build the AST of `rust/src/ast.rs`.
 
@@ -115,7 +115,8 @@ with `N` = 10 at 1 MB and 3 at 10 and 100 MB. Inputs from `gen_large.py --seed 1
 | Rust | 100 MB | parse | 66.0 | 55.4 | 2.64 M | 2182 |
 | Rust | 100 MB | trace | 31.4 | 116.5 | 5.55 M | 2519 |
 
-The maximum LR stack depth is 26 on all three inputs (both backends run the same tables).
+The maximum LR stack depth was 26 on all three inputs when these rows were measured, before
+the left-recursive list macros (#18); it is 16 now (both backends run the same tables).
 
 Per-token cost is not flat from 1 to 10 MB for any phase that parses (Lean +15% to
 +17%, Rust +29% to +40%); only the Rust lexer is flat. I think the 1 MB working set fits
@@ -136,7 +137,7 @@ lex-only peak is 2867 MiB of the 2902 MiB lex+parse peak, and lexing takes 163 o
 ### Pull-based API
 
 Same host and inputs, `BENCH_ITERS=3`, all processes on core 30. "slice, HEAD" is the
-driver and generated parser of commit 46d96d4, before the pull-based API; "slice, now" is
+driver and generated parser before the pull-based API (a commit of #17, before it was squashed); "slice, now" is
 `tokenize`, `parse` and `parse_values` as they are now (wrappers over the pull-based
 functions); "stream" is `BENCH_STREAM=1`. Each row is the median of 5 processes, run
 interleaved (one process of each row in turn, 5 rounds). The spread is (max − min) /
@@ -177,14 +178,15 @@ one, which parses tokens made before the timer (+3.7% at 10 MB, −2.4% at 100 M
 lexing on the fly costs about what reading the token vector costs; its peak RSS is the
 source. Streaming lex-only
 is faster than the slice version because it writes no vector. The maximum LR stack depth
-is 26 in every row.
+was 26 in every row (16 since #18).
 
 ### Lean: lexer action table and `parseStr`
 
 Same host and inputs, `BENCH_ITERS` = 10 at 1 MB and 3 at 10 and 100 MB, all processes
 on core 30, 5 rounds run interleaved as above; each row is the median of 5 processes and
-the spread is (max − min) / median of ns/token. "list, HEAD" is `asm-bench` of commit
-49afb69, before the generated lexer read its actions from `fastActs`; "list, now" is
+the spread is (max − min) / median of ns/token. "list, HEAD" is `asm-bench` at a commit
+of #17 (before it was squashed) from before the generated lexer read its actions from
+`fastActs`; "list, now" is
 `tokenize` and `parse` as they are now; "stream" is `BENCH_STREAM=1` (`parseStr`).
 The Lean rows of the table above were measured before `fastActs` and agree with "list,
 HEAD" within 5%.
@@ -336,7 +338,7 @@ also keeps the `VecDeque` and each entry's value on the value stack until the en
 
 `docs/DESIGN.md` (§13, "Abandoned") rejected a left-recursive rewrite of the list rules:
 about 3% slower on the Cedar corpus and about 2% faster on a synthetic 2000-element list,
-and it says deep right recursion costs memory, not time. On this fixture's list of
+and it said deep right recursion costs memory, not time. On this fixture's list of
 4.76 M entries, right recursion costs both: 6–8% of the Lean time and 21–24% of the Rust time
 (lex+parse and parse only), on top of the memory.
 

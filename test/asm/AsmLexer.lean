@@ -513,8 +513,9 @@ theorem AsmLexer.textIndep0 : ∀ r, AsmLexer.cflat.needsText 0 r = false →
   Lexer.FastActs.textIndep_of_forall₂ AsmLexer.fastActs (AsmLexer.cflat.textDep.getD 0 #[]) 0
     (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun Lexer.Forall₂.nil))))))))))))))))))))))))))))))))))))))))))))
 
-/-- A successful `tokenize` is a maximal-munch tokenization of the input, and the spec
-    tokenizer `Lexer.tokenize` returns the same token values. -/
+/-- If `tokenize` succeeds with `ts`, the input has a maximal-munch tokenization
+    (`Lexer.Tokenization`), and the spec tokenizer `Lexer.tokenize` returns the token values
+    of `ts`. -/
 theorem AsmLexer.tokenize_sound {input : String} {ts : List (Runtime.Positioned Tok)}
     (h : AsmLexer.tokenize input = .ok ts) :
     Lexer.Tokenization AsmLexer.rules0 input.toList ∧

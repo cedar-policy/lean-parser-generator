@@ -72,9 +72,9 @@ private def rootPrimary (expression : Expr) : Option Primary := do
 private def tokenizerParity : Bool :=
   match CedarLexer.tokenize
       "permit ?principal ?resource ?other foo 123 \"a\\\"b\" == != <= >= :: =" with
-  | .ok tokens => tokens ==
+  | .ok tokens => tokens.map (·.val) ==
       [.PERMIT, .PRINCIPAL_SLOT, .RESOURCE_SLOT, .OTHER_SLOT "?other",
-        .IDENTIFIER "foo", .NUMBER 123, .STRINGLIT "a\\\"b", .EQ, .NEQ, .LEQ,
+        .IDENTIFIER ⟨"foo", by decide⟩, .NUMBER 123, .STRINGLIT "a\\\"b", .EQ, .NEQ, .LEQ,
         .GEQ, .COLONCOLON, .SINGLE_EQ, .EOF]
   | .error _ => false
 
@@ -82,14 +82,14 @@ example : tokenizerParity = true := by native_decide
 
 private def commentParity : Bool :=
   match CedarLexer.tokenize "// comment\r\ntrue" with
-  | .ok tokens => tokens == [.TRUE, .EOF]
+  | .ok tokens => tokens.map (·.val) == [.TRUE, .EOF]
   | .error _ => false
 
 example : commentParity = true := by native_decide
 
 private def multilineStringParity : Bool :=
   match CedarLexer.tokenize "\"line one\nline two\"" with
-  | .ok tokens => tokens == [.STRINGLIT "line one\nline two", .EOF]
+  | .ok tokens => tokens.map (·.val) == [.STRINGLIT "line one\nline two", .EOF]
   | .error _ => false
 
 example : multilineStringParity = true := by native_decide

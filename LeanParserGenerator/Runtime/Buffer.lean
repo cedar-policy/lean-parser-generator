@@ -18,7 +18,7 @@ module
 /-
 The input token stream, abstracted behind a type class so the interpreter
 observes the input only through sequential `head`/`tail` (see docs/DESIGN.md
-§5.4). This is the `buffer` of §2.4 in Validating LR(1) Parsers, generalized
+§4.3). This is the `buffer` of §2.4 in Validating LR(1) Parsers, generalized
 from a concrete coinductive stream to any instance of the class.
 
   * The interpreter and all correctness theorems are stated over an arbitrary

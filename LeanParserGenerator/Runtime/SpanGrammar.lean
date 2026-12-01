@@ -301,9 +301,10 @@ theorem ptlSpans_listEnd (pe : Pos) : {heads : List Sym} → {word : List (Posit
 end
 
 mutual
-/-- **A node's span starts at its first token or at `pe`.** When its word is empty the
-    span starts at `pe`. Otherwise it starts at the start of the first token of its word,
-    or, when the leftmost children of the node derive the empty word, at `pe`. -/
+/-- **A node's span starts at its first token or at `pe`.** The span starts at `pe`, or the
+    word is nonempty and the span starts at the start of its first token. (`ptSpan` takes
+    `pe` when the word is empty or the leftmost children derive the empty word; the theorem
+    does not state which case applies.) -/
 theorem ptSpan_startPos (pe : Pos) : {head : Sym} → {word : List (Positioned SG.Tok)} →
     (t : ParseTree head word) →
       (ptSpan pe t).startPos = pe ∨ (∃ tok rest, word = tok :: rest ∧ (ptSpan pe t).startPos = tok.span.startPos)
@@ -375,8 +376,9 @@ end
 mutual
 /-- **Every node's span is the span of its word.** In every tree, each node's span ends at
     the end of its last token (at the end `pe` of the token before it, when its word is
-    empty), and starts at the start of its first token, or at `pe` when its word is empty or
-    its leftmost children derive the empty word (the Rust convention). -/
+    empty), and starts at `pe` or at the start of its first token (`SpanFacts`). The parser
+    takes `pe` when the word is empty or the leftmost children derive the empty word (the
+    Rust convention); `SpanFacts` does not state which case applies. -/
 theorem allSpanFacts (pe : Pos) : {head : Sym} → {word : List (Positioned SG.Tok)} →
     (t : ParseTree head word) → AllSpanFacts pe t
   | _, _, .terminal tok => by

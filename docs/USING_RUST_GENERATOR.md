@@ -231,10 +231,10 @@ return. One thing differs: the Rust actions of `parse_values_str` run on the tok
 before the first error, lex or parse, where `tokenize` followed by `parse_values` runs no
 action when the input has a lex error. Actions with side effects see that prefix.
 
-On the 100 MB `asm` input, `parse_values_str` takes 76.7 ns/token against 83.4 for
-`tokenize` followed by `parse_values`, with a peak RSS of 1347 MiB against 2182 MiB,
-and `parse_str` with a counting sink peaks at 98 MiB (the source) against 2519 MiB for
-`parse` with its token and node vectors; `test/asm/README.md` has the numbers.
+On the 100 MB `asm` input, `parse_values_str` takes 73.3 ns/token against 81.9 for
+`tokenize` followed by `parse_values`, with a peak RSS of 1364 MiB against 2199 MiB,
+and `parse_str` with a counting sink peaks at 98 MiB (the source) against 1796 MiB for
+`parse` with its token and node vectors over a slice (measured after #18); `test/asm/README.md` has the numbers.
 
 ### The lexer
 
@@ -323,7 +323,8 @@ The generator pastes each Rust action into the reduction of its production, as t
 block that must evaluate to the rule's Rust type. It does not read the text, so any Rust
 works: statements before the final expression, calls into your own modules, closures. It
 is your job to keep the Rust action doing what the Lean one does; nothing checks it,
-and the theorems about the parser are about the parse tree, which does not depend on either.
+and the Lean theorems relate the Lean value to the Lean actions over the parse tree;
+nothing relates the Rust value to either.
 
 What is in scope in the body:
 

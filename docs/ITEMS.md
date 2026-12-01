@@ -1,7 +1,7 @@
 # Item streaming for list-shaped grammars (design draft)
 
-Status: draft for discussion, nothing implemented. Option E of `next.md` (sub-entry points
-that define items). The goal is higher throughput and bounded memory on inputs that are
+Status: draft for discussion, nothing implemented. The idea is sub-entry points that
+define items. The goal is higher throughput and bounded memory on inputs that are
 mostly one long list, such as the `.code` section of `test/asm`, and a design that also
 allows parsing one list in parallel chunks (§7).
 
@@ -45,7 +45,7 @@ On `asm.lig` (computed from `ACTION` and `GOTO` in `rust/src/generated.rs`): `co
 `section ::= D_CODE code` (production 12) on the section directives and EOF. No other
 state shifts any of these four terminals. Section 7 uses that.
 
-With right recursion (`list(X)`, `L ::= I L | ε`) there is no loop state: the stack grows
+With a right-recursive rule (`L ::= I L | ε`, which `list(X)` was before #18) there is no loop state: the stack grows
 by one cell per item and the `L` reductions run at the end of the list, last item first.
 
 ## 3. Proposal
@@ -83,7 +83,7 @@ eventually rejects. The final result tells the caller whether to discard them.
 
 I considered two other designs.
 
-- **Begin/end events with no enclosing value** (next.md's version). This changes the
+- **Begin/end events with no enclosing value** (an earlier draft). This changes the
   action interface, since `Section.code es` has no `es` to read. The hollow value keeps
   every `.lig` action as it is.
 - **Overridable fold actions**, where `L`'s cell holds a user accumulator updated by a
@@ -259,8 +259,9 @@ Plan, in stages. Each stage is useful without the next.
    `lenData`, `lhsData` and `defRedData` as `flat`, and differs only in `sem`. A generic
    lemma: two runs over tables that differ only in `sem` take the same steps and give
    the same `.reject s t`, `.timeout`, `.err`, or `.ok`. So `parseItems` accepts exactly
-   when `parseStr` does, and rejects at the same state and token. The existing
-   `run_erase` (spans only) is a special case.
+   when `parseStr` does, and rejects at the same state and token. `run_erase`, removed
+   when the specification gained spans (#20), was the special case of tables that differ
+   only in spans.
 2. **The stream is a writer run.** Define the writer table `fW` over `List Item × V`:
    production `p` concatenates the writers of its arguments, appends its items if it is
    an `L` production, and computes `semH p`. Generic theorem: `parseItems input init =

@@ -1293,8 +1293,9 @@ abbrev ParserStartTree (word : List grammarInst.Token) :=
   Grammar.ParseTree (G := grammarInst)
     (.NT (startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState))) word
 
-/-- **Soundness.** An accepted token list starts with the word of a parse tree whose value,
-    at the start of the input, is the result. -/
+/-- **Soundness.** If `parse` accepts `input`, the EOF-padded stream of `input`
+    (`toStream input`) starts with the word of a parse tree whose value, at the start of the
+    input, is the result. -/
 theorem parser_sound (input : List grammarInst.Token) (logNSteps : Nat)
     (semantic : Frontend.LigResult)
     (accepted : LigParser.parse input logNSteps = some semantic) :
@@ -1319,6 +1320,8 @@ theorem parser_sound (input : List grammarInst.Token) (logNSteps : Nat)
       refine ⟨word, tree, rest, inputEq, ?_⟩
       rw [← valueEq, semanticEq]
 
+/-- **Error freedom.** The executable parser's `run` never returns `.err` (the result of
+    inconsistent tables), on every token list and fuel. -/
 theorem parser_err_free (input : List grammarInst.Token) (logNSteps : Nat) :
     Runtime.Exec.ResultErrFree (LigParser.run input logNSteps) := by
   have related := parserRunRefines input logNSteps
@@ -1337,6 +1340,7 @@ theorem parser_err_free (input : List grammarInst.Token) (logNSteps : Nat) :
   | timeout => trivial
   | error message => exact dependentFree
 
+/-- `parser_err_free` as an inequality: `run` is not `.err message` for any `message`. -/
 theorem parser_ne_err (input : List grammarInst.Token) (logNSteps : Nat)
     (message : String) :
     LigParser.run input logNSteps ≠ .err message := by
@@ -1345,6 +1349,7 @@ theorem parser_ne_err (input : List grammarInst.Token) (logNSteps : Nat)
   rw [isError] at errorFree
   exact errorFree
 
+/-- The EOF-padded stream of `input` is `input` followed by the stream of `[]`. -/
 theorem toStream_eq_appList (input : List grammarInst.Token) :
     toStream input = Runtime.AppStream.appList input (toStream []) := by
   funext index

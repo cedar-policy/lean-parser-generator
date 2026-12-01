@@ -44,7 +44,7 @@ inductive State (InitState NonInitState : Type) where
   | Init : InitState → State InitState NonInitState
   | Ninit : NonInitState → State InitState NonInitState
 
-/-! `State I N` is an alphabet whenever `I` and `N` are (it is essentially `I ⊕ N`).
+/-! `State I N` is an alphabet whenever `I` and `N` are (it is isomorphic to `I ⊕ N`).
 The safety validator quantifies over all states (`Finite`), compares them
 (`singletonStatePred` uses `DecidableEq`), so we derive the full `Alphabet`
 stack here from the component alphabets. -/

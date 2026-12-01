@@ -19,7 +19,7 @@ public import LeanParserGenerator.Frontend.File
 public import LeanParserGenerator.Frontend.LigParse
 /-
 `test/lig/BootstrapAgreementTest.lean` — checks that the bootstrapped `.lig`
-frontend agrees with the hand-written one (DESIGN §15.4).
+frontend agrees with the hand-written one (DESIGN §15).
 
 For every `.lig` file in the repository (the fixtures plus the `.lig`
 grammar's own `lig.lig`), the hand-written `Frontend.parseLig` and the generated
@@ -62,8 +62,9 @@ private def norm : Except String Surface → String
 
 def ligFiles : List String := [
   "test/calc/calc.lig", "test/imp/imp.lig", "test/cedar/cedar.lig",
-  "test/cedarschema/CedarSchema.lig", "test/c99/c99.lig",
-  "test/rustactions/rustactions.lig", "test/asm/asm.lig",
+  "test/cedarschema/CedarSchema.lig", "test/cedarentities/CedarEntities.lig",
+  "test/c99/c99.lig", "test/rustactions/rustactions.lig", "test/asm/asm.lig",
+  "test/spanuse/SpanUse.lig",
   "LeanParserGenerator/Frontend/lig.lig" ]
 
 /-- A grammar around one rule, for the shapes of `!!rust{…}` that the fixtures do not cover. -/

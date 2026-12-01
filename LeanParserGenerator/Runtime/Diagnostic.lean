@@ -39,9 +39,11 @@ offending lookahead terminal. This module builds the Menhir-style layer on top:
 
 Like `Runtime.Exec` itself, this layer is **unverified** in the sense that it is
 not part of the trusted specification. It is, however, proved *consistent* with
-the verified engine: `diagnose_run_agrees` shows the accept/reject/timeout
-classification of `diagnose` is exactly that of the verified `Runtime.Exec.run`,
-so an error is only ever reported when `run` genuinely rejects.
+the executable engine: `diagnose_run_agrees` shows the accept/reject/timeout
+classification of `diagnose` is exactly that of the executable `Runtime.Exec.run`,
+which each `*Verified` module relates to the dependent parser (`parserRunRefines`;
+for `parse`, `parse_eq_dependent`), so an error is only ever reported when `run`
+rejects.
 -/
 public import LeanParserGenerator.Runtime.Exec
 public import LeanParserGenerator.Runtime.Span
@@ -196,12 +198,12 @@ def ParseError.format (e : ParseError) (terminalName : Nat → String)
       else "; expected one of: " ++ ", ".intercalate expected
     s!"syntax error at token {e.position}: unexpected {terminalName e.lookahead}{expectedStr} (in parser state {e.state})"
 
-/-! ### Consistency with the verified engine
+/-! ### Consistency with the executable engine
 
 The diagnostic runner reuses `step`, so its result agrees with `Runtime.Exec.run`
 by construction. We make that precise: erasing the extra remaining-input payload
 turns `parseFixD` back into `parseFix`, hence `runD` agrees with `run`. This
-guarantees a syntax error is reported exactly when the verified parser rejects. -/
+guarantees a syntax error is reported exactly when `run` rejects. -/
 
 theorem parseFixD_toResult (tbl : ExecTable V) :
     ∀ (stk : Stack V) (input : List (Nat × V)) (logN : Nat),
@@ -239,7 +241,7 @@ theorem runD_fst_eq_run (tbl : ExecTable V) (input : List (Nat × V)) (logN : Na
     have : parseFix tbl [] input logN = .inr p := by rw [← h, hD]; rfl
     rw [this]
 
-/-- `diagnose` classifies accept/reject/timeout exactly as the verified `run`:
+/-- `diagnose` classifies accept/reject/timeout exactly as the executable `run`:
     it yields `.ok`/`.error`/`.timeout`/`.internal` iff `run` yields
     `.ok`/`.reject`/`.timeout`/`.err`. In particular a `ParseError` is produced
     precisely when `run` rejects. -/

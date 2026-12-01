@@ -108,7 +108,7 @@ def initializeResult : Json :=
     ]),
     ("serverInfo", Json.mkObj [
       ("name", Json.str "lig-language-server"),
-      ("version", Json.str "0.1.0")
+      ("version", Json.str "0.1.0-alpha.1")
     ])
   ]
 

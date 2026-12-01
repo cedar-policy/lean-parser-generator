@@ -287,8 +287,9 @@ theorem CedarSchemaLexer.textIndep0 : ∀ r, CedarSchemaLexer.cflat.needsText 0 
   Lexer.FastActs.textIndep_of_forall₂ CedarSchemaLexer.fastActs (CedarSchemaLexer.cflat.textDep.getD 0 #[]) 0
     (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) Lexer.Forall₂.nil))))))))))))))))))))
 
-/-- A successful `tokenize` is a maximal-munch tokenization of the input, and the spec
-    tokenizer `Lexer.tokenize` returns the same token values. -/
+/-- If `tokenize` succeeds with `ts`, the input has a maximal-munch tokenization
+    (`Lexer.Tokenization`), and the spec tokenizer `Lexer.tokenize` returns the token values
+    of `ts`. -/
 theorem CedarSchemaLexer.tokenize_sound {input : String} {ts : List (Runtime.Positioned Tok)}
     (h : CedarSchemaLexer.tokenize input = .ok ts) :
     Lexer.Tokenization CedarSchemaLexer.rules0 input.toList ∧

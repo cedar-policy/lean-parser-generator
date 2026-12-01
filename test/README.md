@@ -12,15 +12,17 @@ CLI invocation. Generated modules are committed; do not edit them directly.
 | `cedarentities/CedarEntities.lig` | `cedarentities/CedarEntitiesVerified.lean` | `cedarentities/CedarEntitiesParser.lean` | `cedarentities/CedarEntitiesLexer.lean` |
 | `c99/c99.lig` | `c99/C99Verified.lean` | `c99/C99Parser.lean` | — (hand-written) |
 | `asm/asm.lig` | `asm/AsmVerified.lean` | `asm/AsmParser.lean` | `asm/AsmLexer.lean` |
+| `spanuse/SpanUse.lig` | `spanuse/SpanUseVerified.lean` | `spanuse/SpanUseParser.lean` | `spanuse/SpanUseLexer.lean` |
+| `rustactions/rustactions.lig` | `rustactions/RustactionsVerified.lean` | `rustactions/RustactionsParser.lean` | `rustactions/RustactionsLexer.lean` |
 
 ```sh
 lake build parsers         # regenerate parser + lexer modules for stale non-heavy fixtures
 lake build heavyParsers    # regenerate the heavy fixtures (c99)
 lake build Generated       # compile executable artifacts
-lake build VerifiedSmoke   # compile verified smoke tests (calc, asm; default)
+lake build VerifiedSmoke   # compile verified smoke tests (calc, asm, spanuse; default)
 lake build VerifiedMid     # compile + CACHE non-heavy verified + roundtrip proofs
 lake build VerifiedHeavy   # compile + CACHE the heavy *Verified module (c99)
-lake build ParserTests     # calc/imp end-to-end + span/error-message/x_span tests
+lake build ParserTests     # calc/imp/cedar end-to-end, span/error-message/x_span, error-list tests
 lake build Asm             # asm fixture: AST, generated lexer and parser, dump (default)
 lake build asm-bench       # asm smoke test (--dump) and benchmark; see asm/README.md
 ```
@@ -61,18 +63,20 @@ Lake 5.0.0 has no `-j`; bound parallelism with `LAKE_NUM_JOBS` (e.g.
 
 The `parsers` target regenerates a fixture's modules when its grammar, the
 generator, or any output is newer/missing. Grammars with a `%lexer` block
-(`calc`, `cedar`, `cedarschema`, `cedarentities`, `asm`) generate a lexer
-module too, in the same invocation.
+(`calc`, `cedar`, `cedarschema`, `cedarentities`, `asm`, `spanuse`, `rustactions`)
+generate a lexer module too, in the same invocation.
 
 To proof-check the dependent specification (`*Verified`) modules, prefer the
-caching `lean_lib`s over `lake env lean test/<g>/<G>Verified.lean`. The six
-non-heavy specs are rooted in `VerifiedMid` (`asm/AsmVerified.lean`, 7 s, is in
-`VerifiedSmoke` instead), and the heavy one (c99) in
-`VerifiedHeavy` (reached through the `heavyParsers` regeneration target); both
-cache each `native_decide` certificate to `.olean`, so a rebuild after an unrelated
-change is a Lake trace no-op (~0.9 s for Cedar) instead of the full re-check the
-per-file `lake env lean` invocation pays every time (~230 s for Cedar). Neither is
-a default target — plain `lake build` stays cheap. `VerifiedHeavy` is memory-heavy:
+caching `lean_lib`s over `lake env lean test/<g>/<G>Verified.lean`. The non-heavy
+specs of calc, imp, cedar, cedarschema, cedarentities and rustactions are rooted in
+`VerifiedMid`, asm (7 s) and spanuse are in `VerifiedSmoke`, calc is in both, and the
+heavy one (c99) is in
+`VerifiedHeavy` (reached through the `heavyParsers` regeneration target). The libraries
+cache each checked module to `.olean`, so a rebuild after an unrelated change is a Lake
+trace no-op (~0.9 s for Cedar) instead of the full re-check that a per-file
+`lake env lean` invocation pays every time (about 17 s for Cedar on 16 cores).
+`VerifiedMid` and `VerifiedHeavy` are not default targets, so plain `lake build` stays
+cheap. `VerifiedHeavy` is memory-heavy:
 build it alone, one worker at a time (`LAKE_NUM_JOBS=1`). The `ParserTestFoo` and position/error-message tests
 are rooted in the `ParserTests` `lean_lib`, separate `#guard`-based behavior tests,
 not the proof modules.
@@ -80,7 +84,7 @@ not the proof modules.
 ## Lexers
 
 A grammar is in one of two regimes. Grammars with a `%lexer { … }` block
-(`calc`, `cedar`, `cedarschema`, `cedarentities`, `asm`) are in the
+(`calc`, `cedar`, `cedarschema`, `cedarentities`, `asm`, `spanuse`, `rustactions`) are in the
 **generated** regime: the
 CLI emits the token type and the tokenizer into the lexer module (e.g.
 `calc/CalcLexer.lean`), with the DFA tables validated offline by `native_decide`.
@@ -107,8 +111,8 @@ define `runStream`/`parseStr : String → …` with their theorems, and their
 corollaries (DESIGN §13), including completeness and unambiguity from the string
 (`parseStr_complete_lexing`, `parseStr_unambiguous`, `parseStr_*_lexes`,
 `parseStr_node_spans`). `PosLexerAgrees` is a theorem of every lexer module
-(`posLexerAgrees`), and the dependent specification has spans, so these theorems take no
-hypothesis. `spanuse`'s action reads `w_span`; `spanuse/SpanUseVerified.lean` is in
+(`posLexerAgrees`), and the dependent specification has spans, so no theorem takes a
+hypothesis about spans or the lexer. `spanuse`'s action reads `w_span`; `spanuse/SpanUseVerified.lean` is in
 `VerifiedSmoke`. `cedarschema` and `rustactions` do not opt in, and `imp` and `c99` have
 no `%lexer` block.
 
@@ -137,7 +141,7 @@ args, and parent lists allow an optional trailing comma, matching the RFC's
 addition), so the `Annotated` wrapper always carries an empty list. Pager
 construction is conflict-free; `cedarentities/CedarEntitiesParser.lean` and
 `CedarEntitiesVerified.lean` both build, and the verified module proof-checks
-(~7 s).
+(about 4 s).
 
 `test/cedarentities/corpus/` holds a positive/negative corpus:
 `corpus/positive/*.cedarentities` must parse and `corpus/negative/*.cedarentities`
@@ -184,7 +188,7 @@ Measured over 2000 iterations, per policy:
 |---|---|---|---|---|
 | Cedar `generated/` (22) | 185.3 µs | 143 µs | 66.8 µs/policy | ~2.2x vs `List Char` |
 
-This is the honest ceiling for the scan-representation lever: a profiler
+This is the limit of what changing the scan representation gives: a profiler
 decomposition attributes the remaining lex-only time to the flat scan (~72%), the
 `String.extract` lexeme (~11%), and per-token semantic actions (~18%, user code the
 generator cannot speed up). The flat table is `DFA.flatOfDFA` (untrusted); the

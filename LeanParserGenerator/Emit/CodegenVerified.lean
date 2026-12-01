@@ -361,27 +361,6 @@ def emitToken (s : Surface) (eofIdx : Nat) : EmitM (Array (TSyntax `command)) :=
 
 /-! ### Emitting the dependent `Automaton` instance -/
 
-/-- Emit an `Action` value for state `st` from the Pager tables. Either a
-    `Default_reduce` (when the state has a default reduction) or a `Lookahead`
-    function matching on the terminal index. Shift arms carry the `rfl` proof
-    `Symbol.T term = lastSymb' target`; reduce arms name the production; `Fail`
-    otherwise. -/
-def emitActionValue (tables : Tables) (numT' : Nat) (st : Nat) : String := Id.run do
-  match tables.defaultReduce.getD st none with
-  | some p => s!"Action.DefaultReduce ⟨{p}, of_decide_eq_true rfl⟩"
-  | none =>
-    let row := tables.action.getD st #[]
-    let mut arms : Array String := #[]
-    for t in [0:numT'] do
-      let arm := match row.getD t Act.error with
-        | .shift j => s!"LookaheadAction.Shift ⟨{j-1}, of_decide_eq_true rfl⟩ (by rfl)"
-        | .reduce p => s!"LookaheadAction.Reduce ⟨{p}, of_decide_eq_true rfl⟩"
-        | .error => "LookaheadAction.Fail"
-      arms := arms.push s!"      | ⟨{t}, _⟩ => {arm}"
-    let body := "fun term => match term with\n" ++ "\n".intercalate arms.toList
-      ++ "\n      | _ => LookaheadAction.Fail"
-    "Action.Lookahead (" ++ body ++ ")"
-
 /-- Number of bits needed to store every value in `0 … n`. -/
 def bitWidth (n : Nat) : Nat := Nat.log2 n + 1
 
@@ -820,8 +799,9 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
     "  Grammar.ParseTree (G := grammarInst)",
     "    (.NT (startNt' (⟨0, of_decide_eq_true rfl⟩ : InitState))) word",
     "",
-    "/-- **Soundness.** An accepted token list starts with the word of a parse tree whose value,",
-    "    at the start of the input, is the result. -/",
+    "/-- **Soundness.** If `parse` accepts `input`, the EOF-padded stream of `input`",
+    "    (`toStream input`) starts with the word of a parse tree whose value, at the start of the",
+    "    input, is the result. -/",
     "theorem parser_sound (input : List grammarInst.Token) (logNSteps : Nat)",
     s!"    (semantic : {nontermTy s s.ntNames realStart})",
     s!"    (accepted : {execModule}.parse input logNSteps = some semantic) :",
@@ -846,6 +826,8 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
     "      refine ⟨word, tree, rest, inputEq, ?_⟩",
     "      rw [← valueEq, semanticEq]",
     "",
+    "/-- **Error freedom.** The executable parser's `run` never returns `.err` (the result of",
+    "    inconsistent tables), on every token list and fuel. -/",
     "theorem parser_err_free (input : List grammarInst.Token) (logNSteps : Nat) :",
     s!"    Runtime.Exec.ResultErrFree ({execModule}.run input logNSteps) := by",
     "  have related := parserRunRefines input logNSteps",
@@ -864,6 +846,7 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
     "  | timeout => trivial",
     "  | error message => exact dependentFree",
     "",
+    "/-- `parser_err_free` as an inequality: `run` is not `.err message` for any `message`. -/",
     "theorem parser_ne_err (input : List grammarInst.Token) (logNSteps : Nat)",
     "    (message : String) :",
     s!"    {execModule}.run input logNSteps ≠ .err message := by",
@@ -872,6 +855,7 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
     "  rw [isError] at errorFree",
     "  exact errorFree",
     "",
+    "/-- The EOF-padded stream of `input` is `input` followed by the stream of `[]`. -/",
     "theorem toStream_eq_appList (input : List grammarInst.Token) :",
     "    toStream input = Runtime.AppStream.appList input (toStream []) := by",
     "  funext index",
@@ -1038,6 +1022,7 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     "",
     s!"theorem posLexerAgrees : PosLexerAgrees := {l}.posLexerAgrees",
     "",
+    "/-- When `tokenize` lexes `s` to `ts`, the positioned byte lexer `lexPos` returns `ts` too. -/",
     s!"theorem lexPos_eq_of_tokenize (s : String) (ts : {posToks}) (h : {l}.tokenize s = .ok ts) :",
     s!"    Lexer.lexPos {l}.cbyte s = .ok ts := by",
     "  have hagree := posLexerAgrees s",
@@ -1047,16 +1032,21 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     "  | error e => intro hc; simp [Except.toOption] at hc",
     "  | ok v => intro hc; simp [Except.toOption] at hc; rw [hc]",
     "",
+    "/-- When `tokenize` lexes `s` to `ts`, `parseStr` on `s` is `parse` on `ts`. -/",
     s!"theorem parseStr_eq (s : String) (k : Nat) (ts : {posToks})",
     s!"    (h : {l}.tokenize s = .ok ts) : {E}.parseStr s k = {E}.parse ts k := by",
     hp,
     s!"  exact {E}.parseStr_eq_lexPos s k ts hp",
     "",
+    "/-- When `tokenize` lexes `s` to `ts`, `parseStr` on `s` is the dependent `parse` on `ts`. -/",
     "theorem parseStr_eq_dependent (s : String)",
     s!"    (k : Nat) (ts : {posToks}) (h : {l}.tokenize s = .ok ts) :",
     s!"    {E}.parseStr s k = parse ts k := by",
     "  rw [parseStr_eq s k ts h, parse_eq_dependent]",
     "",
+    "/-- **Soundness of `parseStr`.** When `tokenize` lexes `s` to `ts` and `parseStr` accepts `s`",
+    "    with value `p`, the EOF-padded stream of `ts` (`toStream ts`) starts with the word of a",
+    "    parse tree whose value is `p`. -/",
     "theorem parseStr_sound (s : String)",
     s!"    (k : Nat) (ts : {posToks}) (h : {l}.tokenize s = .ok ts) (p : {startTy})",
     s!"    (accepted : {E}.parseStr s k = some p) :",
@@ -1091,6 +1081,7 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     s!"      Symbol.T (⟨{eofIdx}, of_decide_eq_true rfl⟩ : Terminal) ∈ prodRhsRev' p := by",
     "  native_decide",
     "",
+    s!"/-- Only the `{eof}` token has the terminal of the end marker `$`. -/",
     s!"theorem tokenTerm_eq_end (t : {tokenType})",
     s!"    (h : tokenTerm' t = (⟨{eofIdx}, of_decide_eq_true rfl⟩ : Terminal)) : t = .{eof} := by",
     "  cases t <;> first | rfl | exact absurd (congrArg Fin.val h) (Nat.ne_of_beq_eq_false rfl)",
@@ -1107,6 +1098,7 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     s!"    startProds_end input ⟨.{eof}, Runtime.Span.dummy⟩ rfl",
     "    (fun t ht he => hin t ht (tokenTerm_eq_end t.val he)) k hlen r rest",
     "",
+    s!"/-- `dependent_ne_parsed_of_no_eof` for the dependent `parse`: it returns `none`. -/",
     s!"theorem parse_eq_none_of_no_eof (input : {posToks}) (k : Nat)",
     s!"    (hin : ∀ t ∈ input, t.val ≠ .{eof}) (hlen : 2 ^ k < input.length) : parse input k = none := by",
     "  unfold parse",
@@ -1115,7 +1107,8 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     "  | Parsed r rest => exact absurd hp (dependent_ne_parsed_of_no_eof input k hin hlen r rest)",
     "  | _ => rfl",
     "",
-    s!"/-- A prefix of lexed tokens with no `{eof}`, padded with copies of its first token. -/",
+    s!"/-- A token list `t0 :: ts` with no `{eof}`, padded with `2^k + 1` copies of `t0`, has no",
+    s!"    `{eof}` and is longer than `2^k`. -/",
     s!"theorem no_eof_pad (t0 : Runtime.Positioned {tokenType}) (ts : {posToks})",
     s!"    (hts : ∀ t ∈ t0 :: ts, t.val ≠ .{eof}) (k : Nat) :",
     s!"    (∀ t ∈ t0 :: ts ++ List.replicate (2 ^ k + 1) t0, t.val ≠ .{eof}) ∧",
@@ -1201,7 +1194,8 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     "          exact dependent_ne_parsed_of_no_eof _ k hin hlen value stream hdep",
     "",
     "/-- **End to end.** If `parseStr` accepts `s` with value `p`, then `tokenize` lexes `s` to",
-    "    `ts`, and `ts` starts with the word of a parse tree whose value is `p`. -/",
+    "    `ts`, and the EOF-padded stream of `ts` (`toStream ts`) starts with the word of a parse",
+    "    tree whose value is `p`. -/",
     s!"theorem parseStr_sound_tokenize (s : String) (k : Nat) (p : {startTy})",
     s!"    (accepted : {E}.parseStr s k = some p) :",
     s!"    ∃ ts, {l}.tokenize s = .ok ts ∧",
@@ -1217,8 +1211,8 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     (if !tokSound then "" else "\n\n" ++ lines [
     "/-- **End to end, with the lexer specification.** If `parseStr` accepts `s` with value `p`,",
     "    then `s` has a maximal-munch tokenization (`Lexer.Tokenization`), the spec tokenizer",
-    "    returns the token values of `ts = tokenize s`, and `ts` starts with the word of a parse",
-    "    tree whose value is `p`. -/",
+    "    returns the token values of `ts = tokenize s`, and the EOF-padded stream of `ts`",
+    "    (`toStream ts`) starts with the word of a parse tree whose value is `p`. -/",
     s!"theorem parseStr_sound_tokenization (s : String) (k : Nat) (p : {startTy})",
     s!"    (accepted : {E}.parseStr s k = some p) :",
     s!"    ∃ ts, {l}.tokenize s = .ok ts ∧ Lexer.Tokenization {l}.rules0 s.toList ∧",
@@ -1233,7 +1227,8 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
   let tokParse := if !tokSound then "" else "\n\n" ++ lines [
     "/-- **`tokenize` then `parse`.** If `tokenize` lexes `s` to `ts` and `parse` accepts `ts` with",
     "    value `p`, then `s` has a maximal-munch tokenization, the spec tokenizer returns the token",
-    "    values of `ts`, and `ts` starts with the word of a parse tree whose value is `p`. -/",
+    "    values of `ts`, and the EOF-padded stream of `ts` (`toStream ts`) starts with the word of",
+    "    a parse tree whose value is `p`. -/",
     s!"theorem tokenize_parse_sound (s : String) (k : Nat) (ts : {posToks}) (p : {startTy})",
     s!"    (h : {l}.tokenize s = .ok ts) (accepted : {E}.parse ts k = some p) :",
     s!"    Lexer.Tokenization {l}.rules0 s.toList ∧ Lexer.tokenize {l}.lexer s = .ok (ts.map (·.val)) ∧",
@@ -1244,8 +1239,8 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     s!"  obtain ⟨htok, hspec⟩ := {l}.tokenize_sound h",
     "  exact ⟨htok, hspec, parser_sound ts k p accepted⟩",
     "",
-    "/-- **Completeness.** If `tokenize` lexes `s` to `ts` and a parse tree of the start symbol",
-    "    spans exactly `ts`, within the fuel, `parseStr` returns the tree's value. -/",
+    "/-- **Completeness.** If `tokenize` lexes `s` to `ts` and a start parse tree has word",
+    "    exactly `ts`, within the fuel, `parseStr` returns the tree's value. -/",
     s!"theorem parseStr_complete (s : String) (k : Nat) (ts : {posToks})",
     s!"    (h : {l}.tokenize s = .ok ts) (tree : ParserStartTree ts)",
     "    (fuel : Grammar.ptSize tree ≤ 2 ^ k) :",
@@ -1276,8 +1271,8 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     "  exact ⟨rfl, (parser_unambiguous tree₁ tree₂).2⟩",
     "",
     "/-- **Completeness over positioned tokens.** If `ts` is the positioned tokenization of `s`",
-    s!"    (`{l}.Lexes`) and a parse tree of the start symbol spans exactly `ts`, within the fuel,",
-    "    `parseStr` returns the tree's value. -/",
+    s!"    (`{l}.Lexes`) and a start parse tree has word exactly `ts`, within the fuel, `parseStr`",
+    "    returns the tree's value. -/",
     s!"theorem parseStr_complete_lexes (s : String) (k : Nat) (ts : {posToks})",
     s!"    (h : {l}.Lexes s ts) (tree : ParserStartTree ts) (fuel : Grammar.ptSize tree ≤ 2 ^ k) :",
     s!"    {E}.parseStr s k = some (SpanGrammar.ptSem ⟨0⟩ tree) :=",
@@ -1299,9 +1294,9 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     s!"    `s` (`{l}.Lexes`), every leaf's span is `[a, b)` for positions `a ≤ b` of `s`, and a rule's",
     "    action emits the leaf's token from the lexeme `s.extract a b` (or the leaf is the",
     "    end-of-input token at the end of `s`). Every inner node's span is `[a, b)` for positions",
-    "    `a ≤ b` of `s`; `b` is the end of the lexeme of the node's last token, and `a` is the start",
-    "    of the lexeme of its first token or, when its word is empty or its leftmost children",
-    "    derive the empty word, the end of the token before it (`Lexer.AllNodeText`). -/",
+    "    `a ≤ b` of `s`, where `b` is the end of the node's word (the end `pe` of the token before",
+    "    the node when the word is empty) and `a` is `pe` or the start of the first token of the",
+    "    word (`Lexer.AllNodeText`). The theorem does not state which of the two `a` is. -/",
     s!"theorem parseStr_node_spans (s : String) (ts : {posToks}) (h : {l}.Lexes s ts)",
     "    (tree : ParserStartTree ts) :",
     s!"    Lexer.AllNodeText (Lexer.modeAct {l}.lexer {l}.lexer.start) {l}.lexer.eofToken s ⟨0⟩ tree :=",
@@ -1309,8 +1304,8 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
   let eofC := eofCtor.getD "EOF"
   let lexesSound := if tokSound && eofCtor.isSome then "\n\n" ++ lines [
     "/-- **End to end over positioned tokens.** If `parseStr` accepts `s` with value `p`, then",
-    s!"    `s` has a positioned tokenization `ts` (`{l}.Lexes`), and `ts` starts with the word of a",
-    "    parse tree whose value is `p`. -/",
+    s!"    `s` has a positioned tokenization `ts` (`{l}.Lexes`), and the EOF-padded stream of `ts`",
+    "    (`toStream ts`) starts with the word of a parse tree whose value is `p`. -/",
     s!"theorem parseStr_sound_lexes (s : String) (k : Nat) (p : {startTy})",
     s!"    (accepted : {E}.parseStr s k = some p) :",
     s!"    ∃ ts, {l}.Lexes s ts ∧",

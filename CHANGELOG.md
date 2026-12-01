@@ -12,24 +12,34 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
   with an optional trailing `sep`, built as a left-recursive `Array` (`Vec` in Rust). It
   accepts what `separated_list` accepted before this release.
 - a streaming parser option, `%option parseStr`. When a `%lexer` block is also present,
- `<Base>Parser` also defines `parseStr : String → …`, which pulls one token at a time from the
+  `<Base>Parser` also defines `parseStr : String → …`, which pulls one token at a time from the
   byte lexer instead of building the token list. `<Base>Verified` relates `parseStr` to
   `tokenize`, `parse_eq_dependent` and `parser_sound`. The stream stops at the first error,
-  lex or parse.
+  lex or parse. `<Base>Parser` also defines `runStream` and proves `runStream_eq_runSrc`,
+  `runStream_eq_lexPos`, `runStream_eq_run`, `parseStr_eq_lexPos` and `parseStr_total`;
+  `<Base>Verified` adds `lexPos_eq_of_tokenize`, `parseStr_eq`, `parseStr_eq_dependent`,
+  `parseStr_sound` and `parseStr_of_tokenize_error`. Library: `Lexer.lexPos`
+  (`Lexer/ByteTokenize.lean`), `Runtime/ExecStream.lean`, `Lexer/BytePull.lean`,
+  `Lexer/StreamRun.lean`.
 - `PosLexerAgrees` (the positioned byte lexer `lexPos` and `tokenize` succeed on the same
   inputs with the same tokens and spans) is proved for every generated lexer, multi-mode
   lexers included: `<Base>Lexer.posLexerAgrees`, from a Boolean check over every Unicode
   scalar value, `<Base>Lexer.byteUnicodeValidated : Lexer.byteValidAll cbyte = true`
   (`native_decide`, 70 ms for Cedar). Library: `Lexer/ByteUnicode.lean`,
   `Lexer/ByteAgree.lean`.
-- End-to-end theorems in `<Base>Verified` for `%option parseStr`:
-  `parseStr_eq_none_of_tokenize_error` (lexing fails → `parseStr` is `none`),
-  `runStream_ne_ok_of_tokenize_error`, `parseStr_sound_tokenize`,
+- End-to-end theorems in `<Base>Verified` for `%option parseStr` and a `%eof` token
+  without a value: `parseStr_eq_none_of_tokenize_error` (lexing fails → `parseStr` is
+  `none`), `parseStr_eq_none_of_lexPos`, `runStream_ne_ok_of_tokenize_error`,
+  `parseStr_sound_tokenize`, the helpers `startProds_end` (`native_decide`: every start
+  production has `$` on its right-hand side), `tokenTerm_eq_end`,
+  `dependent_ne_parsed_of_no_eof`, `parse_eq_none_of_no_eof` and `no_eof_pad`,
   and, for a lexer with one mode whose rules all stay, `parseStr_sound_tokenization` (an
   accepted `parseStr s` comes with a maximal-munch `Lexer.Tokenization` of `s`, the spec
   tokenizer's tokens and a parse tree) and `tokenize_parse_sound` (the same for `tokenize`
-  then `parse`). Library: `Lexer/LexerSound.lean`, `Runtime/ParseEnd.lean`.
-- Lexer modules emit `noEofEmit` (no rule emits the `%eof` token) and, for one mode whose
+  then `parse`; this one needs no `%eof` condition). Library: `Lexer/LexerSound.lean`,
+  `Runtime/ParseEnd.lean`.
+- Lexer modules emit `noEofEmit` (no rule emits the `%eof` token) when the `%eof` token
+  carries no value, and, for one mode whose
   rules all stay, `stay0`, `textIndep0` and `tokenize_sound`.
 - Spans in the verified specification. `Runtime.SpanGrammar` (`Runtime/SpanGrammar.lean`):
   a grammar whose parse trees have positioned tokens and whose actions receive the spans
@@ -47,8 +57,8 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
   `lexPos_ok_iff`. Lexer modules (one mode, all rules stay): `tokenize_complete`,
   `Lexes`, `tokenize_iff_lexes`, `lexPos_iff_lexes`, `lexes_unique`. `<Base>Verified`:
   `parseStr_complete`, `parseStr_complete_lexing`, `parseStr_unambiguous`,
-  `parseStr_sound_lexes`, `parseStr_complete_lexes`, `parseStr_unambiguous_lexes`,
-  `parseStr_node_spans`.
+  `parseStr_complete_lexes`, `parseStr_unambiguous_lexes`, `parseStr_node_spans`, and,
+  with a valueless `%eof` token, `parseStr_sound_lexes`.
 - `spanuse.SpanUseVerified`, a grammar whose action reads a span, is in `VerifiedSmoke`.
 - Soundness over the whole input. `<Base>Verified` (with `%option parseStr`, a lexer with
   one mode whose rules all stay, and a valueless `%eof` token): `endMarker_last`
@@ -88,7 +98,7 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
   popped cells (`Nat → Stack V → List V → V`); generated parsers define
   `sem := Runtime.Exec.spanSem semV` with `semV : Nat → List Span → List V → V`.
   `StackOps` has a new field `endPos` with the law `endPos_eq`; generated stacks define
-  `Stk.endPos` and `Stk.withTop`. `Runtime.Refinement.ExecRefinement` is over a
+  `Stk.endPos`, `Stk.withTop` and `Stk.withTop_eq`. `Runtime.Refinement.ExecRefinement` is over a
   `SpanGrammar`, with the new fields `semV` and `sem_agrees`, and `semantic_agrees` takes a
   span list. `Runtime.Refinement.Values` is now `Runtime.SpanGrammar.Values`.
 - Breaking: parse-tree constructors of `%option roundtrip_parser` build trees over
@@ -113,18 +123,18 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
   `%lexerheader` definition when unfolding the helper alone fails, so a helper that calls
   another helper or branches on a `let` no longer makes the lexer fail to compile
   (`docs/LEXER.md`).
-
-- The list macros (`list`, `nonempty_list`, `separated_list`, `separated_nonempty_list`)
+- Breaking: the list macros (`list`, `nonempty_list`, `separated_list`, `separated_nonempty_list`)
   are left-recursive and produce an `Array` in Lean and a `Vec` in Rust, instead of a
   `List` and a `VecDeque`. Grammars whose actions take a macro list as a `List` need
   `.toList` (Lean) or `.into()` (Rust, to a `VecDeque`). The LR stack no longer grows with
   the length of a list.
-- `separated_list(sep, X)` no longer accepts a trailing separator (`a, b,`), as documented;
+- Breaking: `separated_list(sep, X)` no longer accepts a trailing separator (`a, b,`), as documented;
   it is `ε` or `separated_nonempty_list(sep, X)`. A grammar that relies on the trailing
   separator, for example one translated from BNFC's `separator`, uses
   `separated_list_trailing(sep, X)` instead.
 - Generated Lean lexers read their actions from a table, `fastActs`, with
-  `fastActs_agree` and `tokenize_eq_flat` proving the results unchanged. Lexing is
+  `fastActs_agree`, `fastActs_agree_byte` and `tokenize_eq_flat` proving the results
+  unchanged (library: `Lexer/FastAct.lean`). Lexing is
   11–15% faster on the benchmarks.
 
 ### Removed
@@ -141,6 +151,11 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
   checks every character. It is removed rather than deprecated because nothing depends on
   it and versions before 1.0 may change the generated module API. `Lexer.byteValidate`
   stays in the library.
+
+### Fixed
+
+- The language server reported `serverInfo.version` `0.1.0`; it now reports the tool
+  version, `0.1.0-alpha.1`.
 
 ### Experimental
 
