@@ -20,7 +20,7 @@ Finite, comparable index types: the foundation of the runtime core. Terminals,
 non-terminals, states and productions are all `Alphabet`s. The classes here are
 Mathlib-free and built on Lean's native `Ordering`/`DecidableEq`.
 
-Design decisions (see docs/DESIGN.md §5.1):
+Design decisions:
   * `Comparable` gives a `cmp` with antisymmetry and transitivity laws.
   * `Finite` provides an enumeration `all` with a completeness proof.
   * `Numbered` is the cheap way to build all of the above: a bijection with

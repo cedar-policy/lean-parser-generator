@@ -24,7 +24,7 @@ A rule has the form:
 | regex as text => action
 ```
 
-An action is either `skip` or a Lean expression producing a token. A regex can use quoted strings, character classes, sequencing, alternation, grouping, `*`, and `+`. For example:
+An action is either `skip` or a Lean expression producing a token. A regex can use quoted strings, character literals (`'c'`), character classes (`[…]`, `[^ …]`), `_` (any character), `ε` (the empty string), a `let`-bound name, sequencing, alternation `|`, grouping, and the postfix operators `*`, `+` and `?`. For example:
 
 ```text
 %tokentype Tok
@@ -127,7 +127,7 @@ The generated module does not state constructor coverage or synthesize reachabil
 
 A lexer module also emits `noEofEmit` (no rule emits the `%eof` token) when that token carries no value, and, for one mode whose rules all stay:
 
-- `tokenize_sound`: a successful `tokenize` is a maximal-munch `Lexer.Tokenization` of the input and the spec `Lexer.tokenize lexer` returns the same token values;
+- `tokenize_sound`: if `tokenize` succeeds with `ts`, the input has a maximal-munch tokenization (`Lexer.Tokenization`) and the spec `Lexer.tokenize lexer` returns the token values of `ts`;
 - `tokenize_complete`: if the input has a maximal-munch `Lexer.Lexing` with steps `steps` (each step a rule and a length, `Lexer/Lexing.lean`), `tokenize` succeeds and its token values are `Lexer.lexingTokens lexer lexer.start input.toList steps`. `Lexer.Lexing.unique` states that the steps are determined by the input;
 - `Lexes s ts`, the positioned tokenization of `s` (`Lexer.PosLexing`): each token's span `⟨p.offset, q.offset⟩` delimits its lexeme `s.extract p q`, the maximal-munch match at `p`; a rule whose action emits nothing (a skip) consumes the bytes between two tokens; the end-of-input token has the empty span at the end. `Lexer.PosLexing.spans_ordered` states that the spans lie in the input and that each ends at or before the next starts;
 - `tokenize_iff_lexes : tokenize s = .ok ts ↔ Lexes s ts`, `lexPos_iff_lexes` (the same for the byte lexer `lexPos`, through `posLexerAgrees`), and `lexes_unique`;

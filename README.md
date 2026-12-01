@@ -1,6 +1,6 @@
 # LeanParserGenerator: A Generator of Validated Parsers in Lean
 
-`lean-parser-generator` turns an LR(1) grammar, written in a `.lig` file, into a Lean parser. The grammar carries ordinary Lean semantic actions, so parsing can produce whatever value is useful to the application: an abstract syntax tree, a policy, a command, or simply a number.
+`lean-parser-generator` turns an LR(1) grammar, written in a `.lig` file, into a Lean parser. The grammar carries ordinary Lean semantic actions, so parsing can produce whatever value is useful to the application: an abstract syntax tree, a policy, a command, or a number.
 
 The generated parser is meant to be used as ordinary compiled Lean code. Alongside it, `lean-parser-generator` emits a dependent specification of the same grammar and a collection of certificates. Lean checks these certificates and proves that the parser agrees with the dependent specification. The LR(1) construction and the code generator are not trusted: if either produces a wrong table, Lean rejects the certificates.
 
@@ -121,7 +121,7 @@ The generator infers the outputs from the input path and writes them next to the
 | `%option compress_tables` | none | Write the executable parser's tables in a compact form. The tables hold the same values at runtime and the proofs are unchanged, but the generated source is smaller and compiles faster. See [`docs/DESIGN.md`](docs/DESIGN.md) §10. |
 | `%option gen_rust <path>` | file path, relative to the `.lig` file | Also write the Rust parser to `<path>`. Experimental. `--rust-out` overrides it. |
 | `%option roundtrip_lexer` | none | Also write `<Base>LexerRoundtrip.lean`. Experimental, see [`docs/ROUNDTRIP.md`](docs/ROUNDTRIP.md). |
-| `%option parseStr` | none | With a `%lexer` block, also emit `parseStr : String → …` in `<Base>Parser`, which lexes and parses in one pass without building the token list, and stops at the first lex or syntax error. `<Base>Verified` relates it to `tokenize`, `parse` and `parser_sound`, proves that it returns `none` when `tokenize` fails, and, for a single-mode lexer, connects an accepted `parseStr` to a maximal-munch tokenization of the input (`parseStr_sound_tokenization`). For a single-mode lexer it also proves completeness and unambiguity from the string (`parseStr_complete_lexing`, `parseStr_unambiguous`, and the positioned forms `parseStr_*_lexes`, in which each token's span delimits its lexeme). None of these takes a hypothesis. See [`docs/DESIGN.md`](docs/DESIGN.md) §6.1, §13. Ignored without a `%lexer` block and by the Rust backend. |
+| `%option parseStr` | none | With a `%lexer` block, also emit `parseStr : String → …` in `<Base>Parser`, which lexes and parses in one pass without building the token list, and stops at the first lex or syntax error. `<Base>Verified` relates it to `tokenize`, `parse` and `parser_sound`, and, when the `%eof` token carries no value, proves that it returns `none` when `tokenize` fails. For a lexer with one mode whose rules all stay, it proves completeness and unambiguity from the string (`parseStr_complete_lexing`, `parseStr_unambiguous`, and the positioned forms `parseStr_complete_lexes`, `parseStr_unambiguous_lexes`, in which each token's span delimits its lexeme) and `parseStr_node_spans`; if in addition the `%eof` token carries no value, it connects an accepted `parseStr` to a maximal-munch tokenization of the input (`parseStr_sound_tokenization`, `parseStr_sound_lexes`, `parseStr_sound_exact`). No theorem takes a hypothesis about spans or the lexer (no `hlex`, no `hspan`). See [`docs/DESIGN.md`](docs/DESIGN.md) §6.1, §13. Ignored without a `%lexer` block and by the Rust backend. |
 | `%option roundtrip_parser <function>` | Lean function name | Also write `<Base>ParserRoundtrip.lean`. Experimental. |
 | `%option roundtrip_format <function>` | Lean function name | Add `format`, `relex` and `fullRoundtrip` to the parser roundtrip module. Experimental. |
 
@@ -130,6 +130,7 @@ The generator infers the outputs from the input path and writes them next to the
 ```text
 leanparsergenerator [options] <input.lig>
 leanparsergenerator --print-grammar bnf|markdown <input.lig>
+leanparsergenerator --list-errors <input.lig>
 leanparsergenerator --rust-report [-v] <input.lig>
 leanparsergenerator --help | --version
 ```
@@ -141,6 +142,7 @@ leanparsergenerator --help | --version
 | `--rust-out <file>` | Also write the Rust parser to `<file>`. Overrides `%option gen_rust`. Experimental. |
 | `--only <output>` | Write only this output: `verified`, `parser`, `lexer`, or `rust`. Repeat the flag to select several. Roundtrip modules are written only without `--only`. |
 | `--print-grammar bnf\|markdown` | Print the grammar that the proofs are about. Writes no files. See [`docs/GUARANTEES.md`](docs/GUARANTEES.md). |
+| `--list-errors` | Print the parser states that can reject a token, as a template for per-state error messages. Writes no files. See [`docs/ERROR_MESSAGES.md`](docs/ERROR_MESSAGES.md). |
 | `--rust-report [-v]` | Report which semantic actions the Rust backend can emit. Writes no files. Experimental. |
 | `-h`, `--help`, `--version` | Show the usage text or the version. |
 
@@ -231,16 +233,16 @@ lexer builds the same list; when it has no real positions it wraps each token wi
 `Runtime.Positioned.dummy` (the zero-width `Span.dummy`).
 
 An action can refer to the span of any bound symbol. For a binder `x=sym`, the
-name `x_span : Runtime.Span` is in scope in the action body alongside `x`. So
-`add := l=expr p=PLUS r=expr { … }` may use `p_span` for the operator's span or
+name `x_span : Runtime.Span` is in scope in the action body alongside `x`. So in
+`expr :: Ast | l=expr p=PLUS r=atom { … }` the action may use `p_span` for the operator's span or
 `l_span`/`r_span` for the operands'. A production's own span runs from the start
 of its first symbol to the end of its last; an empty right-hand side gets the empty
 span at the end of the last token before it (byte 0 at the start of the input), as in
 the Rust backend. The verified specification has the same spans: its parse trees
 have positioned tokens, its actions receive the spans of their right-hand side, and
-the theorems hold for actions that read spans. An action that never mentions `_span` costs nothing—spans
-ride in the parser value but the binder is only introduced where it is named, and
-generated code does not warn about the ones you ignore.
+the theorems hold for actions that read spans. The parser computes every node's span, but
+an `x_span` binder is introduced only where the action names it, and generated code does
+not warn about the spans an action ignores.
 
 `parse` returns the start value only and drops its span. Line and column are
 not stored; they are computed from the source at render time. The generated
@@ -248,17 +250,18 @@ not stored; they are computed from the source at render time. The generated
 
 ```lean
 ExprParser.errorMessage tokens source
--- some "43:30: unexpected PLUS; expected one of: NUM, LPAR (in parser state 12)"
+-- on "1 + + 2": some "1:5: unexpected PLUS; expected one of: NUM (in parser state 4)"
 ```
 
 Passing the `source` string renders `line:col`; without it the location is the
 token index. `diagnose`/`diagnoseSpanned` return the structured error if you want
 to build your own message. This diagnostic layer is unverified, but proved
-consistent with the verified engine (`diagnose_run_agrees`); see
-[`docs/ERROR_MESSAGES.md`](docs/ERROR_MESSAGES.md). The parser theorem itself is
-unchanged: spans ride in the executable parser's value and are erased on the
-dependent side, so the soundness, completeness, and error-freedom results in
-[`docs/GUARANTEES.md`](docs/GUARANTEES.md) are exactly as before.
+consistent with the executable parser `Runtime.Exec.run` (`diagnose_run_agrees`), which
+each `*Verified` module relates to the dependent parser (`parserRunRefines`); see
+[`docs/ERROR_MESSAGES.md`](docs/ERROR_MESSAGES.md). The soundness, completeness and
+error-freedom theorems in [`docs/GUARANTEES.md`](docs/GUARANTEES.md) are stated on the
+same positioned tokens, and the values in their parse trees are computed from the real
+spans.
 
 ## Putting a generated parser in an existing project
 
@@ -323,7 +326,7 @@ This is an alpha release, version 0.1.0-alpha.1. Before 1.0, a minor version may
 
 [`docs/USING_RUST_GENERATOR.md`](docs/USING_RUST_GENERATOR.md) explains the experimental Rust backend (`%option gen_rust`, `--rust-out`): what it generates, how to call it, and how it differs from the Lean lexer and parser. [`docs/RUST_PARSER.md`](docs/RUST_PARSER.md) has its design and the decisions behind it.
 
-[`test/README.md`](test/README.md) lists the calculator, IMP, and Cedar fixtures, their generated modules, and the commands used to rebuild and test them.
+[`test/README.md`](test/README.md) lists the test fixtures (calculator, IMP, Cedar policies, schemas and entities, C99, asm, spanuse and rustactions), their generated modules, and the commands used to rebuild and test them.
 
 To build this repository and its default regression suites:
 

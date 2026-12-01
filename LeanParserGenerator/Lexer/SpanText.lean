@@ -17,16 +17,17 @@
 module
 /-
 The spans of a parse tree over a positioned tokenization, as text of the input
-(docs/DESIGN.md §6.2).
+(docs/DESIGN.md §4.4, §6.1).
 
 `SpanGrammar.allSpanFacts` relates each node's span to the tokens of its word, and
 `PosLexing` relates each token to its lexeme in the input `s`. This file combines the two.
 `AllNodeText act eof s pe t`: every leaf of `t` is a token with its lexeme in `s`
 (`TokenLexeme`), and every inner node's span delimits a substring of `s` (`SpanIn`) and
-satisfies `SpanFacts`. So the substring ends at the end of the lexeme of the node's last
-token, and starts at the start of the lexeme of its first token or, under the Rust
-convention, at the end `pe` of the token before the node (an empty word, or leftmost
-children that derive the empty word).
+satisfies `SpanFacts`. So the substring ends at the end of the node's word (at the end `pe`
+of the token before the node when the word is empty), and starts at `pe` or at the start of
+the lexeme of its first token. `SpanFacts` does not state which of the two applies; the
+parser takes `pe` for an empty word or leftmost children that derive the empty word (the
+Rust convention).
 
 `PosLexing.allNodeText`: every tree over a `PosLexing` of `s` from `p` has
 `AllNodeText … p.offset`.

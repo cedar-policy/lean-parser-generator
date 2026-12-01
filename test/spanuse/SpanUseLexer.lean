@@ -150,8 +150,9 @@ theorem SpanUseLexer.textIndep0 : ∀ r, SpanUseLexer.cflat.needsText 0 r = fals
   Lexer.FastActs.textIndep_of_forall₂ SpanUseLexer.fastActs (SpanUseLexer.cflat.textDep.getD 0 #[]) 0
     (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) Lexer.Forall₂.nil)))
 
-/-- A successful `tokenize` is a maximal-munch tokenization of the input, and the spec
-    tokenizer `Lexer.tokenize` returns the same token values. -/
+/-- If `tokenize` succeeds with `ts`, the input has a maximal-munch tokenization
+    (`Lexer.Tokenization`), and the spec tokenizer `Lexer.tokenize` returns the token values
+    of `ts`. -/
 theorem SpanUseLexer.tokenize_sound {input : String} {ts : List (Runtime.Positioned Tok)}
     (h : SpanUseLexer.tokenize input = .ok ts) :
     Lexer.Tokenization SpanUseLexer.rules0 input.toList ∧

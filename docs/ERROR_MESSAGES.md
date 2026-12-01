@@ -39,8 +39,10 @@ lookahead. The layer built on top lives in
   `line:col` from the offending token's span against the source string.
 
 This layer is *unverified* (like the executable engine), but it is proved
-**consistent** with the verified parser: `diagnose_run_agrees` shows `diagnose`
-classifies accept/reject/timeout exactly as the verified `Runtime.Exec.run`, so a
+**consistent** with the executable parser `Runtime.Exec.run`: `diagnose_run_agrees` shows
+`diagnose` classifies accept/reject/timeout exactly as `run`,
+which each `*Verified` module relates to the dependent parser (`parserRunRefines`; for
+`parse`, `parse_eq_dependent`), so a
 syntax error is reported exactly when the parser rejects the input.
 
 ## Using it from a generated parser
@@ -48,7 +50,7 @@ syntax error is reported exactly when the parser rejects the input.
 The engine runs at `VP := Span × V`: every token carries a source span (the
 generated lexer emits `List (Runtime.Positioned Tok)`, and a hand-written lexer
 wraps its tokens the same way — `Runtime.Span.dummy` when there are no real
-positions). Every generated parser module emits, alongside `parse` and `run`:
+positions). Every generated parser module emits, alongside `parse`:
 
 ```lean
 def terminalName (t : Nat) : String            -- readable terminal names
@@ -86,11 +88,11 @@ spanned variant, the offending `Span`) if you want to build your own message.
 ## Custom per-state messages
 
 To attach hand-written messages (Menhir's `.messages` step), first list the
-error states:
+error states with `leanparsergenerator --list-errors <input.lig>`. It writes no files.
+The library function behind it is `Emit.renderErrorList`
+(`LeanParserGenerator/Emit/ErrorList.lean`).
 
-```sh
-lake exe leanparsergenerator --list-errors grammar/Calc.lig
-```
+For `leanparsergenerator --list-errors test/calc/calc.lig` this prints:
 
 ```text
 # Syntax-error states for this grammar (9 state(s) can reject).
@@ -116,7 +118,9 @@ def messages : Nat → Option String
 - `test/calc/ErrorMessageTest.lean` — `terminalName`/`diagnose`/`diagnoseSpanned`/
   `errorMessage` behavior, the custom per-state message override, span-based
   `line:col` rendering, and agreement with `parse`.
+- `test/calc/ErrorListTest.lean` — the error-state enumerator (`Emit.errorStates`,
+  `Emit.renderErrorList`) on a one-rule grammar.
 - `Runtime/Diagnostic.lean` — the `diagnose_run_agrees` consistency theorem is
   checked whenever the module compiles.
 
-`ErrorMessageTest` is rooted in the `ParserTests` library: `lake build ParserTests`.
+`ErrorMessageTest` and `ErrorListTest` are rooted in the `ParserTests` library: `lake build ParserTests`.

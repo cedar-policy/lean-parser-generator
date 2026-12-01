@@ -67,7 +67,7 @@ declarations, and the EOF constructor must agree with `%eof`.
 
 ## 3. Choose a lexer regime
 
-There are two regimes, and no third.
+There are two regimes.
 
 **Generated (recommended).** Put a `%lexer { … }` block in the `.lig` (§4). The
 generator emits the token type and the tokenizer into `ExprLexer.lean`, and the
@@ -157,7 +157,8 @@ of the modules, and `--rust-out` writes the Rust parser. The exit code is 0 on
 success, 1 on any error, and 2 when Pager reports LR(1) conflicts (the files are
 still written). Generated files should not be edited manually.
 
-Application code normally imports the lexer and parser only:
+Application code (here `MyProject/App.lean`, the `App` root of the Lake target in
+§7) normally imports the lexer and parser only:
 
 ```lean
 import MyProject.Generated.ExprLexer
@@ -189,14 +190,14 @@ import MyProject.Generated.ExprVerified
 It exports theorems stated about `ExprParser` (the ones about `run` are about the
 internal function that `parse` is built on):
 
-- `parser_sound`: a successful `ExprParser.parse` result has an input-linked
-  `ParserStartTree` with the returned semantics;
+- `parser_sound`: a successful `ExprParser.parse` result has a `ParserStartTree`
+  over a prefix of the EOF-padded input, with the returned semantics;
 - `parser_err_free`: `ExprParser.run` satisfies `Runtime.Exec.ResultErrFree`;
 - `parser_ne_err`: `ExprParser.run` cannot equal `.err message`;
 - `parser_complete`: a supplied `ParserStartTree` is accepted whenever
   `Grammar.ptSize tree ≤ 2 ^ logNSteps`;
 - `parser_unambiguous`: two start parse trees for one token word have equal
-  semantics;
+  spans and semantics;
 - `parse_eq_dependent`: the parser equals the dependent specification parser at
   matching logarithmic fuel.
 
@@ -272,9 +273,9 @@ lean_lib MyProject where
 -- certificates. Keep it OFF the default path in its own non-default library so a
 -- plain `lake build` does not re-check the proofs, and so Lake caches each
 -- certificate to `.olean` — an unchanged `lake build MyProjectVerified` is then a
--- trace no-op instead of a full re-check. For large grammars (Cedar/C99-scale)
--- the difference is minutes-to-seconds; this repository's `VerifiedMid`/`VerifiedHeavy`
--- targets are the same pattern (DESIGN §10, §14).
+-- trace no-op instead of a full re-check. For Cedar the difference is about 20 s
+-- cold against 1 s cached; this repository's `VerifiedMid`/`VerifiedHeavy` targets
+-- are the same pattern (DESIGN §10, §14).
 lean_lib MyProjectVerified where
   roots := #[`MyProject.ExprAst, `MyProject.Generated.ExprLexer,
     `MyProject.Generated.ExprParser,

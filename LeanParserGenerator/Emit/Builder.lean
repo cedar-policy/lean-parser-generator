@@ -32,14 +32,6 @@ namespace Emit.Builder
 /-- A Lean string literal for `value` (`reprStr` gives a `"…"` with standard escapes). -/
 def strLit (value : String) : String := reprStr value
 
-/-- A `Nat` literal. -/
-def natLit (n : Nat) : String := toString n
-
-/-- An `Option Nat` literal (`none` / `some n`). -/
-def optNatLit : Option Nat → String
-  | none => "none"
-  | some n => s!"some {n}"
-
 /-- Join fragments with a single separator. -/
 def joinWith (sep : String) (parts : List String) : String := sep.intercalate parts
 
@@ -70,17 +62,6 @@ def publicizeImports (header : String) : String :=
       String.ofList ws ++ "public " ++ restStr
     else ln
   "\n".intercalate ((header.splitOn "\n").map rewrite)
-
-/-- A Lean array literal `#[a, b, c]` from already-rendered element strings. -/
-def arrayLit (elems : List String) : String := "#[" ++ commaSep elems ++ "]"
-
-/-- A `Nat` list literal `[1, 2, 3]`. -/
-def natListLit (l : List Nat) : String := listLit (l.map natLit)
-
-/-- A top-level array-table def: `def {name} : Array {ty} := #[{elems}]`. Used for
-    the flat action/goto/length tables. -/
-def arrayDef (name ty : String) (elems : List String) : String :=
-  s!"def {name} : Array {ty} := " ++ arrayLit elems
 
 /-- Names defined with `def` (or `abbrev`) in header text. -/
 def headerDefs (header : String) : List String :=

@@ -18,7 +18,7 @@ module
 public import LeanParserGenerator.Frontend.File
 /-
 Hand-written lexer for the `.lig` structural language, the escape hatch half of
-the bootstrap (DESIGN §15.4).
+the bootstrap (DESIGN §15).
 
 The `.lig` grammar-file language is context-free in its *structure* (the sequence
 of `%`-directives, the rule/alternative/element shape), but its leaves are

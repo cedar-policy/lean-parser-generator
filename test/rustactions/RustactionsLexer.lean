@@ -22,7 +22,7 @@ meta import LeanParserGenerator.Lexer.FlatTokenize
 meta import LeanParserGenerator.Lexer.ByteAgree
 
 
-public import rustactions.RustActionsAst
+public import rustactions.RustactionsAst
 open RustActions
 
 
@@ -259,8 +259,9 @@ theorem RustactionsLexer.textIndep0 : ∀ r, RustactionsLexer.cflat.needsText 0 
   Lexer.FastActs.textIndep_of_forall₂ RustactionsLexer.fastActs (RustactionsLexer.cflat.textDep.getD 0 #[]) 0
     (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons nofun Lexer.Forall₂.nil)))))))))))))))))))
 
-/-- A successful `tokenize` is a maximal-munch tokenization of the input, and the spec
-    tokenizer `Lexer.tokenize` returns the same token values. -/
+/-- If `tokenize` succeeds with `ts`, the input has a maximal-munch tokenization
+    (`Lexer.Tokenization`), and the spec tokenizer `Lexer.tokenize` returns the token values
+    of `ts`. -/
 theorem RustactionsLexer.tokenize_sound {input : String} {ts : List (Runtime.Positioned Tok)}
     (h : RustactionsLexer.tokenize input = .ok ts) :
     Lexer.Tokenization RustactionsLexer.rules0 input.toList ∧

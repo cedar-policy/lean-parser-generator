@@ -310,8 +310,9 @@ def generateLexerFrom (surface : Surface) (moduleName : String) :
     s!"    ∀ s, ({moduleName}.fastActs.get 0 r).toAct s = ({moduleName}.fastActs.get 0 r).toAct \"\" :=\n" ++
     s!"  Lexer.FastActs.textIndep_of_forall₂ {moduleName}.fastActs ({moduleName}.cflat.textDep.getD 0 #[]) 0\n" ++
     s!"    {textChain}\n\n" ++
-    s!"/-- A successful `tokenize` is a maximal-munch tokenization of the input, and the spec\n" ++
-    s!"    tokenizer `Lexer.tokenize` returns the same token values. -/\n" ++
+    s!"/-- If `tokenize` succeeds with `ts`, the input has a maximal-munch tokenization\n" ++
+    s!"    (`Lexer.Tokenization`), and the spec tokenizer `Lexer.tokenize` returns the token values\n" ++
+    s!"    of `ts`. -/\n" ++
     s!"theorem {moduleName}.tokenize_sound \{input : String} \{ts : List (Runtime.Positioned {tokTy})}\n" ++
     s!"    (h : {moduleName}.tokenize input = .ok ts) :\n" ++
     s!"    Lexer.Tokenization {moduleName}.rules0 input.toList ∧\n" ++

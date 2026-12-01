@@ -172,8 +172,9 @@ theorem CalcLexer.textIndep0 : ∀ r, CalcLexer.cflat.needsText 0 r = false →
   Lexer.FastActs.textIndep_of_forall₂ CalcLexer.fastActs (CalcLexer.cflat.textDep.getD 0 #[]) 0
     (Lexer.Forall₂.cons nofun (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) (Lexer.Forall₂.cons (fun _ _ => rfl) Lexer.Forall₂.nil)))))))
 
-/-- A successful `tokenize` is a maximal-munch tokenization of the input, and the spec
-    tokenizer `Lexer.tokenize` returns the same token values. -/
+/-- If `tokenize` succeeds with `ts`, the input has a maximal-munch tokenization
+    (`Lexer.Tokenization`), and the spec tokenizer `Lexer.tokenize` returns the token values
+    of `ts`. -/
 theorem CalcLexer.tokenize_sound {input : String} {ts : List (Runtime.Positioned Tok)}
     (h : CalcLexer.tokenize input = .ok ts) :
     Lexer.Tokenization CalcLexer.rules0 input.toList ∧

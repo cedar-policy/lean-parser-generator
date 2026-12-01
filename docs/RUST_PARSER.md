@@ -71,11 +71,11 @@ compile, the user changes it; the rustc error is in `generated.rs`, and each arm
 comment with the rule name and alternative number. How a user writes and calls them is in
 `docs/USING_RUST_GENERATOR.md`.
 
-The motivation is that the parsing theorems are stated on parse trees, so the proof that
-the Rust parser corresponds to the Lean one needs the two parsers to agree on the trace,
-and does not need their semantic values to agree. The values are the user's: the Lean and
-the Rust action of a production are separate pieces of code, and nothing checks that they
-build the same thing. A user who wants that can compare them on their own inputs.
+The motivation is that the parsing theorems relate the Lean value to the parse tree, so a
+correspondence proof on the trace gives the tree for the Rust parser, and nothing relates
+the Rust value to it. The values are the user's: the Lean and the Rust action of a
+production are separate pieces of code, and nothing checks that they build the same thing.
+A user who wants that can compare them on their own inputs.
 
 The driver, `parse_values`, keeps one `Vec` per distinct Rust type (`Stacks`) and an entry
 stack of states and spans. A reduction pops the values of its right-hand side, each from the
@@ -283,7 +283,7 @@ on regexes). The inclusion test explores the derivatives of both regexes togethe
 `DFA.build?WithVecs`. Every other expression is reported as not checked. The check is
 not trusted, only informative.
 
-On the public grammars all the `toNat!`/`toInt!` calls are proved. A grammar with
+On the public grammars the domain check accepts every `toNat!`/`toInt!` call. A grammar with
 `0x` hex literals going through `toNat!` is reported `NOT SATISFIED` for that rule.
 
 ### Decisions
@@ -299,7 +299,7 @@ classifier or report does it today.
 | D4 | An action is emitted only if it uses the rules above and `knownFns`. Lambdas are never emitted. | Applies to lexer actions and the classifier; for parser actions superseded by D17 |
 | D5 | A variable used more than once is a note ("copy needed"), not a blocker. | Reported by the classifier; with D17 it is the user's concern |
 | D6 | `List T` as a Rust cons-list rather than `Vec<T>`, because `x :: rest` on a `Vec` is a front insert. | Superseded by D17: the user picks the type (a `VecDeque` with `push_front` does it in O(1)) |
-| D7 | `Nat` becomes `u64` and `Int` becomes `i64`. A value out of range is an error in the Rust code (D15), so the correspondence theorem reads: if the Rust lexer succeeds, so does Lean's, with the same tokens. | Implemented for lexer token values |
+| D7 | `Nat` becomes `u64` and `Int` becomes `i64`. A value out of range is an error in the Rust code (D15), so a correspondence theorem, if one is proved, would read: if the Rust lexer succeeds, so does Lean's, with the same tokens. | Implemented for lexer token values |
 | D8 | The Rust AST types are generated from the Lean environment. | Tried and dropped, see D17 |
 | D9 | Unemittable actions become methods of a generated trait the user implements. | Not done; D17 puts the Rust text in the `.lig` instead |
 | D10 | A partial known function carries its domain as a regex, and the generator checks lexer-rule languages against it. | Implemented for lexer actions |

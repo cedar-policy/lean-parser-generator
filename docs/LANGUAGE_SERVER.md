@@ -57,8 +57,8 @@ Document synchronization is **full** (`TextDocumentSyncKind.Full`).
 
 Any LSP client can launch the server. For a Neovim client you might register a
 server whose command is the built binary and whose `filetypes` include `lig`.
-For VS Code, point a generic LSP extension's server command at the binary and
-associate the `.lig` extension with a `lig` language id.
+For VS Code, the extension in [`editors/vscode`](../editors/vscode/README.md) runs the
+server and adds syntax highlighting.
 
 ## Tests
 

@@ -22,8 +22,6 @@ Construct the nullable and FIRST sets by a fixpoint over the grammar.
 
 Both iterate a monotone fixpoint. They feed Pager closure and the generated
 `nullableNt`/`firstNt` certificate annotations.
-
-See tests in `test/pager/ConstructionRegressionTest.lean`.
 -/
 public import LeanParserGenerator.IR.Grammar
 
@@ -35,9 +33,8 @@ namespace Construct
 open IR
 
 /-- Sorted-insert into a sorted, duplicate-free list of nats (our set repr).
-  TODO: can we improve that repr and maintain the decidability of the generated
-  proof obligations?
--/
+  Another set representation would have to keep the generated proof obligations
+  decidable. -/
 def insertNat (x : Nat) : List Nat → List Nat
   | [] => [x]
   | y :: ys =>

@@ -161,6 +161,7 @@ def main : IO UInt32 := do
   usageErr "a flag without its value" ["a.lig", "--out-dir"] "`--out-dir` needs a value"
   usageErr "-v without --rust-report" ["-v", "a.lig"] "`-v` is only meaningful with `--rust-report`"
   usageErr "--print-grammar with --rust-report" ["--print-grammar", "bnf", "--rust-report", "a.lig"] "`--print-grammar` and `--rust-report` cannot be combined"
+  usageErr "--list-errors with --print-grammar" ["--list-errors", "--print-grammar", "bnf", "a.lig"] "only one of `--print-grammar`, `--list-errors` and `--rust-report` can be given"
 
   -- Input errors: exit 1 and no uncaught exception.
   let d ← fresh [("sub/x", "")]
@@ -223,6 +224,12 @@ def main : IO UInt32 := do
   let r ← run d ["sub/expr.lig"]
   check "%option gen_rust is relative to the .lig" (r.code == 0 && (← has d "sub/rust/gen.rs") && (← has d "sub/ExprParser.lean")) r.err
 
+  -- The `wrote` lines name the module with its prefix.
+  let d ← fresh [("expr.lig", "%option module_prefix MyProject\n" ++ lexerGrammar)]
+  let r ← run d ["expr.lig"]
+  check "wrote lines give the dotted module name"
+    (r.code == 0 && contains r.out "(module MyProject.ExprParser)" && contains r.out "(module MyProject.ExprLexer)") r.out
+
   -- Grammar inspection writes no files.
   let d ← fresh [("expr.lig", lexerGrammar)]
   let r ← run d ["--print-grammar", "bnf", "expr.lig"]
@@ -230,6 +237,10 @@ def main : IO UInt32 := do
     (r.code == 0 && contains r.out "expr" && contains r.out "PLUS" && !(← has d "ExprParser.lean")) r.err
   let r ← run d ["--print-grammar", "markdown", "expr.lig"]
   check "--print-grammar markdown" (r.code == 0 && r.out.length > 0 && !(← has d "ExprParser.lean")) r.err
+  let r ← run d ["--list-errors", "expr.lig"]
+  check "--list-errors prints the error states and writes nothing"
+    (r.code == 0 && contains r.out "## State " && contains r.out "## expected one of:" &&
+      contains r.out "<YOUR SYNTAX ERROR MESSAGE HERE>" && !(← has d "ExprParser.lean")) r.err
 
   -- A `.lig` file name has to give valid module names.
   for bad in ["my-grammar.lig", "two words.lig", "1calc.lig", "calc.v2.lig", ".lig", "ünï.lig"] do

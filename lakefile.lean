@@ -83,7 +83,7 @@ structure GenTarget where
     output names and modules are inferred from the `.lig` stem and its `%option`s
     (`module_prefix`, `roundtrip_lexer`), so a normal target is just the input. -/
 def genTargets : Array GenTarget := #[
-  -- Our parser generator bootsraps itselfs by generating the parser for `.lig` files.
+  -- The parser generator bootstraps itself by generating the parser for `.lig` files.
   -- Regenerating this needs a working generator; the committed `LigParser`/`LigVerified` keep a
   -- clean checkout building without bootstrapping. Its outputs live in
   -- `Generated/` under a dotted module prefix, so it passes `--out-dir` and `--module-prefix`.
@@ -203,6 +203,7 @@ lean_lib «VerifiedSmoke» where
     `asm.AsmAst, `asm.AsmLexer, `asm.AsmParser, `asm.AsmVerified,
     -- A grammar whose actions read spans (`w_span`).
     `spanuse.SpanUseLexer, `spanuse.SpanUseParser, `spanuse.SpanUseVerified,
+    `spanuse.SpanUseLexerRoundtripSupport, `spanuse.SpanUseLexerRoundtrip,
   ]
   needs := #[parsers]
 
@@ -233,6 +234,9 @@ lean_lib «VerifiedMid» where
     `cedarentities.CedarEntitiesParser, `cedarentities.CedarEntitiesVerified,
     `cedarentities.CedarEntitiesLexerRoundtripSupport,
     `cedarentities.CedarEntitiesLexerRoundtrip,
+    -- Rust actions (the Lean side)
+    `rustactions.RustactionsAst, `rustactions.RustactionsLexer,
+    `rustactions.RustactionsParser, `rustactions.RustactionsVerified,
   ]
   needs := #[parsers]
 
@@ -250,7 +254,7 @@ lean_lib «VerifiedHeavy» where
 @[default_target]
 lean_lib «RustActions» where
   srcDir := "test"
-  roots := #[`rustactions.RustActionsAst, `rustactions.RustactionsLexer, `rustactions.RustactionsParser]
+  roots := #[`rustactions.RustactionsAst, `rustactions.RustactionsLexer, `rustactions.RustactionsParser]
   needs := #[parsers]
 
 /-- The `asm` fixture (long unterminated lists, Lean and Rust backends): its Lean AST, the
@@ -297,12 +301,14 @@ lean_exe «cli-test» where
   srcDir := "test"
   root := `cli.CliTest
 
-/-- End-to-end functional parser tests (calc, imp). Light fixtures only; kept out
-    of the heavy path. Builds the `#guard`/`native_decide` checks. -/
+/-- End-to-end functional parser tests (calc, imp, cedar, spanuse) and the error-state
+    enumerator test. No verified modules; kept out of the heavy path. Builds the
+    `#guard`/`native_decide` checks. -/
 lean_lib «ParserTests» where
   srcDir := "test"
   roots := #[`calc.CalcAst, `calc.CalcLexer, `calc.CalcParser, `calc.ParserTestCalc,
-    `calc.PositionTest, `calc.ErrorMessageTest,
+    `calc.PositionTest, `calc.ErrorMessageTest, `calc.ErrorListTest,
+    `cedar.CedarAst, `cedar.CedarLexer, `cedar.CedarParser, `cedar.ParserTestCedar,
     `spanuse.SpanUseLexer, `spanuse.SpanUseParser, `spanuse.SpanUseTest,
     `imp.ImpAst, `imp.ImpParser, `imp.ParserTestImp]
   needs := #[parsers]

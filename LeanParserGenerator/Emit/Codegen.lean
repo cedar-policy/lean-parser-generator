@@ -244,13 +244,6 @@ def emitSem (s : Surface) (e : TyEnv) (augProd : Nat) :
   let semDef ← `(command| def $(mkIdent `sem) : $semSig := $semBody)
   return #[semV, semDef]
 
-/-- Whether some action names a span variable (`<binder>_span` or `__s<i>`), so its value
-    may depend on token spans. -/
-def actionsReadSpans (s : Surface) : Bool :=
-  s.rules.any fun r => r.alts.any fun alt =>
-    alt.elems.zipIdx.any fun (elem, i) =>
-      (alt.action.splitOn (spanVarName elem i)).length > 1
-
 /-- The `Stk` cell constructor for a `V` constructor: `cUnit` for `unit`, `c<i>` for
     `v<i>`. -/
 def cellFor (ctor : String) : String :=

@@ -708,7 +708,7 @@ def scanEscape : ScanM (Except String Char) := do
   | '"' => return .ok '"'
   | '\'' => return .ok '\''
   | 'u' =>
-      -- \uXXXX : exactly four hex digits
+      -- \u followed by one to four hex digits
       let mut cur ← get
       let mut n := 0
       let mut count := 0
