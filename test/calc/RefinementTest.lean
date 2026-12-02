@@ -78,7 +78,7 @@ example : CalcVerified.refinementStructuralCheck badActionTable = false := by
 
 /-- A wrong semantic dispatcher cannot reuse the generated refinement proof. -/
 def badSemanticTable : Runtime.Exec.ExecTable CalcParser.VP :=
-  { CalcParser.table with sem := fun _ _ _ => (Runtime.Span.dummy, .unit ()) }
+  { CalcParser.table with sem := fun _ _ _ => ((Runtime.Span.dummy, true), .unit ()) }
 
 /--
 error: Type mismatch

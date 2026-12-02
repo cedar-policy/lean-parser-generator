@@ -62,14 +62,33 @@ def Span.listEnd (pe : String.Pos.Raw) : List Span → String.Pos.Raw
   | [] => pe
   | s :: rest => Span.listEnd s.endPos rest
 
-/-- The span of a node from the spans of its right-hand-side symbols, in source order.
-    This is the convention of the Rust backend: an empty right-hand side gives the empty
-    span `(pe, pe)` at `pe`, the end of the last token shifted before the reduction (byte 0
-    when no token was shifted); otherwise the span runs from the start of the first symbol
-    to the end of the last. -/
-def Span.fold (pe : String.Pos.Raw) : List Span → Span
-  | [] => ⟨pe, pe⟩
-  | s :: rest => ⟨s.startPos, Span.listEnd s.endPos rest⟩
+/-- The span of a node together with a flag that is `true` iff the node's word (its tokens)
+    is empty. Width does not decide emptiness, since a token can have a zero-width span (the
+    end-of-input token), so the flag is carried next to the span. -/
+abbrev NodeSpan := Span × Bool
+
+/-- The start of a node from the node spans of its right-hand-side symbols, in source order:
+    the start of the first symbol whose word is nonempty. When every symbol's word is empty,
+    it is the start of the last symbol (`pe` for an empty right-hand side); each such symbol
+    has the span `(pe, pe)`, so this is `pe` (`SpanGrammar.ptlNodeSpans_firstStart`). -/
+def Span.firstStart (pe : String.Pos.Raw) : List NodeSpan → String.Pos.Raw
+  | [] => pe
+  | [(s, _)] => s.startPos
+  | (s, z) :: rest => cond z (Span.firstStart pe rest) s.startPos
+
+/-- `true` iff every node span of `l` has an empty word. -/
+def Span.allEmpty : List NodeSpan → Bool
+  | [] => true
+  | (_, z) :: rest => z && Span.allEmpty rest
+
+/-- The node span of a node from the node spans of its right-hand-side symbols, in source
+    order. This is the convention of the Rust backend. A node whose word is nonempty spans
+    from the start of its first token (the start of its first child with a nonempty word) to
+    the end of its last token. A node whose word is empty has the empty span `(pe, pe)`,
+    where `pe` is the end of the last token shifted before the reduction (byte 0 when no
+    token was shifted). The flag is `true` iff every child's word is empty. -/
+def Span.fold (pe : String.Pos.Raw) (l : List NodeSpan) : NodeSpan :=
+  (⟨Span.firstStart pe l, Span.listEnd pe (l.map Prod.fst)⟩, Span.allEmpty l)
 
 theorem Span.listEnd_append (pe : String.Pos.Raw) (a b : List Span) :
     Span.listEnd pe (a ++ b) = Span.listEnd (Span.listEnd pe a) b := by
@@ -77,9 +96,28 @@ theorem Span.listEnd_append (pe : String.Pos.Raw) (a b : List Span) :
   | nil => rfl
   | cons s rest ih => exact ih s.endPos
 
-theorem Span.fold_endPos (pe : String.Pos.Raw) (l : List Span) :
-    (Span.fold pe l).endPos = Span.listEnd pe l := by
-  cases l <;> rfl
+theorem Span.fold_endPos (pe : String.Pos.Raw) (l : List NodeSpan) :
+    (Span.fold pe l).1.endPos = Span.listEnd pe (l.map Prod.fst) := rfl
+
+theorem Span.allEmpty_append (a b : List NodeSpan) :
+    Span.allEmpty (a ++ b) = (Span.allEmpty a && Span.allEmpty b) := by
+  induction a with
+  | nil => rfl
+  | cons x rest ih => simp only [List.cons_append, Span.allEmpty, ih, Bool.and_assoc]
+
+theorem Span.firstStart_append_singleton (pe : String.Pos.Raw) (l : List NodeSpan)
+    (c : NodeSpan) :
+    Span.firstStart pe (l ++ [c]) = cond (Span.allEmpty l) c.1.startPos (Span.firstStart pe l) := by
+  induction l with
+  | nil => rfl
+  | cons x rest ih =>
+      obtain ⟨sx, zx⟩ := x
+      cases rest with
+      | nil => cases zx <;> rfl
+      | cons y rest' =>
+          show cond zx (Span.firstStart pe ((y :: rest') ++ [c])) sx.startPos = _
+          rw [ih]
+          cases zx <;> rfl
 
 /-- A value paired with its source span. The generated lexer emits
     `List (Positioned Tok)`; a caller that does not need positions drops them with
@@ -107,6 +145,30 @@ theorem Positioned.wordEnd_append (pe : String.Pos.Raw) (a b : List (Positioned 
 
 @[simp] theorem Positioned.wordEnd_singleton (pe : String.Pos.Raw) (t : Positioned α) :
     Positioned.wordEnd pe [t] = t.span.endPos := rfl
+
+theorem Positioned.wordEnd_of_ne_nil (pe : String.Pos.Raw) :
+    ∀ (w : List (Positioned α)) (h : w ≠ []), Positioned.wordEnd pe w = (w.getLast h).span.endPos
+  | [_], _ => rfl
+  | x :: y :: rest, _ => by
+      show Positioned.wordEnd x.span.endPos (y :: rest) = _
+      rw [Positioned.wordEnd_of_ne_nil x.span.endPos (y :: rest) (List.cons_ne_nil _ _),
+        List.getLast_cons (List.cons_ne_nil _ _)]
+
+/-- The start of the first token of `w`, or `pe` when `w` is empty. -/
+def Positioned.wordStart (pe : String.Pos.Raw) : List (Positioned α) → String.Pos.Raw
+  | [] => pe
+  | t :: _ => t.span.startPos
+
+@[simp] theorem Positioned.wordStart_nil (pe : String.Pos.Raw) :
+    Positioned.wordStart pe ([] : List (Positioned α)) = pe := rfl
+
+@[simp] theorem Positioned.wordStart_cons (pe : String.Pos.Raw) (t : Positioned α)
+    (w : List (Positioned α)) : Positioned.wordStart pe (t :: w) = t.span.startPos := rfl
+
+theorem Positioned.wordStart_append (pe : String.Pos.Raw) (a b : List (Positioned α)) :
+    Positioned.wordStart pe (a ++ b) =
+      cond a.isEmpty (Positioned.wordStart (Positioned.wordEnd pe a) b) (Positioned.wordStart pe a) := by
+  cases a <;> rfl
 
 /-- Convert a byte offset into a 1-based `(line, column)` in `source`, counting
     characters. Offsets past the end clamp to the final position. Unverified;

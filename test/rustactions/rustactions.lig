@@ -10,7 +10,7 @@ open RustActions
 %option gen_rust rust/src/generated.rs
 %tokentype Tok
 %token LET PRINT IF THEN ELSE
-%token PLUS MINUS TIMES LPAR RPAR COMMA SEMI EQ AT
+%token PLUS MINUS TIMES LPAR RPAR COMMA SEMI EQ AT BANG
 %token <String> IDENT
 %token <String> STR
 %token <Int> NUM
@@ -36,6 +36,7 @@ open RustActions
   | ";"                                  => { Tok.SEMI }
   | "="                                  => { Tok.EQ }
   | "@"                                  => { Tok.AT }
+  | "!"                                  => { Tok.BANG }
   | digit+ as s                          => { Tok.NUM (String.toInt! s) }
   | idstart idcont* as s                 => { Tok.IDENT s }
   | '"' [^ '"']* '"' as s                => { Tok.STR s }
@@ -56,6 +57,16 @@ stmt :: Stmt !!rust{crate::ast::Stmt<'a>}
                             !!rust{ crate::ast::Stmt::Bind { name: x, value: e, index: 1 } }
   | PRINT e=expr            { Stmt.print e }
                             !!rust{ crate::ast::Stmt::Print(e) }
+  | m=marked                { Stmt.marked m_span m.1 m.2 }
+                            !!rust{ crate::ast::Stmt::Marked(m_span, m.0, m.1) }
+-- `marked` begins with a left-recursive `list(tag)`, which derives the empty word when no
+-- tag is present. The fixture `samples/spans.rast` checks the spans of these nodes.
+marked :: Runtime.Span × Runtime.Span !!rust{(crate::generated::Span, crate::generated::Span)}
+  | ts=list(tag) EQ e=expr  { (ts_span, e_span) }
+                            !!rust{ (ts_span, e_span) }
+tag :: String !!rust{&'a str}
+  | BANG x=IDENT            { x }
+                            !!rust{ x }
 expr :: Expr !!rust{crate::ast::Expr<'a>}
   | IF c=sum THEN t=sum ELSE e=sum  { Expr.cond c t (some e) }
                                     !!rust{ crate::ast::Expr::Cond(Box::new(c), Box::new(t), Some(Box::new(e))) }

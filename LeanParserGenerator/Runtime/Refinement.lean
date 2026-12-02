@@ -19,8 +19,9 @@ module
 The executable parser refines the verified interpreter (docs/DESIGN.md §6.2).
 
 The dependent side is a `SpanGrammar` run on its derived grammar `toGrammar`, whose stack
-cells hold functions `Pos → Span × semT s` (`SpanGrammar.semR`). The executable stack holds
-`(state, (span, value))` cells. `eraseStack` evaluates each dependent cell at the end of the
+cells hold functions `Pos → NodeSpan × semT s` (`SpanGrammar.semR`). The executable stack
+holds `(state, ((span, empty), value))` cells, where `empty` is `true` iff the cell's word
+is empty. `eraseStack` evaluates each dependent cell at the end of the
 erased cell below it (`Exec.stackEnd`, byte 0 at the bottom), which is the position from
 which the executable engine computes the span of an empty right-hand side
 (`Exec.spanSem`). One step of each engine preserves this relation (`step_refines`), and so
@@ -57,10 +58,10 @@ def _root_.Runtime.SpanGrammar.Values.encode (encodeValue : (symbol : SpanGramma
 
 /-- Per-grammar evidence connecting a dependent automaton to an executable table. -/
 structure ExecRefinement (W : Type) where
-  table : Exec.ExecTable (Span × W)
+  table : Exec.ExecTable (NodeSpan × W)
   /-- The generated executable action; `table.sem` is `Exec.spanSem semV`. -/
   semV : Nat → List Span → List W → W
-  decode : Positioned SG.Tok → Nat × (Span × W)
+  decode : Positioned SG.Tok → Nat × (NodeSpan × W)
   eof : Positioned SG.Tok
   encodeValue : (symbol : SpanGrammar.Sym) → SG.semT symbol → W
   stateIndex : AState → Nat
@@ -72,7 +73,7 @@ structure ExecRefinement (W : Type) where
   decode_agrees : ∀ token : Positioned SG.Tok,
     decode token =
       (terminalIndex (SG.tokenTerm token.val),
-        (token.span, encodeValue (.T (SG.tokenTerm token.val)) (SG.tokenSem token.val)))
+        ((token.span, false), encodeValue (.T (SG.tokenTerm token.val)) (SG.tokenSem token.val)))
   default_agrees : ∀ state,
     table.defaultReduce (stateIndex state) =
       match A.actionTable state with
@@ -103,14 +104,14 @@ def listStream (refinement : ExecRefinement W) (input : List (Positioned SG.Tok)
     NatStream (Positioned SG.Tok) :=
   fun index => input.getD index refinement.eof
 
-/-- Encode a span and a value into an executable cell value. -/
+/-- Encode a node span and a value into an executable cell value. -/
 def ExecRefinement.encodeCell (refinement : ExecRefinement W) (symbol : SpanGrammar.Sym)
-    (cell : Span × SG.semT symbol) : Span × W :=
+    (cell : NodeSpan × SG.semT symbol) : NodeSpan × W :=
   (cell.1, refinement.encodeValue symbol cell.2)
 
 /-- Erase the dependent parser stack into executable state/value cells. Each cell is
     evaluated at the end of the erased cell below it. -/
-def eraseStack (refinement : ExecRefinement W) : Runtime.Stack → Exec.Stack (Span × W)
+def eraseStack (refinement : ExecRefinement W) : Runtime.Stack → Exec.Stack (NodeSpan × W)
   | [] => []
   | ⟨state, value⟩ :: rest =>
       (refinement.stateIndex (.Ninit state),
@@ -142,16 +143,16 @@ theorem applyFn_collect {B : Type} : {symbols : List SpanGrammar.Sym} →
 
 /-- The executable cells of a derived value list evaluated from `pe`, in source order. -/
 def cells (refinement : ExecRefinement W) :
-    {symbols : List SpanGrammar.Sym} → RVals symbols → Pos → List (Span × W)
+    {symbols : List SpanGrammar.Sym} → RVals symbols → Pos → List (NodeSpan × W)
   | _, .nil, _ => []
   | s :: _, .cons x rest, pe =>
       cells refinement rest pe ++ [refinement.encodeCell s (x (rest.endPos pe))]
 
 theorem cells_fst (refinement : ExecRefinement W) : {symbols : List SpanGrammar.Sym} →
-    (r : RVals symbols) → (pe : Pos) → (cells refinement r pe).map Prod.fst = r.spans pe
+    (r : RVals symbols) → (pe : Pos) → (cells refinement r pe).map Prod.fst = r.nodeSpans pe
   | _, .nil, _ => rfl
   | _ :: _, .cons x rest, pe => by
-      simp only [cells, List.map_append, cells_fst refinement rest pe, RVals.spans]
+      simp only [cells, List.map_append, cells_fst refinement rest pe, RVals.nodeSpans]
       rfl
 
 theorem cells_snd (refinement : ExecRefinement W) : {symbols : List SpanGrammar.Sym} →
@@ -200,16 +201,16 @@ private theorem stackEnd_of_pops (refinement : ExecRefinement W) {symbols : List
   | nil => rfl
   | @cons symbol symbols state value stack rest values head tail ih =>
       show (refinement.encodeCell (A.lastSymb state)
-          ((value : semR (A.lastSymb state)) (Exec.stackEnd (eraseStack refinement stack)))).1.endPos = _
+          ((value : semR (A.lastSymb state)) (Exec.stackEnd (eraseStack refinement stack)))).1.1.endPos = _
       rw [ih]
       show _ = ((castSem (G := SG.toGrammar) head value : semR symbol)
-        (values.endPos (Exec.stackEnd (eraseStack refinement rest)))).1.endPos
+        (values.endPos (Exec.stackEnd (eraseStack refinement rest)))).1.1.endPos
       subst head
       rfl
 
 private theorem Exec.popNGo_of_pops (refinement : ExecRefinement W) {symbols : List SpanGrammar.Sym}
     {stack rest : Runtime.Stack} {values : RVals symbols}
-    (pops : Pops symbols stack rest values) (accumulator : List (Span × W)) :
+    (pops : Pops symbols stack rest values) (accumulator : List (NodeSpan × W)) :
     Exec.popN.go symbols.length (eraseStack refinement stack) accumulator =
       some (RValsR.cells refinement values (Exec.stackEnd (eraseStack refinement rest)) ++ accumulator,
         eraseStack refinement rest) := by
@@ -270,7 +271,8 @@ private theorem sem_of_pops (refinement : ExecRefinement W) (production : SG.Pro
   rw [refinement.sem_agrees]
   show _ = refinement.encodeCell _ ((RValsR.applyFn values (readerAction production) : semR _) _)
   have hc : (RValsR.applyFn values (readerAction production) : semR _) = fun pe =>
-      (Span.fold pe (values.spans pe), (values.eval pe).apply (SG.prodAction production (values.spans pe))) := by
+      (Span.fold pe (values.nodeSpans pe),
+        (values.eval pe).apply (SG.prodAction production ((values.nodeSpans pe).map Prod.fst))) := by
     unfold readerAction
     refine (RValsR.applyFn_collect values _).trans ?_
     funext pe
@@ -282,7 +284,7 @@ private theorem sem_of_pops (refinement : ExecRefinement W) (production : SG.Pro
   rfl
 
 private def eraseReductionResult (refinement : ExecRefinement W) (init : A.InitState) :
-    StepResult (NatStream (Positioned SG.Tok)) init → Exec.Result (Span × W) ⊕ Exec.Stack (Span × W)
+    StepResult (NatStream (Positioned SG.Tok)) init → Exec.Result (NodeSpan × W) ⊕ Exec.Stack (NodeSpan × W)
   | .Fail state token =>
       .inl (.reject (refinement.stateIndex state) (refinement.terminalIndex (SG.tokenTerm token.val)))
   | .Accept value _ =>
@@ -340,7 +342,7 @@ private theorem reduce_agrees (refinement : ExecRefinement W)
 /-- Relation between one dependent result and one executable result/configuration. -/
 inductive StepRel (refinement : ExecRefinement W) (init : A.InitState) :
     (input : List (Positioned SG.Tok)) → StepResult (NatStream (Positioned SG.Tok)) init →
-      Exec.Result (Span × W) ⊕ (Exec.Stack (Span × W) × List (Nat × (Span × W))) → Prop
+      Exec.Result (NodeSpan × W) ⊕ (Exec.Stack (NodeSpan × W) × List (Nat × (NodeSpan × W))) → Prop
   | fail (input : List (Positioned SG.Tok)) (state : AState) (token : Positioned SG.Tok) :
       StepRel refinement init input (.Fail state token)
         (.inl (.reject (refinement.stateIndex state) (refinement.terminalIndex (SG.tokenTerm token.val))))
@@ -358,8 +360,8 @@ inductive StepRel (refinement : ExecRefinement W) (init : A.InitState) :
       StepRel refinement init input (.Err message) (.inl (.err message))
 
 private def liftReduction (refinement : ExecRefinement W) (input : List (Positioned SG.Tok)) :
-    Exec.Result (Span × W) ⊕ Exec.Stack (Span × W) →
-      Exec.Result (Span × W) ⊕ (Exec.Stack (Span × W) × List (Nat × (Span × W)))
+    Exec.Result (NodeSpan × W) ⊕ Exec.Stack (NodeSpan × W) →
+      Exec.Result (NodeSpan × W) ⊕ (Exec.Stack (NodeSpan × W) × List (Nat × (NodeSpan × W)))
   | .inl result => .inl result
   | .inr stack => .inr (stack, input.map refinement.decode)
 
@@ -530,7 +532,7 @@ theorem step_refines (refinement : ExecRefinement W) (hSafe : Safe) (init : A.In
 /-- Relation used after iteration has consumed an unknown finite prefix. -/
 inductive FixRel (refinement : ExecRefinement W) (init : A.InitState) :
     StepResult (NatStream (Positioned SG.Tok)) init →
-      Exec.Result (Span × W) ⊕ (Exec.Stack (Span × W) × List (Nat × (Span × W))) → Prop
+      Exec.Result (NodeSpan × W) ⊕ (Exec.Stack (NodeSpan × W) × List (Nat × (NodeSpan × W))) → Prop
   | fail (state : AState) (token : Positioned SG.Tok) :
       FixRel refinement init (.Fail state token)
         (.inl (.reject (refinement.stateIndex state) (refinement.terminalIndex (SG.tokenTerm token.val))))
@@ -594,7 +596,7 @@ theorem parseFix_refines (refinement : ExecRefinement W) (hSafe : Safe) (init : 
     derived value `value` corresponds to the executable cell `value ⟨0⟩`: the span and
     value of the start symbol at the start of the input. -/
 inductive ResultRel (refinement : ExecRefinement W) (init : A.InitState) :
-    ParseResult (NatStream (Positioned SG.Tok)) init → Exec.Result (Span × W) → Prop
+    ParseResult (NatStream (Positioned SG.Tok)) init → Exec.Result (NodeSpan × W) → Prop
   | fail (state : AState) (token : Positioned SG.Tok) :
       ResultRel refinement init (.Fail state token)
         (.reject (refinement.stateIndex state) (refinement.terminalIndex (SG.tokenTerm token.val)))

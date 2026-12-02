@@ -26,21 +26,25 @@ the right-hand-side symbols in source order. The semantic types (`semT`) carry n
 Spans live in the parse tree and in the interpreter:
 
   * a leaf is a positioned token, so it carries its span;
-  * the span of a node is `Span.fold pe (spans of its children)` (`ptSpan`), where `pe`
-    is the end of the token before the node (`Positioned.wordEnd` of the preceding
-    word, byte 0 at the start of the input). For an empty right-hand side this is the
-    empty span `(pe, pe)`, the convention of the Rust backend;
+  * the span of a node is `Span.fold pe (node spans of its children)` (`ptSpan`), where
+    `pe` is the end of the token before the node (`Positioned.wordEnd` of the preceding
+    word, byte 0 at the start of the input). A node span (`NodeSpan`) is a span and a flag
+    that is `true` iff the child's word is empty. A node with a nonempty word spans from the
+    start of its first token to the end of its last token (`ptSpan_eq`); a node with an
+    empty word has the empty span `(pe, pe)`. The Rust backend uses the same convention;
   * `ptSem pe tree` passes each production action the spans of the children.
 
 The verified interpreter (`Runtime.Interpreter`) and its theorems (`parseCorrect`,
 `parseComplete`, `unambiguity`) are stated for a `Grammar`. A `SpanGrammar` is run on the
 derived grammar `toGrammar`, whose semantic value for a symbol `s` is a function
-`semR s = Pos → Span × semT s`: given the end `pe` of the token before the symbol, it
-returns the symbol's span and value. The function is what an `ε` subtree needs, since its
-span is the point `pe`, which its own word does not determine. `ptSem_toGrammar` proves
-that the derived semantics is `fun pe => (ptSpan pe t, ptSem pe t)`, so the generic
-theorems transfer without being proved again (`parseCorrect`, `parseComplete`,
-`unambiguity` below).
+`semR s = Pos → NodeSpan × semT s`: given the end `pe` of the token before the symbol, it
+returns the symbol's span, whether its word is empty, and its value. The function is what
+an `ε` subtree needs, since its span is the point `pe`, which its own word does not
+determine. The flag is what the fold of the parent needs to skip children with an empty
+word: width does not decide it, since a token can have a zero-width span.
+`ptSem_toGrammar` proves that the derived semantics is
+`fun pe => ((ptSpan pe t, word.isEmpty), ptSem pe t)`, so the generic theorems transfer
+without being proved again (`parseCorrect`, `parseComplete`, `unambiguity` below).
 -/
 public import LeanParserGenerator.Runtime.Grammar
 public import LeanParserGenerator.Runtime.Span
@@ -80,8 +84,8 @@ abbrev Pos := String.Pos.Raw
 abbrev Sym := GrammarSig.Sym (G := SG.toGrammarSig)
 
 /-- The semantic value of a symbol in the derived grammar: given the end of the token
-    before the symbol, its span and its value. -/
-def semR (s : Sym) : Type := Pos → Span × SG.semT s
+    before the symbol, its span, whether its word is empty, and its value. -/
+def semR (s : Sym) : Type := Pos → NodeSpan × SG.semT s
 
 /-- A heterogeneous list of derived values, indexed by symbols (top of stack first, as
     the right-hand side is stored reversed). -/
@@ -100,12 +104,12 @@ namespace RVals
     list is empty). The list is reversed, so the earlier symbols are in `rest`. -/
 def endPos : {syms : List Sym} → RVals syms → Pos → Pos
   | _, .nil, pe => pe
-  | _, .cons x rest, pe => (x (rest.endPos pe)).1.endPos
+  | _, .cons x rest, pe => (x (rest.endPos pe)).1.1.endPos
 
-/-- The spans of a value list evaluated from `pe`, in source order. -/
-def spans : {syms : List Sym} → RVals syms → Pos → List Span
+/-- The node spans of a value list evaluated from `pe`, in source order. -/
+def nodeSpans : {syms : List Sym} → RVals syms → Pos → List NodeSpan
   | _, .nil, _ => []
-  | _, .cons x rest, pe => rest.spans pe ++ [(x (rest.endPos pe)).1]
+  | _, .cons x rest, pe => rest.nodeSpans pe ++ [(x (rest.endPos pe)).1]
 
 /-- Feed the values of a value list evaluated from `pe` to a curried action. -/
 def apply {A : Type} : {syms : List Sym} → RVals syms → Pos →
@@ -139,20 +143,20 @@ def eval : {syms : List Sym} → RVals syms → Pos → Values syms
   | _, .cons x rest, pe => .cons (x (rest.endPos pe)).2 (eval rest pe)
 
 /-- Evaluate a derived value list from `pe` in one pass, applying each value once: the end
-    position, the spans in source order, and the values. -/
-def run : {syms : List Sym} → RVals syms → Pos → Pos × List Span × Values syms
+    position, the node spans in source order, and the values. -/
+def run : {syms : List Sym} → RVals syms → Pos → Pos × List NodeSpan × Values syms
   | _, .nil, pe => (pe, [], .nil)
   | _, .cons x rest, pe =>
       match rest.run pe with
       | (e, sps, vs) =>
         match x e with
-        | (sp, v) => (sp.endPos, sps ++ [sp], .cons v vs)
+        | (sp, v) => (sp.1.endPos, sps ++ [sp], .cons v vs)
 
 theorem run_eq : {syms : List Sym} → (r : RVals syms) → (pe : Pos) →
-    r.run pe = (r.endPos pe, r.spans pe, r.eval pe)
+    r.run pe = (r.endPos pe, r.nodeSpans pe, r.eval pe)
   | _, .nil, _ => rfl
   | _, .cons x rest, pe => by
-      simp only [run, run_eq rest pe, endPos, spans, eval]
+      simp only [run, run_eq rest pe, endPos, nodeSpans, eval]
 
 theorem apply_eval {Result : Type} : {syms : List Sym} →
     (r : RVals syms) → (pe : Pos) → (act : arrowsRight Result (syms.map SG.semT)) →
@@ -163,13 +167,14 @@ theorem apply_eval {Result : Type} : {syms : List Sym} →
 end RVals
 
 /-- The derived action of a production: evaluate the children left to right, each from
-    the end of the previous one, and return the folded span and the action's value. Each
-    child is evaluated once (`RVals.run`). -/
+    the end of the previous one, and return the folded node span and the action's value. The
+    action receives the children's spans without the flags. Each child is evaluated once
+    (`RVals.run`). -/
 def readerAction (p : SG.Production) :
     arrowsRight (semR (.NT (SG.prodLhs p))) ((SG.prodRhsRev p).map semR) :=
   collect _ fun r pe =>
     match r.run pe with
-    | (_, sp, vs) => (Span.fold pe sp, vs.apply (SG.prodAction p sp))
+    | (_, ns, vs) => (Span.fold pe ns, vs.apply (SG.prodAction p (ns.map Prod.fst)))
 
 /-- The derived `Grammar` the verified interpreter runs on: positioned tokens, and
     semantic values `semR s`. -/
@@ -178,7 +183,7 @@ def readerAction (p : SG.Production) :
   prodAction := readerAction
   Token := Positioned SG.Tok
   tokenTerm := fun t => SG.tokenTerm t.val
-  tokenSem := fun t _ => (t.span, SG.tokenSem t.val) }
+  tokenSem := fun t _ => ((t.span, false), SG.tokenSem t.val) }
 
 attribute [local instance] toGrammar
 
@@ -190,21 +195,30 @@ abbrev ParseTreeList := Grammar.ParseTreeList (G := SG.toGrammar)
 /-- The end of the last token of `w`, or `pe` when `w` is empty. -/
 abbrev wordEnd (pe : Pos) (w : List (Positioned SG.Tok)) : Pos := Positioned.wordEnd pe w
 
+/-- The start of the first token of `w`, or `pe` when `w` is empty. -/
+abbrev wordStart (pe : Pos) (w : List (Positioned SG.Tok)) : Pos := Positioned.wordStart pe w
+
 mutual
 /-- The span of a parse tree whose preceding token ends at `pe`: a leaf's token span, or
-    `Span.fold pe` of the children's spans. -/
+    the span of `Span.fold pe` of the children's node spans. -/
 def ptSpan (pe : Pos) : {head : Sym} → {word : List (Positioned SG.Tok)} →
     ParseTree head word → Span
   | _, _, .terminal tok => tok.span
-  | _, _, .nonTerminal _ ptl => Span.fold pe (ptlSpans pe ptl)
+  | _, _, .nonTerminal _ ptl => (Span.fold pe (ptlNodeSpans pe ptl)).1
 
-/-- The spans of a parse-tree list, in source order. Each child starts after the end of
-    the word before it. -/
-def ptlSpans (pe : Pos) : {heads : List Sym} → {word : List (Positioned SG.Tok)} →
-    ParseTreeList heads word → List Span
+/-- The node spans of a parse-tree list, in source order: each child's span and whether its
+    word is empty. Each child starts after the end of the word before it. -/
+def ptlNodeSpans (pe : Pos) : {heads : List Sym} → {word : List (Positioned SG.Tok)} →
+    ParseTreeList heads word → List NodeSpan
   | _, _, .nil => []
-  | _, _, .cons (wordQ := wq) q t => ptlSpans pe q ++ [ptSpan (wordEnd pe wq) t]
+  | _, _, .cons (wordQ := wq) (wordT := wt) q t =>
+      ptlNodeSpans pe q ++ [(ptSpan (wordEnd pe wq) t, wt.isEmpty)]
 end
+
+/-- The spans of a parse-tree list, in source order: the spans the actions receive. -/
+def ptlSpans (pe : Pos) {heads : List Sym} {word : List (Positioned SG.Tok)}
+    (ptl : ParseTreeList heads word) : List Span :=
+  (ptlNodeSpans pe ptl).map Prod.fst
 
 mutual
 /-- The semantic value of a parse tree whose preceding token ends at `pe`. Each action
@@ -230,19 +244,30 @@ end
 @[simp] theorem ptSpan_nonTerminal (pe : Pos) (p : SG.Production)
     {word : List (Positioned SG.Tok)} (ptl : ParseTreeList (SG.prodRhsRev p) word) :
     ptSpan pe (Grammar.ParseTree.nonTerminal (G := SG.toGrammar) p ptl) =
-      Span.fold pe (ptlSpans pe ptl) := by
+      (Span.fold pe (ptlNodeSpans pe ptl)).1 := by
   rw [ptSpan.eq_def]
+
+@[simp] theorem ptlNodeSpans_nil (pe : Pos) :
+    ptlNodeSpans pe (Grammar.ParseTreeList.nil (G := SG.toGrammar)) = [] := by
+  rw [ptlNodeSpans.eq_def]
+
+@[simp] theorem ptlNodeSpans_cons (pe : Pos) {headSymsQ : List Sym}
+    {wordQ : List (Positioned SG.Tok)} (q : ParseTreeList headSymsQ wordQ)
+    {headSymT : Sym} {wordT : List (Positioned SG.Tok)} (t : ParseTree headSymT wordT) :
+    ptlNodeSpans pe (Grammar.ParseTreeList.cons (G := SG.toGrammar) q t) =
+      ptlNodeSpans pe q ++ [(ptSpan (wordEnd pe wordQ) t, wordT.isEmpty)] := by
+  rw [ptlNodeSpans.eq_def]
 
 @[simp] theorem ptlSpans_nil (pe : Pos) :
     ptlSpans pe (Grammar.ParseTreeList.nil (G := SG.toGrammar)) = [] := by
-  rw [ptlSpans.eq_def]
+  simp only [ptlSpans, ptlNodeSpans_nil, List.map_nil]
 
 @[simp] theorem ptlSpans_cons (pe : Pos) {headSymsQ : List Sym}
     {wordQ : List (Positioned SG.Tok)} (q : ParseTreeList headSymsQ wordQ)
     {headSymT : Sym} {wordT : List (Positioned SG.Tok)} (t : ParseTree headSymT wordT) :
     ptlSpans pe (Grammar.ParseTreeList.cons (G := SG.toGrammar) q t) =
       ptlSpans pe q ++ [ptSpan (wordEnd pe wordQ) t] := by
-  rw [ptlSpans.eq_def]
+  simp only [ptlSpans, ptlNodeSpans_cons, List.map_append, List.map_cons, List.map_nil]
 
 @[simp] theorem ptSem_terminal (pe : Pos) (tok : Positioned SG.Tok) :
     ptSem pe (Grammar.ParseTree.terminal (G := SG.toGrammar) tok) = SG.tokenSem tok.val := by
@@ -280,6 +305,16 @@ def castWord {head : Sym} {w w' : List (Positioned SG.Tok)} (h : w = w') (t : Pa
 
 /-! ### Node spans -/
 
+/-- The flags of a parse-tree list's node spans: all of them are `true` iff its word is
+    empty. -/
+theorem ptlNodeSpans_allEmpty (pe : Pos) : {heads : List Sym} →
+    {word : List (Positioned SG.Tok)} → (ptl : ParseTreeList heads word) →
+      Span.allEmpty (ptlNodeSpans pe ptl) = word.isEmpty
+  | _, _, .nil => rfl
+  | _, _, .cons (wordQ := wq) (wordT := wt) q t => by
+      rw [ptlNodeSpans_cons, Span.allEmpty_append, ptlNodeSpans_allEmpty pe q]
+      cases wq <;> cases wt <;> rfl
+
 mutual
 /-- **A node's span ends where its word ends**: at the end of its last token, or at `pe`
     when its word is empty. -/
@@ -301,62 +336,54 @@ theorem ptlSpans_listEnd (pe : Pos) : {heads : List Sym} → {word : List (Posit
 end
 
 mutual
-/-- **A node's span starts at its first token or at `pe`.** The span starts at `pe`, or the
-    word is nonempty and the span starts at the start of its first token. (`ptSpan` takes
-    `pe` when the word is empty or the leftmost children derive the empty word; the theorem
-    does not state which case applies.) -/
+/-- **A node's span starts where its word starts**: at the start of its first token, or at
+    `pe` when its word is empty. -/
 theorem ptSpan_startPos (pe : Pos) : {head : Sym} → {word : List (Positioned SG.Tok)} →
-    (t : ParseTree head word) →
-      (ptSpan pe t).startPos = pe ∨ (∃ tok rest, word = tok :: rest ∧ (ptSpan pe t).startPos = tok.span.startPos)
-  | _, _, .terminal tok => .inr ⟨tok, [], rfl, rfl⟩
+    (t : ParseTree head word) → (ptSpan pe t).startPos = wordStart pe word
+  | _, _, .terminal tok => rfl
   | _, _, .nonTerminal _ ptl => by
       rw [ptSpan_nonTerminal]
-      exact ptlSpans_head pe ptl
+      exact ptlNodeSpans_firstStart pe ptl
 
-theorem ptlSpans_head (pe : Pos) : {heads : List Sym} → {word : List (Positioned SG.Tok)} →
-    (ptl : ParseTreeList heads word) →
-      (Span.fold pe (ptlSpans pe ptl)).startPos = pe ∨
-        (∃ tok rest, word = tok :: rest ∧ (Span.fold pe (ptlSpans pe ptl)).startPos = tok.span.startPos)
-  | _, _, .nil => .inl rfl
+theorem ptlNodeSpans_firstStart (pe : Pos) : {heads : List Sym} →
+    {word : List (Positioned SG.Tok)} → (ptl : ParseTreeList heads word) →
+      Span.firstStart pe (ptlNodeSpans pe ptl) = wordStart pe word
+  | _, _, .nil => rfl
   | _, _, .cons (wordQ := wq) (wordT := wt) q t => by
-      rw [ptlSpans_cons]
-      cases hq : ptlSpans pe q with
-      | cons s rest =>
-          have ih := ptlSpans_head pe q
-          rw [hq] at ih
-          rcases ih with h | ⟨tok, r, hw, h⟩
-          · exact .inl h
-          · exact .inr ⟨tok, r ++ wt, by rw [hw]; rfl, h⟩
-      | nil =>
-          -- The earlier children have no span, so `q` is `nil`.
-          cases q with
-          | nil =>
-              have ht := ptSpan_startPos pe t
-              rcases ht with h | ⟨tok, r, hw, h⟩
-              · exact .inl h
-              · exact .inr ⟨tok, r, by rw [hw]; rfl, h⟩
-          | cons q' t' => simp at hq
+      rw [ptlNodeSpans_cons, Span.firstStart_append_singleton, ptlNodeSpans_allEmpty pe q,
+        ptlNodeSpans_firstStart pe q]
+      show cond wq.isEmpty (ptSpan (wordEnd pe wq) t).startPos (wordStart pe wq) = _
+      rw [ptSpan_startPos (wordEnd pe wq) t]
+      exact (Positioned.wordStart_append pe wq wt).symm
 end
+
+/-- **A node's span is the span of its word**: from the start of its first token to the end
+    of its last token, or `(pe, pe)` when its word is empty. -/
+theorem ptSpan_eq (pe : Pos) {head : Sym} {word : List (Positioned SG.Tok)}
+    (t : ParseTree head word) : ptSpan pe t = ⟨wordStart pe word, wordEnd pe word⟩ := by
+  rw [← ptSpan_startPos pe t, ← ptSpan_endPos pe t]
 
 /-- A tree with an empty word has the empty span at `pe`. -/
 theorem ptSpan_of_nil (pe : Pos) {head : Sym} (t : ParseTree head []) :
-    ptSpan pe t = ⟨pe, pe⟩ := by
-  have he := ptSpan_endPos pe t
-  have hs := ptSpan_startPos pe t
-  rcases hs with hs | ⟨_, _, hw, _⟩
-  · cases h : ptSpan pe t
-    rw [h] at he hs
-    simp only at he hs
-    rw [he, hs]
-    rfl
-  · cases hw
+    ptSpan pe t = ⟨pe, pe⟩ :=
+  ptSpan_eq pe t
 
-/-- The span facts of one node whose preceding token ends at `pe`: its span ends at the end
-    of its word (at `pe` when the word is empty), and starts at `pe` or at the start of the
-    first token of its word. -/
-def SpanFacts (pe : Pos) (word : List (Positioned SG.Tok)) (sp : Span) : Prop :=
-  sp.endPos = wordEnd pe word ∧
-    (sp.startPos = pe ∨ ∃ tok rest, word = tok :: rest ∧ sp.startPos = tok.span.startPos)
+/-- The span facts of one node whose preceding token ends at `pe`: a nonempty word spans
+    from the start of its first token to the end of its last token, and an empty word has
+    the empty span `(pe, pe)`. -/
+def SpanFacts (pe : Pos) : List (Positioned SG.Tok) → Span → Prop
+  | [], sp => sp = ⟨pe, pe⟩
+  | tok :: rest, sp =>
+      sp = ⟨tok.span.startPos, ((tok :: rest).getLast (List.cons_ne_nil _ _)).span.endPos⟩
+
+theorem spanFacts_iff (pe : Pos) (w : List (Positioned SG.Tok)) (sp : Span) :
+    SpanFacts pe w sp ↔ sp = ⟨wordStart pe w, wordEnd pe w⟩ := by
+  cases w with
+  | nil => exact Iff.rfl
+  | cons tok rest =>
+      show sp = _ ↔ sp = ⟨tok.span.startPos, wordEnd pe (tok :: rest)⟩
+      rw [show wordEnd pe (tok :: rest) = _ from
+        Positioned.wordEnd_of_ne_nil pe (tok :: rest) (List.cons_ne_nil _ _)]
 
 mutual
 /-- Every node of a tree satisfies `SpanFacts`, each at the end of the word before it. -/
@@ -364,7 +391,7 @@ def AllSpanFacts (pe : Pos) : {head : Sym} → {word : List (Positioned SG.Tok)}
     ParseTree head word → Prop
   | _, _, .terminal tok => SpanFacts pe [tok] tok.span
   | _, _, .nonTerminal (word := w) _ ptl =>
-      SpanFacts pe w (Span.fold pe (ptlSpans pe ptl)) ∧ AllSpanFactsL pe ptl
+      SpanFacts pe w (Span.fold pe (ptlNodeSpans pe ptl)).1 ∧ AllSpanFactsL pe ptl
 
 /-- Every node of a parse-tree list satisfies `SpanFacts`. -/
 def AllSpanFactsL (pe : Pos) : {heads : List Sym} → {word : List (Positioned SG.Tok)} →
@@ -374,25 +401,21 @@ def AllSpanFactsL (pe : Pos) : {heads : List Sym} → {word : List (Positioned S
 end
 
 mutual
-/-- **Every node's span is the span of its word.** In every tree, each node's span ends at
-    the end of its last token (at the end `pe` of the token before it, when its word is
-    empty), and starts at `pe` or at the start of its first token (`SpanFacts`). The parser
-    takes `pe` when the word is empty or the leftmost children derive the empty word (the
-    Rust convention); `SpanFacts` does not state which case applies. -/
+/-- **Every node's span is the span of its word.** In every tree, each node with a nonempty
+    word spans from the start of its first token to the end of its last token, and each node
+    with an empty word has the empty span `(pe, pe)` at the end `pe` of the token before it
+    (`SpanFacts`). -/
 theorem allSpanFacts (pe : Pos) : {head : Sym} → {word : List (Positioned SG.Tok)} →
     (t : ParseTree head word) → AllSpanFacts pe t
   | _, _, .terminal tok => by
       rw [AllSpanFacts.eq_def]
-      exact ⟨rfl, .inr ⟨tok, [], rfl, rfl⟩⟩
-  | _, _, .nonTerminal p ptl => by
+      rfl
+  | _, _, .nonTerminal (word := w) p ptl => by
       rw [AllSpanFacts.eq_def]
-      refine ⟨⟨?_, ?_⟩, allSpanFactsL pe ptl⟩
-      · have := ptSpan_endPos pe (Grammar.ParseTree.nonTerminal (G := SG.toGrammar) p ptl)
-        rw [ptSpan_nonTerminal] at this
-        exact this
-      · have := ptSpan_startPos pe (Grammar.ParseTree.nonTerminal (G := SG.toGrammar) p ptl)
-        rw [ptSpan_nonTerminal] at this
-        exact this
+      refine ⟨?_, allSpanFactsL pe ptl⟩
+      have := ptSpan_eq pe (Grammar.ParseTree.nonTerminal (G := SG.toGrammar) p ptl)
+      rw [ptSpan_nonTerminal] at this
+      exact (spanFacts_iff pe w _).mpr this
 
 theorem allSpanFactsL (pe : Pos) : {heads : List Sym} → {word : List (Positioned SG.Tok)} →
     (ptl : ParseTreeList heads word) → AllSpanFactsL pe ptl
@@ -423,7 +446,7 @@ mutual
     interpreter run on `toGrammar` computes `ptSpan` and `ptSem`. -/
 theorem ptSem_toGrammar : {head : Sym} → {word : List (Positioned SG.Tok)} →
     (t : ParseTree head word) →
-      Grammar.ptSem (G := SG.toGrammar) t = fun pe => (ptSpan pe t, ptSem pe t)
+      Grammar.ptSem (G := SG.toGrammar) t = fun pe => ((ptSpan pe t, word.isEmpty), ptSem pe t)
   | _, _, .terminal tok => by
       funext pe
       rw [Grammar.ptSem.eq_def]
@@ -438,10 +461,11 @@ theorem ptSem_toGrammar : {head : Sym} → {word : List (Positioned SG.Tok)} →
       refine (congrFun (ptlSem_collect ptl _) pe).trans ?_
       obtain ⟨hs, _, ha⟩ := ptlRVals_spec ptl pe
       simp only [RVals.run_eq, ← RVals.apply_eval, hs, ha, ptSpan_nonTerminal, ptSem_nonTerminal]
+      exact Prod.ext (Prod.ext rfl (ptlNodeSpans_allEmpty pe ptl)) rfl
 
 theorem ptlRVals_spec : {heads : List Sym} → {word : List (Positioned SG.Tok)} →
     (ptl : ParseTreeList heads word) → (pe : Pos) →
-      (ptlRVals ptl).spans pe = ptlSpans pe ptl ∧
+      (ptlRVals ptl).nodeSpans pe = ptlNodeSpans pe ptl ∧
       (ptlRVals ptl).endPos pe = wordEnd pe word ∧
       (∀ {A : Type} (act : arrowsRight A (heads.map SG.semT)),
         (ptlRVals ptl).apply pe act = ptlSem pe ptl act)
@@ -450,9 +474,9 @@ theorem ptlRVals_spec : {heads : List Sym} → {word : List (Positioned SG.Tok)}
       obtain ⟨hs, he, ha⟩ := ptlRVals_spec q pe
       have ht := ptSem_toGrammar t
       refine ⟨?_, ?_, ?_⟩
-      · show (ptlRVals q).spans pe ++ [(Grammar.ptSem (G := SG.toGrammar) t ((ptlRVals q).endPos pe)).1] = _
-        rw [hs, he, ht, ptlSpans_cons]
-      · show (Grammar.ptSem (G := SG.toGrammar) t ((ptlRVals q).endPos pe)).1.endPos = _
+      · show (ptlRVals q).nodeSpans pe ++ [(Grammar.ptSem (G := SG.toGrammar) t ((ptlRVals q).endPos pe)).1] = _
+        rw [hs, he, ht, ptlNodeSpans_cons]
+      · show (Grammar.ptSem (G := SG.toGrammar) t ((ptlRVals q).endPos pe)).1.1.endPos = _
         rw [he, ht]
         simp only
         rw [ptSpan_endPos]
@@ -464,7 +488,7 @@ end
 
 theorem ptSem_toGrammar_apply {head : Sym} {word : List (Positioned SG.Tok)}
     (t : ParseTree head word) (pe : Pos) :
-    Grammar.ptSem (G := SG.toGrammar) t pe = (ptSpan pe t, ptSem pe t) := by
+    Grammar.ptSem (G := SG.toGrammar) t pe = ((ptSpan pe t, word.isEmpty), ptSem pe t) := by
   rw [ptSem_toGrammar]
 
 /-! ### The generic theorems for span grammars -/
@@ -472,13 +496,15 @@ theorem ptSem_toGrammar_apply {head : Sym} {word : List (Positioned SG.Tok)}
 variable [A : Automaton (G := SG.toGrammarSig)]
 
 /-- **Soundness.** If the verified interpreter accepts with the derived value `F`, the
-    consumed prefix has a parse tree whose span and value at every `pe` are `F pe`. -/
+    consumed prefix has a parse tree whose span, emptiness flag and value at every `pe` are
+    `F pe`. -/
 theorem parseCorrect {S : Type} [AppStream S (Positioned SG.Tok)] (init : A.InitState)
     (s : S) (logN : Nat) :
     match Runtime.parse (G := SG.toGrammar) (S := S) init s logN with
     | .Parsed sem s' =>
         ∃ (word : List (Positioned SG.Tok)) (pt : ParseTree (.NT (A.startNt init)) word),
-          s = AppStream.appList word s' ∧ ∀ pe, sem pe = (ptSpan pe pt, ptSem pe pt)
+          s = AppStream.appList word s' ∧
+            ∀ pe, sem pe = ((ptSpan pe pt, word.isEmpty), ptSem pe pt)
     | _ => True := by
   have h := Runtime.parseCorrect (G := SG.toGrammar) (S := S) init s logN
   revert h
@@ -491,13 +517,13 @@ theorem parseCorrect {S : Type} [AppStream S (Positioned SG.Tok)] (init : A.Init
   | _ => intro _; trivial
 
 /-- **Completeness.** A parse tree of the start symbol is accepted with fuel at least its
-    size, and the derived value is its span and value. -/
+    size, and the derived value is its span, emptiness flag and value. -/
 theorem parseComplete {S : Type} [AppStream S (Positioned SG.Tok)] (hComplete : Complete)
     (init : A.InitState) (logN : Nat) {word : List (Positioned SG.Tok)} (bufEnd : S)
     (tree : ParseTree (.NT (A.startNt init)) word) :
     match Runtime.parse (G := SG.toGrammar) (S := S) init (AppStream.appList word bufEnd) logN with
     | .Parsed sem rest =>
-        (∀ pe, sem pe = (ptSpan pe tree, ptSem pe tree)) ∧ rest = bufEnd ∧
+        (∀ pe, sem pe = ((ptSpan pe tree, word.isEmpty), ptSem pe tree)) ∧ rest = bufEnd ∧
           Grammar.ptSize tree ≤ 2 ^ logN
     | .Timeout => 2 ^ logN < Grammar.ptSize tree
     | .Fail _ _ => False
@@ -522,7 +548,7 @@ theorem unambiguity (hComplete : Complete) [Inhabited SG.Tok] (init : A.InitStat
   rw [ptSem_toGrammar, ptSem_toGrammar] at h
   have := congrFun h pe
   simp only [Prod.mk.injEq] at this
-  exact this
+  exact ⟨this.1.1, this.2⟩
 
 end SpanGrammar
 

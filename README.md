@@ -235,10 +235,11 @@ lexer builds the same list; when it has no real positions it wraps each token wi
 An action can refer to the span of any bound symbol. For a binder `x=sym`, the
 name `x_span : Runtime.Span` is in scope in the action body alongside `x`. So in
 `expr :: Ast | l=expr p=PLUS r=atom { … }` the action may use `p_span` for the operator's span or
-`l_span`/`r_span` for the operands'. A production's own span runs from the start
-of its first symbol to the end of its last; an empty right-hand side gets the empty
-span at the end of the last token before it (byte 0 at the start of the input), as in
-the Rust backend. The verified specification has the same spans: its parse trees
+`l_span`/`r_span` for the operands'. A node's span runs from the start
+of its first token to the end of its last token, also when its leftmost symbols derive
+the empty word (an empty `list(X)`, say); a node whose word is empty gets the empty
+span at the end of the last token before it (byte 0 at the start of the input). The
+Rust backend computes the same spans. The verified specification has the same spans: its parse trees
 have positioned tokens, its actions receive the spans of their right-hand side, and
 the theorems hold for actions that read spans. The parser computes every node's span, but
 an `x_span` binder is introduced only where the action names it, and generated code does

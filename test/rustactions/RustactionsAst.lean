@@ -54,6 +54,8 @@ structure Binding where
 inductive Stmt where
   | bind : Binding → Stmt
   | print : Expr → Stmt
+  /-- The spans of a `marked` node, of its `list(tag)` child and of its expression. -/
+  | marked : Runtime.Span → Runtime.Span → Runtime.Span → Stmt
   deriving Repr, Inhabited
 
 /-- A type alias, which the Rust generator unfolds. -/

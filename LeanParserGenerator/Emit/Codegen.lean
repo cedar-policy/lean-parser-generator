@@ -206,7 +206,8 @@ def spanLets (elems : Array Frontend.Elem) (action spans : String) : String :=
     typed values, then wraps the user's verbatim action body in the LHS type's
     constructor. An action that names `<binder>_span` (or `__s<i>`) reads it from the
     span list `__spans`. The node span is not computed here: `Runtime.Exec.spanSem`
-    folds it from the argument spans (`Span.fold`). -/
+    folds it from the argument node spans (`Span.fold`), which carry the flags that mark
+    an empty word. -/
 def emitSem (s : Surface) (e : TyEnv) (augProd : Nat) :
     EmitM (Array (TSyntax `command)) := do
   let natId := mkIdent `Nat
@@ -253,67 +254,70 @@ def cellFor (ctor : String) : String :=
 
     `Stk` has one cell constructor per semantic type: `cUnit` for `Unit` (no value
     field) and `c<i>` for the type of `V.v<i>`. A cell holds the state, the span
-    offsets, and the unwrapped value, so a stack cell is one allocation instead of a
-    cons, two pairs, a `Span` and a `V` box. `Stk.toList` maps it to the
+    offsets, the flag that is `true` iff the cell's word is empty, and the unwrapped
+    value, so a stack cell is one allocation instead of a cons, three pairs, a `Span`
+    and a `V` box. `Stk.toList` maps it to the
     specification stack `List (Nat × VP)`. Returns `(defs, lawful)`: `lawful`
     mentions `flat` and goes after it. -/
 def emitStack (s : Surface) (e : TyEnv) : String × String :=
   let tyCtors : List (String × String × String) :=
     e.types.toList.zipIdx.map (fun (ty, i) => (s!"c{i}", s!"v{i}", ty))
   let ctorDecls := tyCtors.map (fun (c, _, ty) =>
-    s!"  | {c} (st : Nat) (b e : String.Pos.Raw) (x : {ty}) (tl : Stk)")
+    s!"  | {c} (st : Nat) (b e : String.Pos.Raw) (z : Bool) (x : {ty}) (tl : Stk)")
   let toListArms := tyCtors.map (fun (c, v, _) =>
-    s!"  | .{c} st b e x tl => (st, (⟨b, e⟩, .{v} x)) :: tl.toList")
+    s!"  | .{c} st b e z x tl => (st, ((⟨b, e⟩, z), .{v} x)) :: tl.toList")
   let ofListArms := tyCtors.map (fun (c, v, _) =>
-    s!"  | (st, (sp, .{v} x)) :: tl => .{c} st sp.startPos sp.endPos x (Stk.ofList tl)")
-  let topArms := tyCtors.map (fun (c, _, _) => s!"  | .{c} st _ _ _ _ => st")
-  let endArms := tyCtors.map (fun (c, _, _) => s!"  | .{c} _ _ e _ _ => e")
-  let withTopArms := tyCtors.map (fun (c, _, _) => s!"  | .{c} st _ e _ _ => k st e")
-  let acceptArms := tyCtors.map (fun (c, v, _) => s!"  | .{c} _ b e x _ => .ok (⟨b, e⟩, .{v} x)")
+    s!"  | (st, ((sp, z), .{v} x)) :: tl => .{c} st sp.startPos sp.endPos z x (Stk.ofList tl)")
+  let topArms := tyCtors.map (fun (c, _, _) => s!"  | .{c} st _ _ _ _ _ => st")
+  let endArms := tyCtors.map (fun (c, _, _) => s!"  | .{c} _ _ e _ _ _ => e")
+  let withTopArms := tyCtors.map (fun (c, _, _) => s!"  | .{c} st _ e _ _ _ => k st e")
+  let acceptArms := tyCtors.map (fun (c, v, _) =>
+    s!"  | .{c} _ b e z x _ => .ok ((⟨b, e⟩, z), .{v} x)")
   let pushArms := s.tokens.toList.map (fun t =>
     if t.hasVal && e.ctorFor t.ty != "unit" then
-      s!"  | ⟨.{t.name} x, sp⟩ => .{cellFor (e.ctorFor t.ty)} st sp.startPos sp.endPos x tl"
+      s!"  | ⟨.{t.name} x, sp⟩ => .{cellFor (e.ctorFor t.ty)} st sp.startPos sp.endPos false x tl"
     else if t.hasVal then
-      s!"  | ⟨.{t.name} _, sp⟩ => .cUnit st sp.startPos sp.endPos tl"
+      s!"  | ⟨.{t.name} _, sp⟩ => .cUnit st sp.startPos sp.endPos false tl"
     else
-      s!"  | ⟨.{t.name}, sp⟩ => .cUnit st sp.startPos sp.endPos tl")
+      s!"  | ⟨.{t.name}, sp⟩ => .cUnit st sp.startPos sp.endPos false tl")
   let defs := paras [
     lines ([
       "/-- The parser stack: one cell constructor per semantic type (`cUnit` for `Unit`),",
-      "    each holding the state, the span offsets, and the unwrapped value. -/",
+      "    each holding the state, the span offsets, the flag that is `true` iff the cell's",
+      "    word is empty, and the unwrapped value. -/",
       "inductive Stk where",
       "  | nil",
       "  | fail (orig : Stk)",
-      "  | cUnit (st : Nat) (b e : String.Pos.Raw) (tl : Stk)"] ++ ctorDecls),
+      "  | cUnit (st : Nat) (b e : String.Pos.Raw) (z : Bool) (tl : Stk)"] ++ ctorDecls),
     lines ([
       "/-- The specification stack this stack represents. -/",
       "def Stk.toList : Stk → Runtime.Exec.Stack VP",
       "  | .nil => []",
       "  | .fail _ => []",
-      "  | .cUnit st b e tl => (st, (⟨b, e⟩, .unit ())) :: tl.toList"] ++ toListArms),
+      "  | .cUnit st b e z tl => (st, ((⟨b, e⟩, z), .unit ())) :: tl.toList"] ++ toListArms),
     lines ([
       "def Stk.ofList : Runtime.Exec.Stack VP → Stk",
       "  | [] => .nil",
-      "  | (st, (sp, .unit _)) :: tl => .cUnit st sp.startPos sp.endPos (Stk.ofList tl)"] ++
+      "  | (st, ((sp, z), .unit _)) :: tl => .cUnit st sp.startPos sp.endPos z (Stk.ofList tl)"] ++
       ofListArms),
     lines ([
       "theorem Stk.toList_ofList (l : Runtime.Exec.Stack VP) : (Stk.ofList l).toList = l := by",
       "  induction l with",
       "  | nil => rfl",
       "  | cons hd tl ih =>",
-      "    obtain ⟨st, sp, v⟩ := hd",
+      "    obtain ⟨st, ⟨sp, z⟩, v⟩ := hd",
       "    cases v <;> (simp only [Stk.ofList, Stk.toList, ih]; try rfl)"]),
     lines ([
       "@[inline] def Stk.top (start : Nat) : Stk → Nat",
       "  | .nil => start",
       "  | .fail _ => start",
-      "  | .cUnit st _ _ _ => st"] ++ topArms),
+      "  | .cUnit st _ _ _ _ => st"] ++ topArms),
     lines ([
       "/-- The end of the span of the top cell, byte 0 when empty (`Runtime.Exec.stackEnd`). -/",
       "@[inline] def Stk.endPos : Stk → String.Pos.Raw",
       "  | .nil => ⟨0⟩",
       "  | .fail _ => ⟨0⟩",
-      "  | .cUnit _ _ e _ => e"] ++ endArms),
+      "  | .cUnit _ _ e _ _ => e"] ++ endArms),
     lines ([
       "/-- The top state and the end of the top cell, read with one match on the stack (an",
       "    empty right-hand side needs both). -/",
@@ -321,7 +325,7 @@ def emitStack (s : Surface) (e : TyEnv) : String × String :=
       "  match s with",
       "  | .nil => k start ⟨0⟩",
       "  | .fail _ => k start ⟨0⟩",
-      "  | .cUnit st _ e _ => k st e"] ++ withTopArms),
+      "  | .cUnit st _ e _ _ => k st e"] ++ withTopArms),
     lines ([
       "theorem Stk.withTop_eq (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) :",
       "    Stk.withTop start s k = k (Stk.top start s) (Stk.endPos s) := by",
@@ -338,7 +342,7 @@ def emitStack (s : Surface) (e : TyEnv) : String × String :=
       "def Stk.accept : Stk → Runtime.Exec.Result VP",
       "  | .nil => .err \"accept on empty stack\"",
       "  | .fail _ => .err \"accept on empty stack\"",
-      "  | .cUnit _ b e _ => .ok (⟨b, e⟩, .unit ())"] ++ acceptArms),
+      "  | .cUnit _ b e z _ => .ok ((⟨b, e⟩, z), .unit ())"] ++ acceptArms),
     lines ([
       s!"@[inline] def Stk.pushTok (st : Nat) (tok : Runtime.Positioned {s.tokenType}) (tl : Stk) : Stk :=",
       "  match tok with"] ++ pushArms),
@@ -395,13 +399,22 @@ def emitFuse (s : Surface) (e : TyEnv) (g' : IR.Grammar) (startState augProd : N
     match elem.binder with
     | some nm => s!"{nm}_span"
     | none => s!"__s{i}"
-  -- A cell carries its span as two offsets `<span>__b`/`<span>__e`. The production
-  -- span starts where the first symbol starts and ends where the last one ends
-  -- (`Span.fold`); an empty RHS gets the empty span at the end of the top cell
-  -- (`__e`, bound to `Stk.endPos __tail`), as `Runtime.Exec.spanSem` computes.
+  -- A cell carries its span as two offsets `<span>__b`/`<span>__e` and the flag
+  -- `<span>__z` (`true` iff its word is empty). The production span starts where the first
+  -- symbol with a nonempty word starts (the last symbol when all are empty) and ends where
+  -- the last symbol ends; the flag is the conjunction of the flags. These are
+  -- `Span.firstStart` and `Span.allEmpty` unfolded on the matched cells, as
+  -- `Runtime.Exec.spanSem` computes them. An empty RHS gets the empty span at the end of
+  -- the top cell (`__e`, bound to `Stk.endPos __tail`), flagged as empty.
   let foldSpan := fun (elems : Array Frontend.Elem) =>
-    if elems.size == 0 then "__e __e"
-    else s!"{spanName elems[0]! 0}__b {spanName elems[elems.size-1]! (elems.size-1)}__e"
+    if elems.size == 0 then "__e __e true"
+    else
+      let names := (elems.zipIdx.map fun (el, i) => spanName el i).toList
+      let last := names.getLast!
+      let start := (names.dropLast.reverse).foldl
+        (fun acc nm => s!"(_root_.cond {nm}__z {acc} {nm}__b)") s!"{last}__b"
+      let flag := names.foldr (fun nm acc => s!"({nm}__z && {acc})") "true"
+      s!"{start} {last}__e {flag}"
   let numN := g'.numNonterminals
   let mut cmds : Array (TSyntax `command) := #[]
   let mut proofs : Array String := #[]
@@ -426,15 +439,15 @@ def emitFuse (s : Surface) (e : TyEnv) (g' : IR.Grammar) (startState augProd : N
         | some nm =>
           lets := lets ++ s!"let {sn} : Runtime.Span := ⟨{sn}__b, {sn}__e⟩; "
           if ctor == "unit" then
-            pat := s!".{cell} _ {sn}__b {sn}__e ({pat})"
+            pat := s!".{cell} _ {sn}__b {sn}__e {sn}__z ({pat})"
             lets := lets ++ s!"let {nm} : Unit := (); "
           else
-            pat := s!".{cell} _ {sn}__b {sn}__e {nm} ({pat})"
+            pat := s!".{cell} _ {sn}__b {sn}__e {sn}__z {nm} ({pat})"
         | none =>
           if ctor == "unit" then
-            pat := s!".{cell} _ {sn}__b {sn}__e ({pat})"
+            pat := s!".{cell} _ {sn}__b {sn}__e {sn}__z ({pat})"
           else
-            pat := s!".{cell} _ {sn}__b {sn}__e _ ({pat})"
+            pat := s!".{cell} _ {sn}__b {sn}__e {sn}__z _ ({pat})"
       let lhsCell := cellFor lhsCtor
       let mk :=
         if lhsCtor == "unit" then s!"(fun __st => .cUnit __st {foldSpan alt.elems} __tail)"
@@ -664,8 +677,8 @@ def emitTable (g' : IR.Grammar) (tables : Tables) (startState : Nat)
 
 /-- Emit the Menhir-style diagnostics wrappers over `Runtime.Exec` diagnose:
     `terminalName`, `diagnose`, `diagnoseSpanned`, and `errorMessage`. The engine
-    runs at `VP := Span × V`, so `diagnoseSpanned` projects each token's span with
-    `fun (sp, _) => some sp`, and `errorMessage` renders `line:col` when given the
+    runs at `VP := Runtime.NodeSpan × V`, so `diagnoseSpanned` projects each token's span
+    with `fun ((sp, _), _) => some sp`, and `errorMessage` renders `line:col` when given the
     source string. `augNumT` is the augmented terminal count (action-table width);
     `eofIdx` is the end-of-input terminal index. -/
 def emitDiagnostics (s : Surface) (augNumT eofIdx : Nat) : String :=
@@ -687,7 +700,7 @@ def emitDiagnostics (s : Surface) (augNumT eofIdx : Nat) : String :=
     "/-- Diagnose, also recovering the offending token's source span for line:col. -/",
     s!"def diagnoseSpanned (input : List (Runtime.Positioned {s.tokenType})) (logNSteps : Nat := 20) :",
     "    Runtime.Exec.Diagnostic VP × Option Runtime.Span :=",
-    s!"  Runtime.Exec.diagnoseSpanned table {augNumT} (fun (sp, _) => some sp) (input.map decode) logNSteps",
+    s!"  Runtime.Exec.diagnoseSpanned table {augNumT} (fun ((sp, _), _) => some sp) (input.map decode) logNSteps",
     "",
     "/-- A human-readable syntax-error message, or `none` when the input parses.",
     "    Pass `source` to render `line:col`; `messages` overrides per-state text. -/",
@@ -839,14 +852,15 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
       -- docs/DESIGN.md §16.2).
       "public section",
       "namespace " ++ moduleName ]
-    -- The executable engine runs at `VP := Span × V`: each stack value carries its
-    -- source span alongside the semantic value `V`. `decode` attaches each token's
+    -- The executable engine runs at `VP := Runtime.NodeSpan × V`: each stack value carries
+    -- its source span and a flag that is `true` iff its word is empty, alongside the
+    -- semantic value `V`. `decode` attaches each token's
     -- span; `sem`/`fuse<p>` bind `<x>_span` per RHS symbol and fold the production
     -- span (Menhir's start..end). `V` and the dependent refinement stay value-only.
     -- Generated `sem`/`fuse<p>` bind spans an action may ignore, so silence the
     -- package-wide unused-variable linter here.
     let vpAbbrev := lines [
-      "abbrev VP := Runtime.Span × V",
+      "abbrev VP := Runtime.NodeSpan × V",
       "",
       "set_option linter.unusedVariables false" ]
     let entry := lines [

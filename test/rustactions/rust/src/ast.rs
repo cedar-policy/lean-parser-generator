@@ -30,6 +30,8 @@ pub enum Expr<'a> {
 pub enum Stmt<'a> {
     Bind { name: &'a str, value: Expr<'a>, index: u64 },
     Print(Expr<'a>),
+    /// The spans of a `marked` node, of its `list(tag)` child and of its expression.
+    Marked(Span, Span, Span),
 }
 
 #[derive(Debug, Clone, PartialEq)]

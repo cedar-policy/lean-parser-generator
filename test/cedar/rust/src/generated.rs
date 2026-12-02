@@ -2150,10 +2150,13 @@ impl NodeSink for Vec<Node> {
     }
 }
 
+/// A parse stack entry: the state, the start of the symbol's span, and whether the
+/// symbol's word (its tokens) is empty.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub state: u16,
     pub start: u32,
+    pub empty: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2178,7 +2181,7 @@ pub fn parse_from<T: Terminal, S: TokenSource<T>, N: NodeSink>(
     nodes: &mut N,
 ) -> Result<(), StreamError<S::Error>> {
     stack.clear();
-    stack.push(Entry { state: 0, start: 0 });
+    stack.push(Entry { state: 0, start: 0, empty: true });
     let mut ti = 0usize;
     let mut prev_end = 0u32;
     loop {
@@ -2196,7 +2199,7 @@ pub fn parse_from<T: Terminal, S: TokenSource<T>, N: NodeSink>(
                 return Err(StreamError::Parse(ParseError { token: ti, state, term }));
             }
             if a & 1 == 1 {
-                stack.push(Entry { state: (a >> 1) as u16, start: tstart });
+                stack.push(Entry { state: (a >> 1) as u16, start: tstart, empty: false });
                 nodes.push(Node { kind: term, start: tstart, end: tend });
                 prev_end = tend;
                 source.bump();
@@ -2210,7 +2213,17 @@ pub fn parse_from<T: Terminal, S: TokenSource<T>, N: NodeSink>(
             return Err(StreamError::Parse(ParseError { token: ti, state, term: u16::MAX }));
         }
         let base = stack.len() - n;
-        let start = if n > 0 { stack[base].start } else { prev_end };
+        // The node starts at its first child with a nonempty word; an empty word starts
+        // (and ends) at `prev_end`.
+        let mut start = prev_end;
+        let mut empty = true;
+        for e in &stack[base..] {
+            if !e.empty {
+                start = e.start;
+                empty = false;
+                break;
+            }
+        }
         stack.truncate(base);
         let top = stack[base - 1].state as usize;
         let g = GOTO[top * NUM_NONTERMINALS + LHS[prod] as usize] as usize;
@@ -2222,7 +2235,7 @@ pub fn parse_from<T: Terminal, S: TokenSource<T>, N: NodeSink>(
                 Err(StreamError::Parse(ParseError { token: ti, state, term: u16::MAX }))
             };
         }
-        stack.push(Entry { state: g as u16, start });
+        stack.push(Entry { state: g as u16, start, empty });
     }
 }
 
@@ -2266,12 +2279,14 @@ pub struct Span {
     pub end: u32,
 }
 
-/// A parse stack entry. The value of its symbol is on the stack of its type in `Stacks`.
+/// A parse stack entry: the state, the span of its symbol, and whether the symbol's word
+/// (its tokens) is empty. The value of its symbol is on the stack of its type in `Stacks`.
 #[derive(Clone, Copy, Debug)]
 pub struct ValueEntry {
     pub state: u16,
     pub start: u32,
     pub end: u32,
+    pub empty: bool,
 }
 
 /// The buffers of `parse_values`: the entry stack and one value stack per type.
@@ -2399,7 +2414,7 @@ pub fn parse_values_from<'a, S: TokenSource<Tok<'a>>>(
     stacks: &mut Stacks<'a>,
 ) -> Result<crate::cst::Policies, StreamError<S::Error>> {
     stacks.clear();
-    stacks.entries.push(ValueEntry { state: 0, start: 0, end: 0 });
+    stacks.entries.push(ValueEntry { state: 0, start: 0, end: 0, empty: true });
     let mut ti = 0usize;
     let mut prev_end = 0u32;
     loop {
@@ -2421,7 +2436,7 @@ pub fn parse_values_from<'a, S: TokenSource<Tok<'a>>>(
                 if let Some(t) = tok {
                     push_payload(stacks, &t.tok);
                 }
-                stacks.entries.push(ValueEntry { state: (a >> 1) as u16, start: tstart, end: tend });
+                stacks.entries.push(ValueEntry { state: (a >> 1) as u16, start: tstart, end: tend, empty: false });
                 prev_end = tend;
                 source.bump();
                 ti += 1;
@@ -2434,7 +2449,17 @@ pub fn parse_values_from<'a, S: TokenSource<Tok<'a>>>(
             return Err(StreamError::Parse(ParseError { token: ti, state, term: u16::MAX }));
         }
         let __base = stacks.entries.len() - __n;
-        let __start = if __n > 0 { stacks.entries[__base].start } else { prev_end };
+        // The node starts at its first child with a nonempty word; an empty word starts
+        // (and ends) at `prev_end`.
+        let mut __start = prev_end;
+        let mut __empty = true;
+        for __e in &stacks.entries[__base..] {
+            if !__e.empty {
+                __start = __e.start;
+                __empty = false;
+                break;
+            }
+        }
         let Stacks { entries: __stack, v1: __s1, v2: __s2, v3: __s3, v4: __s4, v5: __s5, v6: __s6, v7: __s7, v8: __s8, v9: __s9, v10: __s10, v11: __s11, v12: __s12, v13: __s13, v14: __s14, v15: __s15, v16: __s16, v17: __s17, v18: __s18, v19: __s19, v20: __s20, v21: __s21, v22: __s22, v23: __s23, v24: __s24, v25: __s25, v26: __s26, v27: __s27, v28: __s28, v29: __s29, v30: __s30, v31: __s31, v32: __s32, v33: __s33, v34: __s34, v35: __s35, v36: __s36, v37: __s37, v38: __s38, v39: __s39, v40: __s40, v41: __s41, v42: __s42, v43: __s43, v44: __s44 } = &mut *stacks;
         match prod {
             AUG_PROD => {
@@ -3564,7 +3589,7 @@ Vec::new()
         if __g == NONE {
             return Err(StreamError::Parse(ParseError { token: ti, state, term: u16::MAX }));
         }
-        __stack.push(ValueEntry { state: __g as u16, start: __start, end: prev_end });
+        __stack.push(ValueEntry { state: __g as u16, start: __start, end: prev_end, empty: __empty });
     }
 }
 

@@ -38,7 +38,7 @@ The generic runtime proves:
 | Two parse trees for one word have equal semantics | `Complete` | `Runtime.unambiguity` |
 | Parser execution simulates the dependent interpreter at matching fuel | generated `ExecRefinement`, `Safe` | `Runtime.Refinement.run_refines`, generated `parse_eq_dependent` |
 | For a span grammar, the derived semantics of a tree is its span and value; the three theorems above hold over positioned trees | none / `Complete` | `Runtime.SpanGrammar.ptSem_toGrammar`, `SpanGrammar.parseCorrect`, `parseComplete`, `unambiguity` |
-| Every node's span ends at the end of its word (the end `pe` of the previous token for an empty word) and starts at `pe` or at its first token | none | `Runtime.SpanGrammar.allSpanFacts` |
+| Every node with a nonempty word spans from the start of its first token to the end of its last token; a node with an empty word has the span `(pe, pe)`, where `pe` is the end of the previous token | none | `Runtime.SpanGrammar.allSpanFacts` |
 
 `Safe` and `Complete` are derived from executable Boolean validators:
 
@@ -249,32 +249,43 @@ class SpanGrammar extends GrammarSig where
 `Positioned Tok`, and are computed by library functions:
 
 - `ptSpan pe t` is the span of a tree whose preceding token ends at `pe`: a leaf's token
-  span, or `Span.fold pe` of the children's spans. `Span.fold pe []` is the empty span
-  `(pe, pe)`; otherwise the span runs from the start of the first child to the end of the
-  last. This is the convention of the Rust backend (`prev_end` in
-  `Emit/Rust/Values.lean`).
-- A child starts after the word before it: in `ptlSpans`/`ptlSem` the child of the cell
+  span, or the span of `Span.fold pe` of the children's node spans (`ptlNodeSpans`). A
+  node span (`Runtime.NodeSpan := Span × Bool`) is a span and a flag that is `true` iff
+  the child's word is empty. `Span.fold` starts the node at the start of its first child
+  with a nonempty word (`Span.firstStart`), ends it at the end of its last child
+  (`Span.listEnd`), and sets the flag to the conjunction of the children's flags
+  (`Span.allEmpty`). `Span.fold pe []` is the empty span `(pe, pe)`. The width of a span
+  does not tell whether the word is empty, because a token can have a zero-width span
+  (the end-of-input token), so the flag is carried. The Rust backend uses the same
+  convention (`prev_end` and `ValueEntry.empty` in `Emit/Rust/Values.lean`).
+- A child starts after the word before it: in `ptlNodeSpans`/`ptlSem` the child of the cell
   `cons q t` is evaluated at `wordEnd pe wordQ`, the end of the last token of `q`'s word
   (or `pe` when that word is empty).
 - `ptSem pe t` passes each action the spans of its children.
 
 Facts proved once: `ptSpan_endPos` (a node's span ends at `wordEnd pe word`),
-`ptSpan_startPos` (it starts at `pe` or at the start of the first token of its word),
-`ptSpan_of_nil` (an empty word gives `(pe, pe)`), and `allSpanFacts` (the same for
-every node of a tree, `AllSpanFacts`). With the Rust convention, a node whose leftmost
-children derive the empty word starts at `pe`, not at its first token.
-`Lexer.PosLexing.allNodeText` (`Lexer/SpanText.lean`) combines these facts with a
-positioned tokenization of `s`: every node's span delimits a substring of `s`, and every
-leaf's span is its lexeme (`AllNodeText`, §6.1).
+`ptSpan_startPos` (it starts at `wordStart pe word`, the start of the first token of its
+word, or `pe` when the word is empty), `ptSpan_eq` (both together:
+`ptSpan pe t = ⟨wordStart pe word, wordEnd pe word⟩`), `ptSpan_of_nil` (an empty word
+gives `(pe, pe)`), and `allSpanFacts` (every node of a tree satisfies `SpanFacts`,
+`AllSpanFacts`). `SpanFacts pe word sp` is `sp = ⟨pe, pe⟩` for an empty word and
+`sp = ⟨first token's start, last token's end⟩` otherwise. A node whose leftmost children
+derive the empty word, such as a left-recursive `list(X)` or a rule that begins with one,
+starts at its first token. `Lexer.PosLexing.allNodeText` (`Lexer/SpanText.lean`) combines
+these facts with a positioned tokenization of `s`: every node's span delimits a substring
+of `s`, and every leaf's span is its lexeme (`AllNodeText`, §6.1), so the span of a node
+with a nonempty word is the byte range from the start of its first lexeme to the end of
+its last lexeme.
 
 The interpreter is not changed. A span grammar runs on its derived grammar
-`SpanGrammar.toGrammar`, whose semantic value for `s` is `semR s = Pos → Span × semT s`
-and whose token type is `Positioned Tok`. An `ε` subtree needs the position `pe` of the
-token before it, which its own word does not determine, so the derived value is a
-function of that position. `readerAction p` evaluates the children left to right, each
-from the end of the previous one, and applies the action to their spans. The theorem
+`SpanGrammar.toGrammar`, whose semantic value for `s` is
+`semR s = Pos → NodeSpan × semT s` and whose token type is `Positioned Tok`. An `ε`
+subtree needs the position `pe` of the token before it, which its own word does not
+determine, so the derived value is a function of that position. `readerAction p`
+evaluates the children left to right, each from the end of the previous one, folds their
+node spans, and applies the action to their spans (without the flags). The theorem
 `ptSem_toGrammar` proves that the derived semantics of a tree is
-`fun pe => (ptSpan pe t, ptSem pe t)`, so `parseCorrect`, `parseComplete` and
+`fun pe => ((ptSpan pe t, word.isEmpty), ptSem pe t)`, so `parseCorrect`, `parseComplete` and
 `unambiguity` transfer without new proofs (`SpanGrammar.parseCorrect`,
 `SpanGrammar.parseComplete`, `SpanGrammar.unambiguity`). The value of a parse is the
 derived value at byte 0. The derived values are evaluated by `decide +kernel` in the
@@ -413,11 +424,9 @@ For a lexer with one mode whose rules all `stay`:
   `Lexer/SpanText.lean`: every leaf's span is `[a, b)` for positions `a ≤ b` of `s` and a
   rule's action emits its token from the lexeme `s.extract a b`, or it is the end-of-input
   token at the end of `s` (`Lexer.TokenLexeme`); every inner node's span is `[a, b)` for
-  positions `a ≤ b` of `s` (`Lexer.SpanIn`) that satisfy `SpanFacts`: `b` is the end of the
-  node's word, or the end `pe` of the token before the node when the word is empty, and `a`
-  is `pe` or the start of the lexeme of the first token of the word. `SpanFacts` does not
-  state which of the two `a` is; the parser takes `pe` when the word is empty or the
-  leftmost children derive the empty word);
+  positions `a ≤ b` of `s` (`Lexer.SpanIn`) that satisfy `SpanFacts`: for a nonempty word,
+  `a` is the start of the lexeme of its first token and `b` the end of the lexeme of its
+  last token; for an empty word, `a = b = pe`, the end of the token before the node);
 - with a valueless `%eof` token, the tree covers the tokens: `word_eq_of_lexes s ts h tree rest hs` (if `L.Lexes s ts` and
   `toStream ts = appList word rest` for a start tree over `word`, then `word = ts`) and
   `parseStr_sound_exact s k p accepted` (an accepted `s` has `L.tokenize s = .ok ts`,
@@ -453,25 +462,28 @@ theorems shows the standard axioms and per-grammar `native_decide` axioms only.
 The executable output contains:
 
 - a generated sum type `V` covering every semantic value type;
-- `abbrev VP := Runtime.Span × V`, the engine value: each stack cell carries the
-  semantic value together with its source span;
+- `abbrev VP := Runtime.NodeSpan × V`, the engine value: each stack cell carries the
+  semantic value together with its source span and a flag that is `true` iff its word is
+  empty;
 - token decoding `decode : Runtime.Positioned Tok → Nat × VP`, attaching each
   token's span;
 - semantic actions: `semV : Nat → List Span → List V → V` runs the action of a
   production on the values of its right-hand side and, when the action names
   `x_span`, binds it from the span list (`spans.getD i Span.dummy`). The engine's action
   is `sem := Runtime.Exec.spanSem semV`, which computes the node span in the library:
-  `Span.fold (stackEnd rest) spans`, where `stackEnd rest` is the end of the cell below
-  the popped cells (byte 0 on the empty stack). That is the end of the last shifted
-  token, so an empty right-hand side gets the empty span there, as in the Rust backend.
-  The fused reduces `fuse<p>` compute the same span inline from the cell offsets; for an
-  empty right-hand side they read the top state and the end of the top cell with one
-  match (`Stk.withTop`, with `Stk.withTop_eq`). An action that never mentions `x_span`
+  `Span.fold (stackEnd rest)` of the popped node spans, where `stackEnd rest` is the end
+  of the cell below the popped cells (byte 0 on the empty stack). That is the end of the
+  last shifted token, so an empty right-hand side gets the empty span there, as in the
+  Rust backend. The fused reduces `fuse<p>` compute the same node span inline from the
+  cell offsets and flags (`Span.firstStart` and `Span.allEmpty` unfolded into a chain of
+  `cond` on the flags, which stops at the first child with a nonempty word); for an empty
+  right-hand side they read the top state and the end of the top cell with one match
+  (`Stk.withTop`, with `Stk.withTop_eq`). An action that never mentions `x_span`
   binds no span variable, and generated `semV`/`fuse<p>` set
   `linter.unusedVariables false` so that an ignored span is not a warning;
 - flat Pager action/goto arrays;
 - `run : List (Runtime.Positioned Tok) → Runtime.Exec.Result VP` and
-  `parse : List (Runtime.Positioned Tok) → Option StartTy`, which drops the span;
+  `parse : List (Runtime.Positioned Tok) → Option StartTy`, which drops the node span;
 - with `%option parseStr` and a `%lexer` block, `runStream (input : String)
   (logNSteps := 20) : Runtime.Exec.Result VP` and `parseStr (input : String)
   (logNSteps := 20) : Option StartTy`, which pull tokens from the byte lexer as the
@@ -1941,7 +1953,8 @@ spans to a run with dummy spans.
   states, 59 classes, 71 byte states).
 - Spans. The dependent specification is a span grammar (§4.4); `parse_eq_dependent` holds
   on every positioned token list, and the executable parser computes node spans with
-  `Runtime.Exec.spanSem`, the same fold as `SpanGrammar.ptSpan`. The previous design kept
+  `Runtime.Exec.spanSem`, the same fold as `SpanGrammar.ptSpan` (both over node spans
+  that carry an emptiness flag). The previous design kept
   the dependent side span-free and transferred results to real spans through
   `SpanIndependent`, which was proved only for grammars whose actions read no span; it
   was false for `test/spanuse`, whose theorems took it as the hypothesis `hspan` and
