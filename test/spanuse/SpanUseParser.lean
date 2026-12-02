@@ -88,7 +88,7 @@ theorem Stk.toList_ofList (l : Runtime.Exec.Stack VP) : (Stk.ofList l).toList = 
   | nil => rfl
   | cons hd tl ih =>
     obtain ⟨st, ⟨sp, z⟩, v⟩ := hd
-    cases v <;> (simp only [Stk.ofList, Stk.toList, ih]; try rfl)
+    cases v <;> exact congrArg (List.cons _) ih
 
 @[inline] def Stk.top (start : Nat) : Stk → Nat
   | .nil => start
@@ -175,12 +175,14 @@ def lenData : Array Nat :=
 
 def fuse0 : Stk → Stk :=
   fun stk => match stk with
-    | .c0N _ w_span__b w_span__e w (__tail) => let w_span : Runtime.Span := ⟨w_span__b, w_span__e⟩; Runtime.Exec.pushGotoWith gotoData 2 0 (Stk.top 0 __tail) (fun __st => .c0N __st w_span__b w_span__e (w_span.endPos.byteIdx - w_span.startPos.byteIdx) __tail) (fun _ => .fail stk)
+    | .c0N _ w_span__b w_span__e w __tail => let w_span : Runtime.Span := ⟨w_span__b, w_span__e⟩; Runtime.Exec.pushGotoWith gotoData 2 0 (Stk.top 0 __tail) (fun __st => .c0N __st w_span__b w_span__e (w_span.endPos.byteIdx - w_span.startPos.byteIdx) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse1 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s1__b __s1__e (.c0N _ w_span__b w_span__e w (__tail)) => let w_span : Runtime.Span := ⟨w_span__b, w_span__e⟩; Runtime.Exec.pushGotoWith gotoData 2 0 (Stk.top 0 __tail) (fun __st => .c0N __st w_span__b __s1__e (w) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s1__b __s1__e __t1 => (match __t1 with
+      | .c0N _ w_span__b w_span__e w __tail => let w_span : Runtime.Span := ⟨w_span__b, w_span__e⟩; Runtime.Exec.pushGotoWith gotoData 2 0 (Stk.top 0 __tail) (fun __st => .c0N __st w_span__b __s1__e (w) __tail) (fun _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse : Nat → Stk → Stk :=
@@ -226,9 +228,11 @@ theorem fuseOK1 : Runtime.Exec.FuseOKAt stackOps flat 1 fuse1 := by
   intro stk
   unfold fuse1
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 1
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · try dsimp only
+      apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 1
+      all_goals first | exact fun _ => rfl | rfl
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK : Runtime.Exec.FuseOK stackOps flat fuse :=

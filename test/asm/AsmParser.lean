@@ -436,7 +436,7 @@ theorem Stk.toList_ofList (l : Runtime.Exec.Stack VP) : (Stk.ofList l).toList = 
   | nil => rfl
   | cons hd tl ih =>
     obtain ⟨st, ⟨sp, z⟩, v⟩ := hd
-    cases v <;> (simp only [Stk.ofList, Stk.toList, ih]; try rfl)
+    cases v <;> exact congrArg (List.cons _) ih
 
 @[inline] def Stk.top (start : Nat) : Stk → Nat
   | .nil => start
@@ -1016,137 +1016,247 @@ def lenData : Array Nat :=
 
 def fuse0 : Stk → Stk :=
   fun stk => match stk with
-    | .c15 _ ss_span__b ss_span__e ss_span__z ss (__tail) => let ss_span : Runtime.Span := ⟨ss_span__b, ss_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 0 (Stk.top 0 __tail) (fun __st => .c0 __st ss_span__b ss_span__e (ss_span__z && true) (ss) __tail) (fun _ => .fail stk)
+    | .c15 _ ss_span__b ss_span__e ss_span__z ss __tail => let ss_span : Runtime.Span := ⟨ss_span__b, ss_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 0 (Stk.top 0 __tail) (fun __st => .c0 __st ss_span__b ss_span__e (ss_span__z && true) (ss) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse1 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ n_span__b n_span__e n (.cUnitN _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b n_span__e (Section.arch n) __tail) (fun _ => .fail stk)
+    | .c28N _ n_span__b n_span__e n __t1 => (match __t1 with
+      | .cUnitN _ __s0__b __s0__e __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b n_span__e (Section.arch n) __tail) (fun _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse2 : Stk → Stk :=
   fun stk => match stk with
-    | .c29N _ n_span__b n_span__e n (.cUnitN _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b n_span__e (Section.unit n) __tail) (fun _ => .fail stk)
+    | .c29N _ n_span__b n_span__e n __t1 => (match __t1 with
+      | .cUnitN _ __s0__b __s0__e __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b n_span__e (Section.unit n) __tail) (fun _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse3 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ n_span__b n_span__e n (.cUnitN _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b n_span__e (Section.entry n) __tail) (fun _ => .fail stk)
+    | .c28N _ n_span__b n_span__e n __t1 => (match __t1 with
+      | .cUnitN _ __s0__b __s0__e __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b n_span__e (Section.entry n) __tail) (fun _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse4 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s3__b __s3__e (.c16 _ xs_span__b xs_span__e xs_span__z xs (.cUnitN _ __s1__b __s1__e (.cUnitN _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.buffers xs) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s3__b __s3__e __t1 => (match __t1 with
+      | .c16 _ xs_span__b xs_span__e xs_span__z xs __t2 => (match __t2 with
+        | .cUnitN _ __s1__b __s1__e __t3 => (match __t3 with
+          | .cUnitN _ __s0__b __s0__e __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.buffers xs) __tail) (fun _ => .fail stk)
+          | _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse5 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s3__b __s3__e (.c16 _ xs_span__b xs_span__e xs_span__z xs (.cUnitN _ __s1__b __s1__e (.cUnitN _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.params xs) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s3__b __s3__e __t1 => (match __t1 with
+      | .c16 _ xs_span__b xs_span__e xs_span__z xs __t2 => (match __t2 with
+        | .cUnitN _ __s1__b __s1__e __t3 => (match __t3 with
+          | .cUnitN _ __s0__b __s0__e __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.params xs) __tail) (fun _ => .fail stk)
+          | _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse6 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s3__b __s3__e (.c16 _ xs_span__b xs_span__e xs_span__z xs (.cUnitN _ __s1__b __s1__e (.cUnitN _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.temps xs) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s3__b __s3__e __t1 => (match __t1 with
+      | .c16 _ xs_span__b xs_span__e xs_span__z xs __t2 => (match __t2 with
+        | .cUnitN _ __s1__b __s1__e __t3 => (match __t3 with
+          | .cUnitN _ __s0__b __s0__e __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.temps xs) __tail) (fun _ => .fail stk)
+          | _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse7 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s3__b __s3__e (.c17 _ xs_span__b xs_span__e xs_span__z xs (.cUnitN _ __s1__b __s1__e (.cUnitN _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.consts xs) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s3__b __s3__e __t1 => (match __t1 with
+      | .c17 _ xs_span__b xs_span__e xs_span__z xs __t2 => (match __t2 with
+        | .cUnitN _ __s1__b __s1__e __t3 => (match __t3 with
+          | .cUnitN _ __s0__b __s0__e __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.consts xs) __tail) (fun _ => .fail stk)
+          | _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse8 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s3__b __s3__e (.c18 _ xs_span__b xs_span__e xs_span__z xs (.cUnitN _ __s1__b __s1__e (.cUnitN _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.layout xs) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s3__b __s3__e __t1 => (match __t1 with
+      | .c18 _ xs_span__b xs_span__e xs_span__z xs __t2 => (match __t2 with
+        | .cUnitN _ __s1__b __s1__e __t3 => (match __t3 with
+          | .cUnitN _ __s0__b __s0__e __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.layout xs) __tail) (fun _ => .fail stk)
+          | _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse9 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s3__b __s3__e (.c19 _ xs_span__b xs_span__e xs_span__z xs (.cUnitN _ __s1__b __s1__e (.cUnitN _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.groups xs) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s3__b __s3__e __t1 => (match __t1 with
+      | .c19 _ xs_span__b xs_span__e xs_span__z xs __t2 => (match __t2 with
+        | .cUnitN _ __s1__b __s1__e __t3 => (match __t3 with
+          | .cUnitN _ __s0__b __s0__e __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.groups xs) __tail) (fun _ => .fail stk)
+          | _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse10 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s3__b __s3__e (.c20 _ xs_span__b xs_span__e xs_span__z xs (.cUnitN _ __s1__b __s1__e (.cUnitN _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.settings xs) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s3__b __s3__e __t1 => (match __t1 with
+      | .c20 _ xs_span__b xs_span__e xs_span__z xs __t2 => (match __t2 with
+        | .cUnitN _ __s1__b __s1__e __t3 => (match __t3 with
+          | .cUnitN _ __s0__b __s0__e __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.settings xs) __tail) (fun _ => .fail stk)
+          | _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse11 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s3__b __s3__e (.c21 _ xs_span__b xs_span__e xs_span__z xs (.cUnitN _ __s1__b __s1__e (.cUnitN _ __s0__b __s0__e (__tail)))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.links xs) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s3__b __s3__e __t1 => (match __t1 with
+      | .c21 _ xs_span__b xs_span__e xs_span__z xs __t2 => (match __t2 with
+        | .cUnitN _ __s1__b __s1__e __t3 => (match __t3 with
+          | .cUnitN _ __s0__b __s0__e __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b __s3__e (Section.links xs) __tail) (fun _ => .fail stk)
+          | _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse12 : Stk → Stk :=
   fun stk => match stk with
-    | .c9 _ es_span__b es_span__e es_span__z es (.cUnitN _ __s0__b __s0__e (__tail)) => let es_span : Runtime.Span := ⟨es_span__b, es_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b es_span__e (Section.code es) __tail) (fun _ => .fail stk)
+    | .c9 _ es_span__b es_span__e es_span__z es __t1 => (match __t1 with
+      | .cUnitN _ __s0__b __s0__e __tail => let es_span : Runtime.Span := ⟨es_span__b, es_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 1 (Stk.top 0 __tail) (fun __st => .c1N __st __s0__b es_span__e (Section.code es) __tail) (fun _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse13 : Stk → Stk :=
   fun stk => match stk with
-    | .c23 _ p_span__b p_span__e p_span__z p (.cUnitN _ __s5__b __s5__e (.c22 _ ds_span__b ds_span__e ds_span__z ds (.cUnitN _ __s3__b __s3__e (.c28N _ t_span__b t_span__e t (.cUnitN _ __s1__b __s1__e (.c28N _ n_span__b n_span__e n (__tail))))))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let t_span : Runtime.Span := ⟨t_span__b, t_span__e⟩; let ds_span : Runtime.Span := ⟨ds_span__b, ds_span__e⟩; let p_span : Runtime.Span := ⟨p_span__b, p_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 2 (Stk.top 0 __tail) (fun __st => .c2N __st n_span__b p_span__e ({ name := n, ty := t, dims := ds, place := p }) __tail) (fun _ => .fail stk)
+    | .c23 _ p_span__b p_span__e p_span__z p __t1 => (match __t1 with
+      | .cUnitN _ __s5__b __s5__e __t2 => (match __t2 with
+        | .c22 _ ds_span__b ds_span__e ds_span__z ds __t3 => (match __t3 with
+          | .cUnitN _ __s3__b __s3__e __t4 => (match __t4 with
+            | .c28N _ t_span__b t_span__e t __t5 => (match __t5 with
+              | .cUnitN _ __s1__b __s1__e __t6 => (match __t6 with
+                | .c28N _ n_span__b n_span__e n __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let t_span : Runtime.Span := ⟨t_span__b, t_span__e⟩; let ds_span : Runtime.Span := ⟨ds_span__b, ds_span__e⟩; let p_span : Runtime.Span := ⟨p_span__b, p_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 2 (Stk.top 0 __tail) (fun __st => .c2N __st n_span__b p_span__e ({ name := n, ty := t, dims := ds, place := p }) __tail) (fun _ => .fail stk)
+                | _ => .fail stk)
+              | _ => .fail stk)
+            | _ => .fail stk)
+          | _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse14 : Stk → Stk :=
   fun stk => match stk with
-    | .c7N _ v_span__b v_span__e v (.cUnitN _ __s6__b __s6__e (.cUnitN _ __s5__b __s5__e (.c22 _ ds_span__b ds_span__e ds_span__z ds (.cUnitN _ __s3__b __s3__e (.c28N _ t_span__b t_span__e t (.cUnitN _ __s1__b __s1__e (.c28N _ n_span__b n_span__e n (__tail)))))))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let t_span : Runtime.Span := ⟨t_span__b, t_span__e⟩; let ds_span : Runtime.Span := ⟨ds_span__b, ds_span__e⟩; let v_span : Runtime.Span := ⟨v_span__b, v_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 3 (Stk.top 0 __tail) (fun __st => .c3N __st n_span__b v_span__e ({ name := n, ty := t, dims := ds, init := v }) __tail) (fun _ => .fail stk)
+    | .c7N _ v_span__b v_span__e v __t1 => (match __t1 with
+      | .cUnitN _ __s6__b __s6__e __t2 => (match __t2 with
+        | .cUnitN _ __s5__b __s5__e __t3 => (match __t3 with
+          | .c22 _ ds_span__b ds_span__e ds_span__z ds __t4 => (match __t4 with
+            | .cUnitN _ __s3__b __s3__e __t5 => (match __t5 with
+              | .c28N _ t_span__b t_span__e t __t6 => (match __t6 with
+                | .cUnitN _ __s1__b __s1__e __t7 => (match __t7 with
+                  | .c28N _ n_span__b n_span__e n __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let t_span : Runtime.Span := ⟨t_span__b, t_span__e⟩; let ds_span : Runtime.Span := ⟨ds_span__b, ds_span__e⟩; let v_span : Runtime.Span := ⟨v_span__b, v_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 3 (Stk.top 0 __tail) (fun __st => .c3N __st n_span__b v_span__e ({ name := n, ty := t, dims := ds, init := v }) __tail) (fun _ => .fail stk)
+                  | _ => .fail stk)
+                | _ => .fail stk)
+              | _ => .fail stk)
+            | _ => .fail stk)
+          | _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse15 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s4__b __s4__e (.c19 _ rs_span__b rs_span__e rs_span__z rs (.cUnitN _ __s2__b __s2__e (.cUnitN _ __s1__b __s1__e (.c28N _ n_span__b n_span__e n (__tail))))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let rs_span : Runtime.Span := ⟨rs_span__b, rs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 4 (Stk.top 0 __tail) (fun __st => .c4N __st n_span__b __s4__e ({ name := n, rows := rs }) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s4__b __s4__e __t1 => (match __t1 with
+      | .c19 _ rs_span__b rs_span__e rs_span__z rs __t2 => (match __t2 with
+        | .cUnitN _ __s2__b __s2__e __t3 => (match __t3 with
+          | .cUnitN _ __s1__b __s1__e __t4 => (match __t4 with
+            | .c28N _ n_span__b n_span__e n __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let rs_span : Runtime.Span := ⟨rs_span__b, rs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 4 (Stk.top 0 __tail) (fun __st => .c4N __st n_span__b __s4__e ({ name := n, rows := rs }) __tail) (fun _ => .fail stk)
+            | _ => .fail stk)
+          | _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse16 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s2__b __s2__e (.c22 _ xs_span__b xs_span__e xs_span__z xs (.cUnitN _ __s0__b __s0__e (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 5 (Stk.top 0 __tail) (fun __st => .c5N __st __s0__b __s2__e (xs) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s2__b __s2__e __t1 => (match __t1 with
+      | .c22 _ xs_span__b xs_span__e xs_span__z xs __t2 => (match __t2 with
+        | .cUnitN _ __s0__b __s0__e __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 5 (Stk.top 0 __tail) (fun __st => .c5N __st __s0__b __s2__e (xs) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse17 : Stk → Stk :=
   fun stk => match stk with
-    | .c7N _ v_span__b v_span__e v (.cUnitN _ __s1__b __s1__e (.c28N _ k_span__b k_span__e k (__tail))) => let k_span : Runtime.Span := ⟨k_span__b, k_span__e⟩; let v_span : Runtime.Span := ⟨v_span__b, v_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 6 (Stk.top 0 __tail) (fun __st => .c6N __st k_span__b v_span__e ({ key := k, value := v }) __tail) (fun _ => .fail stk)
+    | .c7N _ v_span__b v_span__e v __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c28N _ k_span__b k_span__e k __tail => let k_span : Runtime.Span := ⟨k_span__b, k_span__e⟩; let v_span : Runtime.Span := ⟨v_span__b, v_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 6 (Stk.top 0 __tail) (fun __st => .c6N __st k_span__b v_span__e ({ key := k, value := v }) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse18 : Stk → Stk :=
   fun stk => match stk with
-    | .c29N _ n_span__b n_span__e n (__tail) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st n_span__b n_span__e (Value.num n) __tail) (fun _ => .fail stk)
+    | .c29N _ n_span__b n_span__e n __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st n_span__b n_span__e (Value.num n) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse19 : Stk → Stk :=
   fun stk => match stk with
-    | .c29N _ n_span__b n_span__e n (.cUnitN _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st __s0__b n_span__e (Value.neg n) __tail) (fun _ => .fail stk)
+    | .c29N _ n_span__b n_span__e n __t1 => (match __t1 with
+      | .cUnitN _ __s0__b __s0__e __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st __s0__b n_span__e (Value.neg n) __tail) (fun _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse20 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ h_span__b h_span__e h (__tail) => let h_span : Runtime.Span := ⟨h_span__b, h_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st h_span__b h_span__e (Value.hex h) __tail) (fun _ => .fail stk)
+    | .c28N _ h_span__b h_span__e h __tail => let h_span : Runtime.Span := ⟨h_span__b, h_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st h_span__b h_span__e (Value.hex h) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse21 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ f_span__b f_span__e f (__tail) => let f_span : Runtime.Span := ⟨f_span__b, f_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st f_span__b f_span__e (Value.real f) __tail) (fun _ => .fail stk)
+    | .c28N _ f_span__b f_span__e f __tail => let f_span : Runtime.Span := ⟨f_span__b, f_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st f_span__b f_span__e (Value.real f) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse22 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ s_span__b s_span__e s (__tail) => let s_span : Runtime.Span := ⟨s_span__b, s_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st s_span__b s_span__e (Value.str s) __tail) (fun _ => .fail stk)
+    | .c28N _ s_span__b s_span__e s __tail => let s_span : Runtime.Span := ⟨s_span__b, s_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st s_span__b s_span__e (Value.str s) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse23 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st x_span__b x_span__e (Value.id x) __tail) (fun _ => .fail stk)
+    | .c28N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st x_span__b x_span__e (Value.id x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse24 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s2__b __s2__e (.c24 _ vs_span__b vs_span__e vs_span__z vs (.cUnitN _ __s0__b __s0__e (__tail))) => let vs_span : Runtime.Span := ⟨vs_span__b, vs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st __s0__b __s2__e (Value.list vs) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s2__b __s2__e __t1 => (match __t1 with
+      | .c24 _ vs_span__b vs_span__e vs_span__z vs __t2 => (match __t2 with
+        | .cUnitN _ __s0__b __s0__e __tail => let vs_span : Runtime.Span := ⟨vs_span__b, vs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 7 (Stk.top 0 __tail) (fun __st => .c7N __st __s0__b __s2__e (Value.list vs) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse25 : Stk → Stk :=
   fun stk => match stk with
-    | .c25N _ ms_span__b ms_span__e ms (.cUnitN _ __s1__b __s1__e (.c28N _ n_span__b n_span__e n (__tail))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let ms_span : Runtime.Span := ⟨ms_span__b, ms_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 8 (Stk.top 0 __tail) (fun __st => .c8N __st n_span__b ms_span__e ({ name := n, members := ms }) __tail) (fun _ => .fail stk)
+    | .c25N _ ms_span__b ms_span__e ms __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c28N _ n_span__b n_span__e n __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let ms_span : Runtime.Span := ⟨ms_span__b, ms_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 8 (Stk.top 0 __tail) (fun __st => .c8N __st n_span__b ms_span__e ({ name := n, members := ms }) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse26 : Stk → Stk :=
   fun stk => match stk with
-    | .c10N _ e_span__b e_span__e e (.c9 _ xs_span__b xs_span__e xs_span__z xs (__tail)) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let e_span : Runtime.Span := ⟨e_span__b, e_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 9 (Stk.top 0 __tail) (fun __st => .c9 __st (_root_.cond xs_span__z e_span__b xs_span__b) e_span__e (xs_span__z && false) (xs.push e) __tail) (fun _ => .fail stk)
+    | .c10N _ e_span__b e_span__e e __t1 => (match __t1 with
+      | .c9 _ xs_span__b xs_span__e xs_span__z xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let e_span : Runtime.Span := ⟨e_span__b, e_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 9 (Stk.top 0 __tail) (fun __st => .c9 __st (_root_.cond xs_span__z e_span__b xs_span__b) e_span__e (xs_span__z && false) (xs.push e) __tail) (fun _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse27 : Stk → Stk :=
@@ -1154,137 +1264,173 @@ def fuse27 : Stk → Stk :=
 
 def fuse28 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ l_span__b l_span__e l (__tail) => let l_span : Runtime.Span := ⟨l_span__b, l_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 10 (Stk.top 0 __tail) (fun __st => .c10N __st l_span__b l_span__e (Entry.label l) __tail) (fun _ => .fail stk)
+    | .c28N _ l_span__b l_span__e l __tail => let l_span : Runtime.Span := ⟨l_span__b, l_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 10 (Stk.top 0 __tail) (fun __st => .c10N __st l_span__b l_span__e (Entry.label l) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse29 : Stk → Stk :=
   fun stk => match stk with
-    | .c29N _ n_span__b n_span__e n (.cUnitN _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 10 (Stk.top 0 __tail) (fun __st => .c10N __st __s0__b n_span__e (Entry.mark n) __tail) (fun _ => .fail stk)
+    | .c29N _ n_span__b n_span__e n __t1 => (match __t1 with
+      | .cUnitN _ __s0__b __s0__e __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 10 (Stk.top 0 __tail) (fun __st => .c10N __st __s0__b n_span__e (Entry.mark n) __tail) (fun _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse30 : Stk → Stk :=
   fun stk => match stk with
-    | .c29N _ n_span__b n_span__e n (.cUnitN _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 10 (Stk.top 0 __tail) (fun __st => .c10N __st __s0__b n_span__e (Entry.align n) __tail) (fun _ => .fail stk)
+    | .c29N _ n_span__b n_span__e n __t1 => (match __t1 with
+      | .cUnitN _ __s0__b __s0__e __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 10 (Stk.top 0 __tail) (fun __st => .c10N __st __s0__b n_span__e (Entry.align n) __tail) (fun _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse31 : Stk → Stk :=
   fun stk => match stk with
-    | .c11N _ i_span__b i_span__e i (__tail) => let i_span : Runtime.Span := ⟨i_span__b, i_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 10 (Stk.top 0 __tail) (fun __st => .c10N __st i_span__b i_span__e (Entry.instr i) __tail) (fun _ => .fail stk)
+    | .c11N _ i_span__b i_span__e i __tail => let i_span : Runtime.Span := ⟨i_span__b, i_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 10 (Stk.top 0 __tail) (fun __st => .c10N __st i_span__b i_span__e (Entry.instr i) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse32 : Stk → Stk :=
   fun stk => match stk with
-    | .c26 _ os_span__b os_span__e os_span__z os (.c23 _ ty_span__b ty_span__e ty_span__z ty (.c28N _ op_span__b op_span__e op (__tail))) => let op_span : Runtime.Span := ⟨op_span__b, op_span__e⟩; let ty_span : Runtime.Span := ⟨ty_span__b, ty_span__e⟩; let os_span : Runtime.Span := ⟨os_span__b, os_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 11 (Stk.top 0 __tail) (fun __st => .c11N __st op_span__b os_span__e ({ op := op, ty := ty, args := os }) __tail) (fun _ => .fail stk)
+    | .c26 _ os_span__b os_span__e os_span__z os __t1 => (match __t1 with
+      | .c23 _ ty_span__b ty_span__e ty_span__z ty __t2 => (match __t2 with
+        | .c28N _ op_span__b op_span__e op __tail => let op_span : Runtime.Span := ⟨op_span__b, op_span__e⟩; let ty_span : Runtime.Span := ⟨ty_span__b, ty_span__e⟩; let os_span : Runtime.Span := ⟨os_span__b, os_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 11 (Stk.top 0 __tail) (fun __st => .c11N __st op_span__b os_span__e ({ op := op, ty := ty, args := os }) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse33 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st r_span__b r_span__e (Operand.greg r) __tail) (fun _ => .fail stk)
+    | .c28N _ r_span__b r_span__e r __tail => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st r_span__b r_span__e (Operand.greg r) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse34 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st r_span__b r_span__e (Operand.vreg r) __tail) (fun _ => .fail stk)
+    | .c28N _ r_span__b r_span__e r __tail => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st r_span__b r_span__e (Operand.vreg r) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse35 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st r_span__b r_span__e (Operand.vpair r) __tail) (fun _ => .fail stk)
+    | .c28N _ r_span__b r_span__e r __tail => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st r_span__b r_span__e (Operand.vpair r) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse36 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st r_span__b r_span__e (Operand.preg r) __tail) (fun _ => .fail stk)
+    | .c28N _ r_span__b r_span__e r __tail => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st r_span__b r_span__e (Operand.preg r) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse37 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ a_span__b a_span__e a (__tail) => let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st a_span__b a_span__e (Operand.addr a) __tail) (fun _ => .fail stk)
+    | .c28N _ a_span__b a_span__e a __tail => let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st a_span__b a_span__e (Operand.addr a) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse38 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ n_span__b n_span__e n (.cUnitN _ __s0__b __s0__e (__tail)) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st __s0__b n_span__e (Operand.symAddr n 0) __tail) (fun _ => .fail stk)
+    | .c28N _ n_span__b n_span__e n __t1 => (match __t1 with
+      | .cUnitN _ __s0__b __s0__e __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st __s0__b n_span__e (Operand.symAddr n 0) __tail) (fun _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse39 : Stk → Stk :=
   fun stk => match stk with
-    | .c29N _ k_span__b k_span__e k (.cUnitN _ __s2__b __s2__e (.c28N _ n_span__b n_span__e n (.cUnitN _ __s0__b __s0__e (__tail)))) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let k_span : Runtime.Span := ⟨k_span__b, k_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st __s0__b k_span__e (Operand.symAddr n k) __tail) (fun _ => .fail stk)
+    | .c29N _ k_span__b k_span__e k __t1 => (match __t1 with
+      | .cUnitN _ __s2__b __s2__e __t2 => (match __t2 with
+        | .c28N _ n_span__b n_span__e n __t3 => (match __t3 with
+          | .cUnitN _ __s0__b __s0__e __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; let k_span : Runtime.Span := ⟨k_span__b, k_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st __s0__b k_span__e (Operand.symAddr n k) __tail) (fun _ => .fail stk)
+          | _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse40 : Stk → Stk :=
   fun stk => match stk with
-    | .c13N _ l_span__b l_span__e l (__tail) => let l_span : Runtime.Span := ⟨l_span__b, l_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st l_span__b l_span__e (Operand.imm l) __tail) (fun _ => .fail stk)
+    | .c13N _ l_span__b l_span__e l __tail => let l_span : Runtime.Span := ⟨l_span__b, l_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st l_span__b l_span__e (Operand.imm l) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse41 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st x_span__b x_span__e (Operand.sym x) __tail) (fun _ => .fail stk)
+    | .c28N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st x_span__b x_span__e (Operand.sym x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse42 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s3__b __s3__e (.c27N _ ixs_span__b ixs_span__e ixs (.cUnitN _ __s1__b __s1__e (.c28N _ x_span__b x_span__e x (__tail)))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let ixs_span : Runtime.Span := ⟨ixs_span__b, ixs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st x_span__b __s3__e (Operand.tensor x ixs) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s3__b __s3__e __t1 => (match __t1 with
+      | .c27N _ ixs_span__b ixs_span__e ixs __t2 => (match __t2 with
+        | .cUnitN _ __s1__b __s1__e __t3 => (match __t3 with
+          | .c28N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let ixs_span : Runtime.Span := ⟨ixs_span__b, ixs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st x_span__b __s3__e (Operand.tensor x ixs) __tail) (fun _ => .fail stk)
+          | _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse43 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnitN _ __s2__b __s2__e (.c25N _ rs_span__b rs_span__e rs (.cUnitN _ __s0__b __s0__e (__tail))) => let rs_span : Runtime.Span := ⟨rs_span__b, rs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st __s0__b __s2__e (Operand.regSet rs) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s2__b __s2__e __t1 => (match __t1 with
+      | .c25N _ rs_span__b rs_span__e rs __t2 => (match __t2 with
+        | .cUnitN _ __s0__b __s0__e __tail => let rs_span : Runtime.Span := ⟨rs_span__b, rs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 12 (Stk.top 0 __tail) (fun __st => .c12N __st __s0__b __s2__e (Operand.regSet rs) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse44 : Stk → Stk :=
   fun stk => match stk with
-    | .c29N _ n_span__b n_span__e n (__tail) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13N __st n_span__b n_span__e (Lit.dec n) __tail) (fun _ => .fail stk)
+    | .c29N _ n_span__b n_span__e n __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13N __st n_span__b n_span__e (Lit.dec n) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse45 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ h_span__b h_span__e h (__tail) => let h_span : Runtime.Span := ⟨h_span__b, h_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13N __st h_span__b h_span__e (Lit.hex h) __tail) (fun _ => .fail stk)
+    | .c28N _ h_span__b h_span__e h __tail => let h_span : Runtime.Span := ⟨h_span__b, h_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13N __st h_span__b h_span__e (Lit.hex h) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse46 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ b_span__b b_span__e b (__tail) => let b_span : Runtime.Span := ⟨b_span__b, b_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13N __st b_span__b b_span__e (Lit.bin b) __tail) (fun _ => .fail stk)
+    | .c28N _ b_span__b b_span__e b __tail => let b_span : Runtime.Span := ⟨b_span__b, b_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13N __st b_span__b b_span__e (Lit.bin b) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse47 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ f_span__b f_span__e f (__tail) => let f_span : Runtime.Span := ⟨f_span__b, f_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13N __st f_span__b f_span__e (Lit.real f) __tail) (fun _ => .fail stk)
+    | .c28N _ f_span__b f_span__e f __tail => let f_span : Runtime.Span := ⟨f_span__b, f_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13N __st f_span__b f_span__e (Lit.real f) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse48 : Stk → Stk :=
   fun stk => match stk with
-    | .c13N _ l_span__b l_span__e l (.cUnitN _ __s0__b __s0__e (__tail)) => let l_span : Runtime.Span := ⟨l_span__b, l_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13N __st __s0__b l_span__e (Lit.neg l) __tail) (fun _ => .fail stk)
+    | .c13N _ l_span__b l_span__e l __t1 => (match __t1 with
+      | .cUnitN _ __s0__b __s0__e __tail => let l_span : Runtime.Span := ⟨l_span__b, l_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 13 (Stk.top 0 __tail) (fun __st => .c13N __st __s0__b l_span__e (Lit.neg l) __tail) (fun _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse49 : Stk → Stk :=
   fun stk => match stk with
-    | .c14N _ a_span__b a_span__e a (__tail) => let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 14 (Stk.top 0 __tail) (fun __st => .c14N __st a_span__b a_span__e (a) __tail) (fun _ => .fail stk)
+    | .c14N _ a_span__b a_span__e a __tail => let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 14 (Stk.top 0 __tail) (fun __st => .c14N __st a_span__b a_span__e (a) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse50 : Stk → Stk :=
   fun stk => match stk with
-    | .c14N _ a_span__b a_span__e a (.cUnitN _ __s1__b __s1__e (.c14N _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 14 (Stk.top 0 __tail) (fun __st => .c14N __st x_span__b a_span__e (Ix.add x a) __tail) (fun _ => .fail stk)
+    | .c14N _ a_span__b a_span__e a __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c14N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 14 (Stk.top 0 __tail) (fun __st => .c14N __st x_span__b a_span__e (Ix.add x a) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse51 : Stk → Stk :=
   fun stk => match stk with
-    | .c14N _ a_span__b a_span__e a (.cUnitN _ __s1__b __s1__e (.c14N _ x_span__b x_span__e x (__tail))) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 14 (Stk.top 0 __tail) (fun __st => .c14N __st x_span__b a_span__e (Ix.mul x a) __tail) (fun _ => .fail stk)
+    | .c14N _ a_span__b a_span__e a __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c14N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; let a_span : Runtime.Span := ⟨a_span__b, a_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 14 (Stk.top 0 __tail) (fun __st => .c14N __st x_span__b a_span__e (Ix.mul x a) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse52 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ r_span__b r_span__e r (__tail) => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 15 (Stk.top 0 __tail) (fun __st => .c14N __st r_span__b r_span__e (Ix.reg r) __tail) (fun _ => .fail stk)
+    | .c28N _ r_span__b r_span__e r __tail => let r_span : Runtime.Span := ⟨r_span__b, r_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 15 (Stk.top 0 __tail) (fun __st => .c14N __st r_span__b r_span__e (Ix.reg r) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse53 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 15 (Stk.top 0 __tail) (fun __st => .c14N __st x_span__b x_span__e (Ix.var x) __tail) (fun _ => .fail stk)
+    | .c28N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 15 (Stk.top 0 __tail) (fun __st => .c14N __st x_span__b x_span__e (Ix.var x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse54 : Stk → Stk :=
   fun stk => match stk with
-    | .c29N _ n_span__b n_span__e n (__tail) => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 15 (Stk.top 0 __tail) (fun __st => .c14N __st n_span__b n_span__e (Ix.lit n) __tail) (fun _ => .fail stk)
+    | .c29N _ n_span__b n_span__e n __tail => let n_span : Runtime.Span := ⟨n_span__b, n_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 15 (Stk.top 0 __tail) (fun __st => .c14N __st n_span__b n_span__e (Ix.lit n) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse55 : Stk → Stk :=
@@ -1292,7 +1438,9 @@ def fuse55 : Stk → Stk :=
 
 def fuse56 : Stk → Stk :=
   fun stk => match stk with
-    | .c1N _ x_span__b x_span__e x (.c15 _ xs_span__b xs_span__e xs_span__z xs (__tail)) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 16 (Stk.top 0 __tail) (fun __st => .c15 __st (_root_.cond xs_span__z x_span__b xs_span__b) x_span__e (xs_span__z && false) (xs.push x) __tail) (fun _ => .fail stk)
+    | .c1N _ x_span__b x_span__e x __t1 => (match __t1 with
+      | .c15 _ xs_span__b xs_span__e xs_span__z xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 16 (Stk.top 0 __tail) (fun __st => .c15 __st (_root_.cond xs_span__z x_span__b xs_span__b) x_span__e (xs_span__z && false) (xs.push x) __tail) (fun _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse57 : Stk → Stk :=
@@ -1300,17 +1448,21 @@ def fuse57 : Stk → Stk :=
 
 def fuse58 : Stk → Stk :=
   fun stk => match stk with
-    | .c16N _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 17 (Stk.top 0 __tail) (fun __st => .c16 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
+    | .c16N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 17 (Stk.top 0 __tail) (fun __st => .c16 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse59 : Stk → Stk :=
   fun stk => match stk with
-    | .c2N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 18 (Stk.top 0 __tail) (fun __st => .c16N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | .c2N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 18 (Stk.top 0 __tail) (fun __st => .c16N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse60 : Stk → Stk :=
   fun stk => match stk with
-    | .c2N _ x_span__b x_span__e x (.cUnitN _ __s1__b __s1__e (.c16N _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 18 (Stk.top 0 __tail) (fun __st => .c16N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | .c2N _ x_span__b x_span__e x __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c16N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 18 (Stk.top 0 __tail) (fun __st => .c16N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse61 : Stk → Stk :=
@@ -1318,17 +1470,21 @@ def fuse61 : Stk → Stk :=
 
 def fuse62 : Stk → Stk :=
   fun stk => match stk with
-    | .c17N _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 19 (Stk.top 0 __tail) (fun __st => .c17 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
+    | .c17N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 19 (Stk.top 0 __tail) (fun __st => .c17 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse63 : Stk → Stk :=
   fun stk => match stk with
-    | .c3N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 20 (Stk.top 0 __tail) (fun __st => .c17N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | .c3N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 20 (Stk.top 0 __tail) (fun __st => .c17N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse64 : Stk → Stk :=
   fun stk => match stk with
-    | .c3N _ x_span__b x_span__e x (.cUnitN _ __s1__b __s1__e (.c17N _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 20 (Stk.top 0 __tail) (fun __st => .c17N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | .c3N _ x_span__b x_span__e x __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c17N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 20 (Stk.top 0 __tail) (fun __st => .c17N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse65 : Stk → Stk :=
@@ -1336,17 +1492,21 @@ def fuse65 : Stk → Stk :=
 
 def fuse66 : Stk → Stk :=
   fun stk => match stk with
-    | .c18N _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 21 (Stk.top 0 __tail) (fun __st => .c18 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
+    | .c18N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 21 (Stk.top 0 __tail) (fun __st => .c18 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse67 : Stk → Stk :=
   fun stk => match stk with
-    | .c4N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 22 (Stk.top 0 __tail) (fun __st => .c18N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | .c4N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 22 (Stk.top 0 __tail) (fun __st => .c18N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse68 : Stk → Stk :=
   fun stk => match stk with
-    | .c4N _ x_span__b x_span__e x (.cUnitN _ __s1__b __s1__e (.c18N _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 22 (Stk.top 0 __tail) (fun __st => .c18N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | .c4N _ x_span__b x_span__e x __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c18N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 22 (Stk.top 0 __tail) (fun __st => .c18N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse69 : Stk → Stk :=
@@ -1354,17 +1514,21 @@ def fuse69 : Stk → Stk :=
 
 def fuse70 : Stk → Stk :=
   fun stk => match stk with
-    | .c19N _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 23 (Stk.top 0 __tail) (fun __st => .c19 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
+    | .c19N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 23 (Stk.top 0 __tail) (fun __st => .c19 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse71 : Stk → Stk :=
   fun stk => match stk with
-    | .c5N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 24 (Stk.top 0 __tail) (fun __st => .c19N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | .c5N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 24 (Stk.top 0 __tail) (fun __st => .c19N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse72 : Stk → Stk :=
   fun stk => match stk with
-    | .c5N _ x_span__b x_span__e x (.cUnitN _ __s1__b __s1__e (.c19N _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 24 (Stk.top 0 __tail) (fun __st => .c19N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | .c5N _ x_span__b x_span__e x __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c19N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 24 (Stk.top 0 __tail) (fun __st => .c19N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse73 : Stk → Stk :=
@@ -1372,17 +1536,21 @@ def fuse73 : Stk → Stk :=
 
 def fuse74 : Stk → Stk :=
   fun stk => match stk with
-    | .c20N _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 25 (Stk.top 0 __tail) (fun __st => .c20 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
+    | .c20N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 25 (Stk.top 0 __tail) (fun __st => .c20 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse75 : Stk → Stk :=
   fun stk => match stk with
-    | .c6N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 26 (Stk.top 0 __tail) (fun __st => .c20N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | .c6N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 26 (Stk.top 0 __tail) (fun __st => .c20N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse76 : Stk → Stk :=
   fun stk => match stk with
-    | .c6N _ x_span__b x_span__e x (.cUnitN _ __s1__b __s1__e (.c20N _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 26 (Stk.top 0 __tail) (fun __st => .c20N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | .c6N _ x_span__b x_span__e x __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c20N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 26 (Stk.top 0 __tail) (fun __st => .c20N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse77 : Stk → Stk :=
@@ -1390,17 +1558,21 @@ def fuse77 : Stk → Stk :=
 
 def fuse78 : Stk → Stk :=
   fun stk => match stk with
-    | .c21N _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 27 (Stk.top 0 __tail) (fun __st => .c21 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
+    | .c21N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 27 (Stk.top 0 __tail) (fun __st => .c21 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse79 : Stk → Stk :=
   fun stk => match stk with
-    | .c8N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 28 (Stk.top 0 __tail) (fun __st => .c21N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | .c8N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 28 (Stk.top 0 __tail) (fun __st => .c21N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse80 : Stk → Stk :=
   fun stk => match stk with
-    | .c8N _ x_span__b x_span__e x (.cUnitN _ __s1__b __s1__e (.c21N _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 28 (Stk.top 0 __tail) (fun __st => .c21N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | .c8N _ x_span__b x_span__e x __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c21N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 28 (Stk.top 0 __tail) (fun __st => .c21N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse81 : Stk → Stk :=
@@ -1408,17 +1580,21 @@ def fuse81 : Stk → Stk :=
 
 def fuse82 : Stk → Stk :=
   fun stk => match stk with
-    | .c22N _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 29 (Stk.top 0 __tail) (fun __st => .c22 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
+    | .c22N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 29 (Stk.top 0 __tail) (fun __st => .c22 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse83 : Stk → Stk :=
   fun stk => match stk with
-    | .c29N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 30 (Stk.top 0 __tail) (fun __st => .c22N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | .c29N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 30 (Stk.top 0 __tail) (fun __st => .c22N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse84 : Stk → Stk :=
   fun stk => match stk with
-    | .c29N _ x_span__b x_span__e x (.cUnitN _ __s1__b __s1__e (.c22N _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 30 (Stk.top 0 __tail) (fun __st => .c22N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | .c29N _ x_span__b x_span__e x __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c22N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 30 (Stk.top 0 __tail) (fun __st => .c22N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse85 : Stk → Stk :=
@@ -1426,7 +1602,7 @@ def fuse85 : Stk → Stk :=
 
 def fuse86 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 31 (Stk.top 0 __tail) (fun __st => .c23 __st x_span__b x_span__e false (some x) __tail) (fun _ => .fail stk)
+    | .c28N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 31 (Stk.top 0 __tail) (fun __st => .c23 __st x_span__b x_span__e false (some x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse87 : Stk → Stk :=
@@ -1434,27 +1610,35 @@ def fuse87 : Stk → Stk :=
 
 def fuse88 : Stk → Stk :=
   fun stk => match stk with
-    | .c24N _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 32 (Stk.top 0 __tail) (fun __st => .c24 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
+    | .c24N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 32 (Stk.top 0 __tail) (fun __st => .c24 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse89 : Stk → Stk :=
   fun stk => match stk with
-    | .c7N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 33 (Stk.top 0 __tail) (fun __st => .c24N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | .c7N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 33 (Stk.top 0 __tail) (fun __st => .c24N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse90 : Stk → Stk :=
   fun stk => match stk with
-    | .c7N _ x_span__b x_span__e x (.cUnitN _ __s1__b __s1__e (.c24N _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 33 (Stk.top 0 __tail) (fun __st => .c24N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | .c7N _ x_span__b x_span__e x __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c24N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 33 (Stk.top 0 __tail) (fun __st => .c24N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse91 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 34 (Stk.top 0 __tail) (fun __st => .c25N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | .c28N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 34 (Stk.top 0 __tail) (fun __st => .c25N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse92 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ x_span__b x_span__e x (.cUnitN _ __s1__b __s1__e (.c25N _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 34 (Stk.top 0 __tail) (fun __st => .c25N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | .c28N _ x_span__b x_span__e x __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c25N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 34 (Stk.top 0 __tail) (fun __st => .c25N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse93 : Stk → Stk :=
@@ -1462,7 +1646,7 @@ def fuse93 : Stk → Stk :=
 
 def fuse94 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 35 (Stk.top 0 __tail) (fun __st => .c23 __st x_span__b x_span__e false (some x) __tail) (fun _ => .fail stk)
+    | .c28N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 35 (Stk.top 0 __tail) (fun __st => .c23 __st x_span__b x_span__e false (some x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse95 : Stk → Stk :=
@@ -1470,37 +1654,49 @@ def fuse95 : Stk → Stk :=
 
 def fuse96 : Stk → Stk :=
   fun stk => match stk with
-    | .c26N _ xs_span__b xs_span__e xs (__tail) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 36 (Stk.top 0 __tail) (fun __st => .c26 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
+    | .c26N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 36 (Stk.top 0 __tail) (fun __st => .c26 __st xs_span__b xs_span__e false (xs) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse97 : Stk → Stk :=
   fun stk => match stk with
-    | .c12N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 37 (Stk.top 0 __tail) (fun __st => .c26N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | .c12N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 37 (Stk.top 0 __tail) (fun __st => .c26N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse98 : Stk → Stk :=
   fun stk => match stk with
-    | .c12N _ x_span__b x_span__e x (.cUnitN _ __s1__b __s1__e (.c26N _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 37 (Stk.top 0 __tail) (fun __st => .c26N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | .c12N _ x_span__b x_span__e x __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c26N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 37 (Stk.top 0 __tail) (fun __st => .c26N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse99 : Stk → Stk :=
   fun stk => match stk with
-    | .c14N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 38 (Stk.top 0 __tail) (fun __st => .c27N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | .c14N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 38 (Stk.top 0 __tail) (fun __st => .c27N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse100 : Stk → Stk :=
   fun stk => match stk with
-    | .c14N _ x_span__b x_span__e x (.cUnitN _ __s1__b __s1__e (.c27N _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 38 (Stk.top 0 __tail) (fun __st => .c27N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | .c14N _ x_span__b x_span__e x __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c27N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 38 (Stk.top 0 __tail) (fun __st => .c27N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse101 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ x_span__b x_span__e x (__tail) => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 39 (Stk.top 0 __tail) (fun __st => .c25N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
+    | .c28N _ x_span__b x_span__e x __tail => let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 39 (Stk.top 0 __tail) (fun __st => .c25N __st x_span__b x_span__e ((Array.emptyWithCapacity 4).push x) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse102 : Stk → Stk :=
   fun stk => match stk with
-    | .c28N _ x_span__b x_span__e x (.cUnitN _ __s1__b __s1__e (.c25N _ xs_span__b xs_span__e xs (__tail))) => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 39 (Stk.top 0 __tail) (fun __st => .c25N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+    | .c28N _ x_span__b x_span__e x __t1 => (match __t1 with
+      | .cUnitN _ __s1__b __s1__e __t2 => (match __t2 with
+        | .c25N _ xs_span__b xs_span__e xs __tail => let xs_span : Runtime.Span := ⟨xs_span__b, xs_span__e⟩; let x_span : Runtime.Span := ⟨x_span__b, x_span__e⟩; Runtime.Exec.pushGotoWith gotoData 41 39 (Stk.top 0 __tail) (fun __st => .c25N __st xs_span__b x_span__e (xs.push x) __tail) (fun _ => .fail stk)
+        | _ => .fail stk)
+      | _ => .fail stk)
     | _ => .fail stk
 
 def fuse : Nat → Stk → Stk :=
@@ -1546,153 +1742,251 @@ theorem fuseOK1 : Runtime.Exec.FuseOKAt stackOps flat 1 fuse1 := by
   intro stk
   unfold fuse1
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 1
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · try dsimp only
+      apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 1
+      all_goals first | exact fun _ => rfl | rfl
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK2 : Runtime.Exec.FuseOKAt stackOps flat 2 fuse2 := by
   intro stk
   unfold fuse2
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 2
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · try dsimp only
+      apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 2
+      all_goals first | exact fun _ => rfl | rfl
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK3 : Runtime.Exec.FuseOKAt stackOps flat 3 fuse3 := by
   intro stk
   unfold fuse3
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 3
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · try dsimp only
+      apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 3
+      all_goals first | exact fun _ => rfl | rfl
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK4 : Runtime.Exec.FuseOKAt stackOps flat 4 fuse4 := by
   intro stk
   unfold fuse4
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 4
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · split
+        · try dsimp only
+          apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 4
+          all_goals first | exact fun _ => rfl | rfl
+        · exact ⟨fun _ => rfl, fun h => by cases h⟩
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK5 : Runtime.Exec.FuseOKAt stackOps flat 5 fuse5 := by
   intro stk
   unfold fuse5
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 5
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · split
+        · try dsimp only
+          apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 5
+          all_goals first | exact fun _ => rfl | rfl
+        · exact ⟨fun _ => rfl, fun h => by cases h⟩
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK6 : Runtime.Exec.FuseOKAt stackOps flat 6 fuse6 := by
   intro stk
   unfold fuse6
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 6
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · split
+        · try dsimp only
+          apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 6
+          all_goals first | exact fun _ => rfl | rfl
+        · exact ⟨fun _ => rfl, fun h => by cases h⟩
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK7 : Runtime.Exec.FuseOKAt stackOps flat 7 fuse7 := by
   intro stk
   unfold fuse7
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 7
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · split
+        · try dsimp only
+          apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 7
+          all_goals first | exact fun _ => rfl | rfl
+        · exact ⟨fun _ => rfl, fun h => by cases h⟩
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK8 : Runtime.Exec.FuseOKAt stackOps flat 8 fuse8 := by
   intro stk
   unfold fuse8
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 8
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · split
+        · try dsimp only
+          apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 8
+          all_goals first | exact fun _ => rfl | rfl
+        · exact ⟨fun _ => rfl, fun h => by cases h⟩
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK9 : Runtime.Exec.FuseOKAt stackOps flat 9 fuse9 := by
   intro stk
   unfold fuse9
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 9
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · split
+        · try dsimp only
+          apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 9
+          all_goals first | exact fun _ => rfl | rfl
+        · exact ⟨fun _ => rfl, fun h => by cases h⟩
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK10 : Runtime.Exec.FuseOKAt stackOps flat 10 fuse10 := by
   intro stk
   unfold fuse10
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 10
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · split
+        · try dsimp only
+          apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 10
+          all_goals first | exact fun _ => rfl | rfl
+        · exact ⟨fun _ => rfl, fun h => by cases h⟩
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK11 : Runtime.Exec.FuseOKAt stackOps flat 11 fuse11 := by
   intro stk
   unfold fuse11
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 11
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · split
+        · try dsimp only
+          apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 11
+          all_goals first | exact fun _ => rfl | rfl
+        · exact ⟨fun _ => rfl, fun h => by cases h⟩
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK12 : Runtime.Exec.FuseOKAt stackOps flat 12 fuse12 := by
   intro stk
   unfold fuse12
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 12
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · try dsimp only
+      apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 12
+      all_goals first | exact fun _ => rfl | rfl
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK13 : Runtime.Exec.FuseOKAt stackOps flat 13 fuse13 := by
   intro stk
   unfold fuse13
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 13
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · split
+        · split
+          · split
+            · split
+              · try dsimp only
+                apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 13
+                all_goals first | exact fun _ => rfl | rfl
+              · exact ⟨fun _ => rfl, fun h => by cases h⟩
+            · exact ⟨fun _ => rfl, fun h => by cases h⟩
+          · exact ⟨fun _ => rfl, fun h => by cases h⟩
+        · exact ⟨fun _ => rfl, fun h => by cases h⟩
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK14 : Runtime.Exec.FuseOKAt stackOps flat 14 fuse14 := by
   intro stk
   unfold fuse14
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 14
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · split
+        · split
+          · split
+            · split
+              · split
+                · try dsimp only
+                  apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 14
+                  all_goals first | exact fun _ => rfl | rfl
+                · exact ⟨fun _ => rfl, fun h => by cases h⟩
+              · exact ⟨fun _ => rfl, fun h => by cases h⟩
+            · exact ⟨fun _ => rfl, fun h => by cases h⟩
+          · exact ⟨fun _ => rfl, fun h => by cases h⟩
+        · exact ⟨fun _ => rfl, fun h => by cases h⟩
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK15 : Runtime.Exec.FuseOKAt stackOps flat 15 fuse15 := by
   intro stk
   unfold fuse15
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 15
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · split
+        · split
+          · try dsimp only
+            apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 15
+            all_goals first | exact fun _ => rfl | rfl
+          · exact ⟨fun _ => rfl, fun h => by cases h⟩
+        · exact ⟨fun _ => rfl, fun h => by cases h⟩
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK16 : Runtime.Exec.FuseOKAt stackOps flat 16 fuse16 := by
   intro stk
   unfold fuse16
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 16
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 16
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK17 : Runtime.Exec.FuseOKAt stackOps flat 17 fuse17 := by
   intro stk
   unfold fuse17
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 17
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 17
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK18 : Runtime.Exec.FuseOKAt stackOps flat 18 fuse18 := by
@@ -1708,9 +2002,11 @@ theorem fuseOK19 : Runtime.Exec.FuseOKAt stackOps flat 19 fuse19 := by
   intro stk
   unfold fuse19
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 19
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · try dsimp only
+      apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 19
+      all_goals first | exact fun _ => rfl | rfl
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK20 : Runtime.Exec.FuseOKAt stackOps flat 20 fuse20 := by
@@ -1753,27 +2049,37 @@ theorem fuseOK24 : Runtime.Exec.FuseOKAt stackOps flat 24 fuse24 := by
   intro stk
   unfold fuse24
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 24
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 24
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK25 : Runtime.Exec.FuseOKAt stackOps flat 25 fuse25 := by
   intro stk
   unfold fuse25
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 25
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 25
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK26 : Runtime.Exec.FuseOKAt stackOps flat 26 fuse26 := by
   intro stk
   unfold fuse26
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 26
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · try dsimp only
+      apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 26
+      all_goals first | exact fun _ => rfl | rfl
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK27 : Runtime.Exec.FuseOKAt stackOps flat 27 fuse27 := by
@@ -1796,18 +2102,22 @@ theorem fuseOK29 : Runtime.Exec.FuseOKAt stackOps flat 29 fuse29 := by
   intro stk
   unfold fuse29
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 29
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · try dsimp only
+      apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 29
+      all_goals first | exact fun _ => rfl | rfl
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK30 : Runtime.Exec.FuseOKAt stackOps flat 30 fuse30 := by
   intro stk
   unfold fuse30
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 30
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · try dsimp only
+      apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 30
+      all_goals first | exact fun _ => rfl | rfl
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK31 : Runtime.Exec.FuseOKAt stackOps flat 31 fuse31 := by
@@ -1823,9 +2133,13 @@ theorem fuseOK32 : Runtime.Exec.FuseOKAt stackOps flat 32 fuse32 := by
   intro stk
   unfold fuse32
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 32
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 32
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK33 : Runtime.Exec.FuseOKAt stackOps flat 33 fuse33 := by
@@ -1877,18 +2191,26 @@ theorem fuseOK38 : Runtime.Exec.FuseOKAt stackOps flat 38 fuse38 := by
   intro stk
   unfold fuse38
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 38
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · try dsimp only
+      apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 38
+      all_goals first | exact fun _ => rfl | rfl
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK39 : Runtime.Exec.FuseOKAt stackOps flat 39 fuse39 := by
   intro stk
   unfold fuse39
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 39
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · split
+        · try dsimp only
+          apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 39
+          all_goals first | exact fun _ => rfl | rfl
+        · exact ⟨fun _ => rfl, fun h => by cases h⟩
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK40 : Runtime.Exec.FuseOKAt stackOps flat 40 fuse40 := by
@@ -1913,18 +2235,28 @@ theorem fuseOK42 : Runtime.Exec.FuseOKAt stackOps flat 42 fuse42 := by
   intro stk
   unfold fuse42
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 42
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · split
+        · try dsimp only
+          apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 42
+          all_goals first | exact fun _ => rfl | rfl
+        · exact ⟨fun _ => rfl, fun h => by cases h⟩
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK43 : Runtime.Exec.FuseOKAt stackOps flat 43 fuse43 := by
   intro stk
   unfold fuse43
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 43
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 43
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK44 : Runtime.Exec.FuseOKAt stackOps flat 44 fuse44 := by
@@ -1967,9 +2299,11 @@ theorem fuseOK48 : Runtime.Exec.FuseOKAt stackOps flat 48 fuse48 := by
   intro stk
   unfold fuse48
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 48
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · try dsimp only
+      apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 48
+      all_goals first | exact fun _ => rfl | rfl
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK49 : Runtime.Exec.FuseOKAt stackOps flat 49 fuse49 := by
@@ -1985,18 +2319,26 @@ theorem fuseOK50 : Runtime.Exec.FuseOKAt stackOps flat 50 fuse50 := by
   intro stk
   unfold fuse50
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 50
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 50
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK51 : Runtime.Exec.FuseOKAt stackOps flat 51 fuse51 := by
   intro stk
   unfold fuse51
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 51
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 51
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK52 : Runtime.Exec.FuseOKAt stackOps flat 52 fuse52 := by
@@ -2037,9 +2379,11 @@ theorem fuseOK56 : Runtime.Exec.FuseOKAt stackOps flat 56 fuse56 := by
   intro stk
   unfold fuse56
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 56
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · try dsimp only
+      apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 56
+      all_goals first | exact fun _ => rfl | rfl
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK57 : Runtime.Exec.FuseOKAt stackOps flat 57 fuse57 := by
@@ -2071,9 +2415,13 @@ theorem fuseOK60 : Runtime.Exec.FuseOKAt stackOps flat 60 fuse60 := by
   intro stk
   unfold fuse60
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 60
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 60
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK61 : Runtime.Exec.FuseOKAt stackOps flat 61 fuse61 := by
@@ -2105,9 +2453,13 @@ theorem fuseOK64 : Runtime.Exec.FuseOKAt stackOps flat 64 fuse64 := by
   intro stk
   unfold fuse64
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 64
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 64
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK65 : Runtime.Exec.FuseOKAt stackOps flat 65 fuse65 := by
@@ -2139,9 +2491,13 @@ theorem fuseOK68 : Runtime.Exec.FuseOKAt stackOps flat 68 fuse68 := by
   intro stk
   unfold fuse68
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 68
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 68
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK69 : Runtime.Exec.FuseOKAt stackOps flat 69 fuse69 := by
@@ -2173,9 +2529,13 @@ theorem fuseOK72 : Runtime.Exec.FuseOKAt stackOps flat 72 fuse72 := by
   intro stk
   unfold fuse72
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 72
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 72
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK73 : Runtime.Exec.FuseOKAt stackOps flat 73 fuse73 := by
@@ -2207,9 +2567,13 @@ theorem fuseOK76 : Runtime.Exec.FuseOKAt stackOps flat 76 fuse76 := by
   intro stk
   unfold fuse76
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 76
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 76
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK77 : Runtime.Exec.FuseOKAt stackOps flat 77 fuse77 := by
@@ -2241,9 +2605,13 @@ theorem fuseOK80 : Runtime.Exec.FuseOKAt stackOps flat 80 fuse80 := by
   intro stk
   unfold fuse80
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 80
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 80
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK81 : Runtime.Exec.FuseOKAt stackOps flat 81 fuse81 := by
@@ -2275,9 +2643,13 @@ theorem fuseOK84 : Runtime.Exec.FuseOKAt stackOps flat 84 fuse84 := by
   intro stk
   unfold fuse84
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 84
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 84
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK85 : Runtime.Exec.FuseOKAt stackOps flat 85 fuse85 := by
@@ -2325,9 +2697,13 @@ theorem fuseOK90 : Runtime.Exec.FuseOKAt stackOps flat 90 fuse90 := by
   intro stk
   unfold fuse90
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 90
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 90
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK91 : Runtime.Exec.FuseOKAt stackOps flat 91 fuse91 := by
@@ -2343,9 +2719,13 @@ theorem fuseOK92 : Runtime.Exec.FuseOKAt stackOps flat 92 fuse92 := by
   intro stk
   unfold fuse92
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 92
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 92
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK93 : Runtime.Exec.FuseOKAt stackOps flat 93 fuse93 := by
@@ -2393,9 +2773,13 @@ theorem fuseOK98 : Runtime.Exec.FuseOKAt stackOps flat 98 fuse98 := by
   intro stk
   unfold fuse98
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 98
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 98
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK99 : Runtime.Exec.FuseOKAt stackOps flat 99 fuse99 := by
@@ -2411,9 +2795,13 @@ theorem fuseOK100 : Runtime.Exec.FuseOKAt stackOps flat 100 fuse100 := by
   intro stk
   unfold fuse100
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 100
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 100
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK101 : Runtime.Exec.FuseOKAt stackOps flat 101 fuse101 := by
@@ -2429,9 +2817,13 @@ theorem fuseOK102 : Runtime.Exec.FuseOKAt stackOps flat 102 fuse102 := by
   intro stk
   unfold fuse102
   split
-  · try dsimp only
-    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 102
-    all_goals first | exact fun _ => rfl | rfl
+  · split
+    · split
+      · try dsimp only
+        apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat 102
+        all_goals first | exact fun _ => rfl | rfl
+      · exact ⟨fun _ => rfl, fun h => by cases h⟩
+    · exact ⟨fun _ => rfl, fun h => by cases h⟩
   · exact ⟨fun _ => rfl, fun h => by cases h⟩
 
 theorem fuseOK : Runtime.Exec.FuseOK stackOps flat fuse :=

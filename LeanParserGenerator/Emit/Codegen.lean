@@ -353,7 +353,7 @@ def emitStack (s : Surface) (e : TyEnv) (solid : List String) : String × String
       "  | nil => rfl",
       "  | cons hd tl ih =>",
       "    obtain ⟨st, ⟨sp, z⟩, v⟩ := hd",
-      "    cases v <;> (simp only [Stk.ofList, Stk.toList, ih]; try rfl)"]),
+      "    cases v <;> exact congrArg (List.cons _) ih"]),
     lines ([
       "@[inline] def Stk.top (start : Nat) : Stk → Nat",
       "  | .nil => start",
@@ -431,6 +431,13 @@ def emitStack (s : Surface) (e : TyEnv) (solid : List String) : String × String
     `fuseNone`, which always returns `Stk.nil`. The engine then reduces through
     `reduceInline` (`Runtime/ExecFast.lean`).
 
+    The cells are matched by nested `match`es with one constructor and a wildcard
+    each, not by one deep pattern. Lean reuses a matcher of the same type, so the
+    productions that match the same constructor share its matcher, and `split` in
+    `fuseOK<p>` builds each shared matcher's splitter once. With a deep pattern every
+    production has its own matcher and splitter, and the splitter's cost grows with
+    the number of `Stk` constructors. The compiled code is the same in both forms.
+
     `fuse` reads the per-production function from an array. A `Nat`-literal `match`
     with one arm per production compiles to a chain of comparisons, one per earlier
     arm, so the array read is cheaper at run time. It also keeps the proofs per
@@ -492,8 +499,9 @@ def emitFuse (s : Surface) (e : TyEnv) (g' : IR.Grammar) (lead : Array Bool)
       if lhsLead && !(flagless.getD 0 false) then
         throwError s!"internal error: production {p} of a lead-nonempty nonterminal does not start with a flagless symbol"
       -- Left-to-right: the first RHS element is the innermost cell, the last the top.
-      -- Each cell is matched with the constructor of its symbol's semantic type.
-      let mut pat := "__tail"
+      -- Each cell is matched with the constructor of its symbol's semantic type;
+      -- `heads[i]` is the pattern of element `i` without its tail field.
+      let mut heads : Array String := #[]
       -- An action may name `<binder>_span`; rebuild it from the offsets. The
       -- compiler drops the `let` when the action does not use it.
       let mut lets := ""
@@ -506,15 +514,15 @@ def emitFuse (s : Surface) (e : TyEnv) (g' : IR.Grammar) (lead : Array Bool)
         | some nm =>
           lets := lets ++ s!"let {sn} : Runtime.Span := ⟨{sn}__b, {sn}__e⟩; "
           if ctor == "unit" then
-            pat := s!".{cell} _ {sn}__b {sn}__e{z} ({pat})"
+            heads := heads.push s!".{cell} _ {sn}__b {sn}__e{z}"
             lets := lets ++ s!"let {nm} : Unit := (); "
           else
-            pat := s!".{cell} _ {sn}__b {sn}__e{z} {nm} ({pat})"
+            heads := heads.push s!".{cell} _ {sn}__b {sn}__e{z} {nm}"
         | none =>
           if ctor == "unit" then
-            pat := s!".{cell} _ {sn}__b {sn}__e{z} ({pat})"
+            heads := heads.push s!".{cell} _ {sn}__b {sn}__e{z}"
           else
-            pat := s!".{cell} _ {sn}__b {sn}__e{z} _ ({pat})"
+            heads := heads.push s!".{cell} _ {sn}__b {sn}__e{z} _"
       let (spB, spE, spZ) := foldSpan alt.elems flagless
       -- A lead-nonempty left-hand side gets the flagless cell; its flag `spZ` is `false`.
       let (lhsCell, spanArgs) :=
@@ -533,11 +541,25 @@ def emitFuse (s : Surface) (e : TyEnv) (g' : IR.Grammar) (lead : Array Bool)
       let pushEps :=
         s!"Stk.withTop {startState} __tail (fun __top __e => {lets}" ++
         s!"Runtime.Exec.pushGotoWith gotoData {numN} {lhs} __top {mk} {failv})"
+      -- One single-constructor `match` per cell, top cell first, each declining with
+      -- `.fail stk`. Level `k` matches element `n - 1 - k` and binds its tail as
+      -- `__t<k+1>`, the innermost as `__tail`.
+      let n := alt.elems.size
+      let nested := Id.run do
+        let mut arms := s!"{push}"
+        for k' in [0:n] do
+          let k := n - 1 - k'
+          let ind := String.ofList (List.replicate (4 + 2 * k) ' ')
+          let tl := if k + 1 == n then "__tail" else s!"__t{k + 1}"
+          let head := heads.getD (n - 1 - k) ""
+          let inner := s!"{ind}| {head} {tl} => {arms}\n{ind}| _ => .fail stk"
+          arms := if k == 0 then inner else s!"(match __t{k} with\n{inner})"
+        return arms
       let body :=
         if alt.elems.isEmpty then
           s!"fun __tail => {pushEps}"
         else
-          s!"fun stk => match stk with\n    | {pat} => {push}\n    | _ => .fail stk"
+          s!"fun stk => match stk with\n{nested}"
       let name := s!"fuse{p}"
       let sigLeaf ← freshLeaf "Stk → Stk"
       let bodyLeaf ← freshLeaf body
@@ -547,25 +569,29 @@ def emitFuse (s : Surface) (e : TyEnv) (g' : IR.Grammar) (lead : Array Bool)
       -- `apply` unifies the lemma's conclusion with the goal first, which fixes the
       -- stack, the cell, and `mk`; the remaining goals are closed by `rfl` (`hred`) or
       -- `fun _ => rfl` (`hmk`, `hmkf`). `dsimp only` removes the action's `let`s.
-      let close := [
-        if alt.elems.isEmpty then s!"    apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat {p}"
-        else s!"    apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat {p}",
-        "    all_goals first | exact fun _ => rfl | rfl"]
+      let close := fun (ind : String) => [
+        if alt.elems.isEmpty then s!"{ind}  apply Runtime.Exec.fuseOKAt_of_eps stackLawful flat {p}"
+        else s!"{ind}  apply Runtime.Exec.fuseOKAt_of_pop stackLawful flat {p}",
+        s!"{ind}  all_goals first | exact fun _ => rfl | rfl"]
+      -- One `split` per nested `match`, the next one in its first goal; the second goal
+      -- of each is a decline.
+      let ind := fun (k : Nat) => String.ofList (List.replicate (2 + 2 * k) ' ')
+      let splits :=
+        ["  split"] ++ ((List.range (n - 1)).map fun k => s!"{ind k}· split") ++
+        [s!"{ind (n - 1)}· try dsimp only"] ++ close (ind (n - 1)) ++
+        ((List.range n).reverse.map fun k => s!"{ind k}· exact ⟨fun _ => rfl, fun h => by cases h⟩")
       let proof :=
         if alt.elems.isEmpty then
           lines ([
             s!"theorem fuseOK{p} : Runtime.Exec.FuseOKAt stackOps flat {p} fuse{p} := by",
             "  intro stk",
             s!"  simp only [fuse{p}, Stk.withTop_eq]",
-            "  · try dsimp only"] ++ close)
+            "  · try dsimp only"] ++ close "  ")
         else
           lines ([
             s!"theorem fuseOK{p} : Runtime.Exec.FuseOKAt stackOps flat {p} fuse{p} := by",
             "  intro stk",
-            s!"  unfold fuse{p}",
-            "  split",
-            "  · try dsimp only"] ++ close ++ [
-            "  · exact ⟨fun _ => rfl, fun h => by cases h⟩"])
+            s!"  unfold fuse{p}"] ++ splits)
       proofs := proofs.push proof
       p := p + 1
   -- A balanced tree of `fuseIf` over the leaves `fuseLeaf p fuse<p>`; the production

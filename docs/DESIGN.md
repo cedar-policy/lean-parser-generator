@@ -1784,11 +1784,14 @@ What changed, each with the allocation it removes:
 Proof structure. The generator emits, per grammar, `Stk`, `instance stackOps`,
 `stackLawful : stackOps.Lawful valOf flat.eof.2` (the cell constructors agree with
 `Stk.toList`; all `rfl` or `cases` plus `rfl`), the `fuse<p>`, and one theorem
-`fuseOK<p> : FuseOKAt stackOps flat p fuse<p>` per production. `fuseOK<p>` is
-`unfold; split; apply fuseOKAt_of_pop; rfl`: the library lemma `fuseOKAt_of_pop`
-turns "`popN`+`sem` gives this cell over this tail, and the goto cell is built from
-it" into the two-part statement (a declined result carries the original stack; a
-returned stack is `reduceInline`'s). `fuseOK` is assembled from the `fuseOK<p>` by
+`fuseOK<p> : FuseOKAt stackOps flat p fuse<p>` per production. `fuse<p>` matches the
+cells with nested one-constructor `match`es, so productions share the matcher (and its
+splitter) of each `Stk` constructor; one deep pattern per production gave each
+production its own splitter, whose cost grows with the number of `Stk` constructors.
+`fuseOK<p>` is `unfold`, one `split` per matched cell, `apply fuseOKAt_of_pop`, `rfl`:
+the library lemma `fuseOKAt_of_pop` turns "`popN`+`sem` gives this cell over this
+tail, and the goto cell is built from it" into the two-part statement (a declined
+result carries the original stack; a returned stack is `reduceInline`'s). `fuseOK` is assembled from the `fuseOK<p>` by
 `fuseOK_leaf` and `fuseOK_if` along the same tree as `fuse`. The per-production
 theorems are independent, so Lean can check them in parallel. `CodegenVerified`
 bridges `parserRunRefines` with `runFast_eq_run`, so `parse_eq_dependent` and
