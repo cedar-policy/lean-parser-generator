@@ -41,14 +41,14 @@ public import LeanParserGenerator.Emit.CodegenLexerRoundtrip
 public import LeanParserGenerator.Emit.CodegenParserRoundtrip
 public import LeanParserGenerator.Frontend.File
 public import LeanParserGenerator.Frontend.Diagnostics
+public import LeanParserGenerator.Version
 
 
 public section
 
 open Frontend Emit Construct
 
-/-- The release version. Keep in sync with `version` in `lakefile.lean`. -/
-def toolVersion : String := "0.1.0-alpha.2"
+open LeanParserGenerator (toolVersion)
 
 inductive GrammarViewFormat where
   | bnf

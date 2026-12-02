@@ -309,7 +309,13 @@ lake build generatedExprParser
 lake build
 ```
 
-Use the same two commands in a clean CI checkout. Later `lake build` calls
+Use the same two commands in a clean CI checkout, and also after moving the
+`LeanParserGenerator` dependency to a new revision, even when the generated files are
+committed. Lake reads the source and imports of each module before the
+`generatedExprParser` job rewrites them. If the new generator emits modules that import
+a runtime module the old ones did not, a single `lake build` fails with a missing
+`.olean`, and a module whose content changed can be left unchecked until the next
+build. Building the generation target first avoids both. Later `lake build` calls
 regenerate the modules whenever the `.lig` file or the generator executable is
 newer. Exit code `2` means that Pager reported LR(1) conflicts after writing the
 outputs. The example treats it as a build failure, so a conflicted parser is never

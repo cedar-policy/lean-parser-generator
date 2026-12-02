@@ -66,6 +66,13 @@ generator, or any output is newer/missing. Grammars with a `%lexer` block
 (`calc`, `cedar`, `cedarschema`, `cedarentities`, `asm`, `spanuse`, `rustactions`)
 generate a lexer module too, in the same invocation.
 
+After a change to the generator, also run `lake build parsers heavyParsers` before
+building any other target. Lake reads the source and imports of a module before the
+`needs` job of its library rewrites the file, so a single `lake build VerifiedHeavy`
+can regenerate `C99Verified.lean` and still finish without checking the new file, and a
+regenerated module that imports a new runtime module fails with a missing `.olean`. A
+second build, or regenerating first, picks up the new files.
+
 To proof-check the dependent specification (`*Verified`) modules, prefer the
 caching `lean_lib`s over `lake env lean test/<g>/<G>Verified.lean`. The non-heavy
 specs of calc, imp, cedar, cedarschema, cedarentities and rustactions are rooted in
