@@ -47,7 +47,10 @@ each with a source span. A reduction's node spans from the start of its first ch
 nonempty word to the end of the last shifted token; a reduction whose word is empty has the
 empty span at the end of the last shifted token (byte 0 at the start). Each stack `Entry`
 carries the flag `empty` for this, since a zero-width span (the end-of-input token) does
-not mean an empty word. These are the spans of the Lean parser (`Runtime.Span.fold`). The
+not mean an empty word. A reduction tests the flag only of the children before
+`FIRST_NONNULLABLE[prod]`, the first right-hand-side symbol that is not nullable; that
+child's word is never empty, so it gives the start when the children before it are all
+empty. These are the spans of the Lean parser (`Runtime.Span.fold`). The
 last node is the augmented start production. This is a
 reduction trace, not an AST, so it does less work per reduction than the Lean parsers,
 which build the AST. The trace is what a correspondence proof with the Lean parser talks

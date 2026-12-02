@@ -20,7 +20,9 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
   `VP := Runtime.NodeSpan × V`; `SpanGrammar.semR s := Pos → NodeSpan × semT s`; the
   values of `SpanGrammar.parseCorrect`/`parseComplete` are
   `((ptSpan pe t, word.isEmpty), ptSem pe t)`; each generated `Stk` cell has a `Bool`
-  field; `ptSpan_startPos` states `startPos = wordStart pe word`, `ptSpan_eq` is new, and
+  field, except the cells of tokens and of nonterminals whose productions all start with
+  a token or such a nonterminal, which use the flagless constructors `cUnitN`/`c<i>N`;
+  `ptSpan_startPos` states `startPos = wordStart pe word`, `ptSpan_eq` is new, and
   `ptlSpans_head` is removed. The Rust `Entry` and `ValueEntry` have a new field `empty`.
 
 ## [0.1.0-alpha.2] - 2026-12-01

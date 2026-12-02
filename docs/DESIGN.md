@@ -478,9 +478,17 @@ The executable output contains:
   cell offsets and flags (`Span.firstStart` and `Span.allEmpty` unfolded into a chain of
   `cond` on the flags, which stops at the first child with a nonempty word); for an empty
   right-hand side they read the top state and the end of the top cell with one match
-  (`Stk.withTop`, with `Stk.withTop_eq`). An action that never mentions `x_span`
-  binds no span variable, and generated `semV`/`fuse<p>` set
-  `linter.unusedVariables false` so that an ignored span is not a warning;
+  (`Stk.withTop`, with `Stk.withTop_eq`). The cells of tokens and of lead-nonempty
+  nonterminals (`Construct.leadNonempty`: every production starts with a token or another
+  such nonterminal) have no flag field: they use the constructors `cUnitN`/`c<i>N`, which
+  `Stk.toList` maps to the flag `false`. The chains stop at the first such child, whose
+  `__b` is the start, and the flag of the node is then `false`. `Stk.ofList` builds the
+  flagged constructors only, so a fused reduce declines on a stack it rebuilt; that happens
+  only after the slow path. `Construct.leadNonempty` is not trusted: the `fuseOK<p>`
+  proofs check each `false` by `rfl` (`cond false x y` and `false && x` reduce). An
+  action that never mentions `x_span` binds no span variable, and generated
+  `semV`/`fuse<p>` set `linter.unusedVariables false` so that an ignored span is not a
+  warning;
 - flat Pager action/goto arrays;
 - `run : List (Runtime.Positioned Tok) → Runtime.Exec.Result VP` and
   `parse : List (Runtime.Positioned Tok) → Option StartTy`, which drops the node span;

@@ -666,6 +666,14 @@ static RHS_LEN: [u8; 33] = [
     2,
 ];
 
+/// The index of the first right-hand-side symbol of production `p` that is not
+/// nullable, or `RHS_LEN[p]` when every symbol is nullable.
+#[rustfmt::skip]
+static FIRST_NONNULLABLE: [u8; 33] = [
+    1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1,
+    1,
+];
+
 /// A node of the postorder trace: a shifted token or a reduction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Node {
@@ -723,8 +731,10 @@ pub fn parse_from<T: Terminal, S: TokenSource<T>, N: NodeSink>(
     stack.push(Entry { state: 0, start: 0, empty: true });
     let mut ti = 0usize;
     let mut prev_end = 0u32;
+    // The state of the top entry, kept in a local so a step does not read it back
+    // from the stack.
+    let mut state = 0usize;
     loop {
-        let state = stack[stack.len() - 1].state as usize;
         let dr = DEFAULT_REDUCE[state] as usize;
         let prod = if dr != NONE {
             dr
@@ -739,6 +749,7 @@ pub fn parse_from<T: Terminal, S: TokenSource<T>, N: NodeSink>(
             }
             if a & 1 == 1 {
                 stack.push(Entry { state: (a >> 1) as u16, start: tstart, empty: false });
+                state = a >> 1;
                 nodes.push(Node { kind: term, start: tstart, end: tend });
                 prev_end = tend;
                 source.bump();
@@ -753,16 +764,14 @@ pub fn parse_from<T: Terminal, S: TokenSource<T>, N: NodeSink>(
         }
         let base = stack.len() - n;
         // The node starts at its first child with a nonempty word; an empty word starts
-        // (and ends) at `prev_end`.
-        let mut start = prev_end;
-        let mut empty = true;
-        for e in &stack[base..] {
-            if !e.empty {
-                start = e.start;
-                empty = false;
-                break;
-            }
-        }
+        // (and ends) at `prev_end`. Only the children before `FIRST_NONNULLABLE[prod]`
+        // are tested: they are nullable, and that child's word is never empty.
+        let k = FIRST_NONNULLABLE[prod] as usize;
+        let (start, empty) = match stack[base..base + k].iter().find(|e| !e.empty) {
+            Some(e) => (e.start, false),
+            None if k < n => (stack[base + k].start, false),
+            None => (prev_end, true),
+        };
         stack.truncate(base);
         let top = stack[base - 1].state as usize;
         let g = GOTO[top * NUM_NONTERMINALS + LHS[prod] as usize] as usize;
@@ -775,6 +784,7 @@ pub fn parse_from<T: Terminal, S: TokenSource<T>, N: NodeSink>(
             };
         }
         stack.push(Entry { state: g as u16, start, empty });
+        state = g;
     }
 }
 
@@ -885,8 +895,10 @@ pub fn parse_values_from<'a, S: TokenSource<Tok<'a>>>(
     stacks.entries.push(ValueEntry { state: 0, start: 0, end: 0, empty: true });
     let mut ti = 0usize;
     let mut prev_end = 0u32;
+    // The state of the top entry, kept in a local so a step does not read it back
+    // from the stack.
+    let mut state = 0usize;
     loop {
-        let state = stacks.entries[stacks.entries.len() - 1].state as usize;
         let dr = DEFAULT_REDUCE[state] as usize;
         let prod = if dr != NONE {
             dr
@@ -905,6 +917,7 @@ pub fn parse_values_from<'a, S: TokenSource<Tok<'a>>>(
                     push_payload(stacks, &t.tok);
                 }
                 stacks.entries.push(ValueEntry { state: (a >> 1) as u16, start: tstart, end: tend, empty: false });
+                state = a >> 1;
                 prev_end = tend;
                 source.bump();
                 ti += 1;
@@ -918,16 +931,15 @@ pub fn parse_values_from<'a, S: TokenSource<Tok<'a>>>(
         }
         let __base = stacks.entries.len() - __n;
         // The node starts at its first child with a nonempty word; an empty word starts
-        // (and ends) at `prev_end`.
-        let mut __start = prev_end;
-        let mut __empty = true;
-        for __e in &stacks.entries[__base..] {
-            if !__e.empty {
-                __start = __e.start;
-                __empty = false;
-                break;
-            }
-        }
+        // (and ends) at `prev_end`. Only the children before `FIRST_NONNULLABLE[prod]`
+        // are tested: they are nullable, and that child's word is never empty.
+        let __k = FIRST_NONNULLABLE[prod] as usize;
+        let (__start, __empty) =
+            match stacks.entries[__base..__base + __k].iter().find(|__e| !__e.empty) {
+                Some(__e) => (__e.start, false),
+                None if __k < __n => (stacks.entries[__base + __k].start, false),
+                None => (prev_end, true),
+            };
         let Stacks { entries: __stack, v1: __s1, v2: __s2, v3: __s3, v4: __s4, v5: __s5, v6: __s6, v7: __s7, v8: __s8, v9: __s9 } = &mut *stacks;
         match prod {
             AUG_PROD => {
@@ -1208,6 +1220,7 @@ Vec::new()
             return Err(StreamError::Parse(ParseError { token: ti, state, term: u16::MAX }));
         }
         __stack.push(ValueEntry { state: __g as u16, start: __start, end: prev_end, empty: __empty });
+        state = __g;
     }
 }
 

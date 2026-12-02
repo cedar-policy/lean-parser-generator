@@ -59,12 +59,15 @@ def sem : Nat → Runtime.Exec.Stack VP → List VP → VP :=
 
 /-- The parser stack: one cell constructor per semantic type (`cUnit` for `Unit`),
     each holding the state, the span offsets, the flag that is `true` iff the cell's
-    word is empty, and the unwrapped value. -/
+    word is empty, and the unwrapped value. The cells of tokens and of nonterminals
+    whose word is never empty use the flagless constructors (`cUnitN`, `c<i>N`). -/
 inductive Stk where
   | nil
   | fail (orig : Stk)
   | cUnit (st : Nat) (b e : String.Pos.Raw) (z : Bool) (tl : Stk)
   | c0 (st : Nat) (b e : String.Pos.Raw) (z : Bool) (x : Nat) (tl : Stk)
+  | cUnitN (st : Nat) (b e : String.Pos.Raw) (tl : Stk)
+  | c0N (st : Nat) (b e : String.Pos.Raw) (x : Nat) (tl : Stk)
 
 /-- The specification stack this stack represents. -/
 def Stk.toList : Stk → Runtime.Exec.Stack VP
@@ -72,6 +75,8 @@ def Stk.toList : Stk → Runtime.Exec.Stack VP
   | .fail _ => []
   | .cUnit st b e z tl => (st, ((⟨b, e⟩, z), .unit ())) :: tl.toList
   | .c0 st b e z x tl => (st, ((⟨b, e⟩, z), .v0 x)) :: tl.toList
+  | .cUnitN st b e tl => (st, ((⟨b, e⟩, false), .unit ())) :: tl.toList
+  | .c0N st b e x tl => (st, ((⟨b, e⟩, false), .v0 x)) :: tl.toList
 
 def Stk.ofList : Runtime.Exec.Stack VP → Stk
   | [] => .nil
@@ -90,6 +95,8 @@ theorem Stk.toList_ofList (l : Runtime.Exec.Stack VP) : (Stk.ofList l).toList = 
   | .fail _ => start
   | .cUnit st _ _ _ _ => st
   | .c0 st _ _ _ _ _ => st
+  | .cUnitN st _ _ _ => st
+  | .c0N st _ _ _ _ => st
 
 /-- The end of the span of the top cell, byte 0 when empty (`Runtime.Exec.stackEnd`). -/
 @[inline] def Stk.endPos : Stk → String.Pos.Raw
@@ -97,6 +104,8 @@ theorem Stk.toList_ofList (l : Runtime.Exec.Stack VP) : (Stk.ofList l).toList = 
   | .fail _ => ⟨0⟩
   | .cUnit _ _ e _ _ => e
   | .c0 _ _ e _ _ _ => e
+  | .cUnitN _ _ e _ => e
+  | .c0N _ _ e _ _ => e
 
 /-- The top state and the end of the top cell, read with one match on the stack (an
     empty right-hand side needs both). -/
@@ -106,6 +115,8 @@ theorem Stk.toList_ofList (l : Runtime.Exec.Stack VP) : (Stk.ofList l).toList = 
   | .fail _ => k start ⟨0⟩
   | .cUnit st _ e _ _ => k st e
   | .c0 st _ e _ _ _ => k st e
+  | .cUnitN st _ e _ => k st e
+  | .c0N st _ e _ _ => k st e
 
 theorem Stk.withTop_eq (start : Nat) (s : Stk) (k : Nat → String.Pos.Raw → Stk) :
     Stk.withTop start s k = k (Stk.top start s) (Stk.endPos s) := by
@@ -124,12 +135,14 @@ def Stk.accept : Stk → Runtime.Exec.Result VP
   | .fail _ => .err "accept on empty stack"
   | .cUnit _ b e z _ => .ok ((⟨b, e⟩, z), .unit ())
   | .c0 _ b e z x _ => .ok ((⟨b, e⟩, z), .v0 x)
+  | .cUnitN _ b e _ => .ok ((⟨b, e⟩, false), .unit ())
+  | .c0N _ b e x _ => .ok ((⟨b, e⟩, false), .v0 x)
 
 @[inline] def Stk.pushTok (st : Nat) (tok : Runtime.Positioned Tok) (tl : Stk) : Stk :=
   match tok with
-  | ⟨.DOT, sp⟩ => .cUnit st sp.startPos sp.endPos false tl
-  | ⟨.WORD x, sp⟩ => .c0 st sp.startPos sp.endPos false x tl
-  | ⟨.EOF, sp⟩ => .cUnit st sp.startPos sp.endPos false tl
+  | ⟨.DOT, sp⟩ => .cUnitN st sp.startPos sp.endPos tl
+  | ⟨.WORD x, sp⟩ => .c0N st sp.startPos sp.endPos x tl
+  | ⟨.EOF, sp⟩ => .cUnitN st sp.startPos sp.endPos tl
 
 instance stackOps : Runtime.Exec.StackOps V Tok Stk where
   nil := .nil
@@ -162,12 +175,12 @@ def lenData : Array Nat :=
 
 def fuse0 : Stk → Stk :=
   fun stk => match stk with
-    | .c0 _ w_span__b w_span__e w_span__z w (__tail) => let w_span : Runtime.Span := ⟨w_span__b, w_span__e⟩; Runtime.Exec.pushGotoWith gotoData 2 0 (Stk.top 0 __tail) (fun __st => .c0 __st w_span__b w_span__e (w_span__z && true) (w_span.endPos.byteIdx - w_span.startPos.byteIdx) __tail) (fun _ => .fail stk)
+    | .c0N _ w_span__b w_span__e w (__tail) => let w_span : Runtime.Span := ⟨w_span__b, w_span__e⟩; Runtime.Exec.pushGotoWith gotoData 2 0 (Stk.top 0 __tail) (fun __st => .c0N __st w_span__b w_span__e (w_span.endPos.byteIdx - w_span.startPos.byteIdx) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse1 : Stk → Stk :=
   fun stk => match stk with
-    | .cUnit _ __s1__b __s1__e __s1__z (.c0 _ w_span__b w_span__e w_span__z w (__tail)) => let w_span : Runtime.Span := ⟨w_span__b, w_span__e⟩; Runtime.Exec.pushGotoWith gotoData 2 0 (Stk.top 0 __tail) (fun __st => .c0 __st (_root_.cond w_span__z __s1__b w_span__b) __s1__e (w_span__z && (__s1__z && true)) (w) __tail) (fun _ => .fail stk)
+    | .cUnitN _ __s1__b __s1__e (.c0N _ w_span__b w_span__e w (__tail)) => let w_span : Runtime.Span := ⟨w_span__b, w_span__e⟩; Runtime.Exec.pushGotoWith gotoData 2 0 (Stk.top 0 __tail) (fun __st => .c0N __st w_span__b __s1__e (w) __tail) (fun _ => .fail stk)
     | _ => .fail stk
 
 def fuse : Nat → Stk → Stk :=
