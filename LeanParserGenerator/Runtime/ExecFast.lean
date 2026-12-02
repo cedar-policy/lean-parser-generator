@@ -25,9 +25,10 @@ The allocation-lean LR engine that generated parsers run.
 same result with fewer allocations per step (docs/DESIGN.md §13):
 
 * The stack is a generated type `S`, a cons list with one cell constructor per
-  semantic type. A cell holds the state, the two span offsets, and the unwrapped
-  semantic value as fields. The specification stack is `List (Nat × (Span × V))`,
-  which costs a cons, two pairs, a `Span` and a `V` box per cell. `StackOps.toList`
+  semantic type. A cell holds the state, the two span offsets, the flag that is `true`
+  iff the cell's word is empty, and the unwrapped semantic value as fields. The
+  specification stack is `List (Nat × (NodeSpan × V))`, which costs a cons, three pairs,
+  a `Span` and a `V` box per cell. `StackOps.toList`
   maps a stack to the specification stack it represents.
 * Tokens are read lazily from the `List (Positioned T)` the lexer produced: `term`
   gives the terminal index, and `StackOps.pushTok` pushes a token's cell. The
@@ -54,7 +55,7 @@ namespace Runtime.Exec
 variable {W T S : Type}
 
 /-- The operations the engine needs on a generated stack type `S`, whose cells
-carry semantic values of type `W` (the spec stack holds `Span × W`), for tokens of
+carry semantic values of type `W` (the spec stack holds `NodeSpan × W`), for tokens of
 type `T`. A class, so that the engine's `[StackOps W T S]` argument is specialized
 away at the generated call site, instead of called through closures. -/
 class StackOps (W T S : Type) where
@@ -76,18 +77,18 @@ class StackOps (W T S : Type) where
   /-- Push a cell for the end-of-input value, in the given state. -/
   pushEof : Nat → S → S
   /-- The value on top, for `accept`. -/
-  accept : S → Result (Span × W)
+  accept : S → Result (NodeSpan × W)
   /-- The end of the span of the top cell (byte 0 when empty), the position of the span
       of an empty right-hand side reduced on this stack (`Runtime.Exec.stackEnd`). -/
   endPos : S → String.Pos.Raw
   /-- The specification stack this stack represents. -/
-  toList : S → Stack (Span × W)
+  toList : S → Stack (NodeSpan × W)
   /-- The inverse of `toList`, used by the slow reduce path. -/
-  ofList : Stack (Span × W) → S
+  ofList : Stack (NodeSpan × W) → S
 
 /-- The laws relating `StackOps` to the specification stack. `val` gives a token's
 semantic value and `eofv` the end-of-input cell. -/
-structure StackOps.Lawful (ops : StackOps W T S) (val : T → W) (eofv : Span × W) : Prop where
+structure StackOps.Lawful (ops : StackOps W T S) (val : T → W) (eofv : NodeSpan × W) : Prop where
   toList_nil : ops.toList ops.nil = []
   isFail_fail : ∀ s, ops.isFail (ops.fail s) = true
   unfail_fail : ∀ s, ops.unfail (ops.fail s) = s
@@ -96,7 +97,7 @@ structure StackOps.Lawful (ops : StackOps W T S) (val : T → W) (eofv : Span ×
     | [] => start
     | (st, _) :: _ => st
   pushTok_eq : ∀ st tok s,
-    ops.toList (ops.pushTok st tok s) = (st, (tok.span, val tok.val)) :: ops.toList s
+    ops.toList (ops.pushTok st tok s) = (st, ((tok.span, false), val tok.val)) :: ops.toList s
   pushEof_eq : ∀ st s, ops.toList (ops.pushEof st s) = (st, eofv) :: ops.toList s
   accept_eq : ∀ s, ops.accept s =
     match ops.toList s with
@@ -105,8 +106,8 @@ structure StackOps.Lawful (ops : StackOps W T S) (val : T → W) (eofv : Span ×
   toList_ofList : ∀ l, ops.toList (ops.ofList l) = l
   endPos_eq : ∀ s, ops.endPos s = stackEnd (ops.toList s)
 
-theorem StackOps.Lawful.top_eq_flat {ops : StackOps W T S} {val : T → W} {eofv : Span × W}
-    (hl : ops.Lawful val eofv) (f : FlatTable (Span × W)) (s : S) :
+theorem StackOps.Lawful.top_eq_flat {ops : StackOps W T S} {val : T → W} {eofv : NodeSpan × W}
+    (hl : ops.Lawful val eofv) (f : FlatTable (NodeSpan × W)) (s : S) :
     ops.top f.startState s = f.topState (ops.toList s) := by
   rw [hl.top_eq]
   cases ops.toList s <;> rfl
@@ -124,21 +125,21 @@ arrays, literal widths, and a constructor application for `mk`; it is inlined, s
 
 /-- `g` is a correct fused reduce for production `p`: it either declines, returning
 a marker around its argument, or returns the stack `reduceInline` returns. -/
-def FuseOKAt (ops : StackOps W T S) (f : FlatTable (Span × W)) (p : Nat) (g : S → S) : Prop :=
+def FuseOKAt (ops : StackOps W T S) (f : FlatTable (NodeSpan × W)) (p : Nat) (g : S → S) : Prop :=
   ∀ stk : S,
     (ops.isFail (g stk) = true → ops.unfail (g stk) = stk) ∧
     (ops.isFail (g stk) = false →
       reduceInline f p (ops.toList stk) = .inr (ops.toList (g stk)))
 
 /-- The obligation the engine needs: `fuse p` is correct for every `p`. -/
-def FuseOK (ops : StackOps W T S) (f : FlatTable (Span × W)) (fuse : Nat → S → S) : Prop :=
+def FuseOK (ops : StackOps W T S) (f : FlatTable (NodeSpan × W)) (fuse : Nat → S → S) : Prop :=
   ∀ p, FuseOKAt ops f p (fuse p)
 
 /-- The fused reduce that always declines. -/
 @[inline] def fuseNone (ops : StackOps W T S) : S → S := fun stk => ops.fail stk
 
-theorem fuseOKAt_none {ops : StackOps W T S} {val : T → W} {eofv : Span × W}
-    (hl : ops.Lawful val eofv) (f : FlatTable (Span × W)) (p : Nat) :
+theorem fuseOKAt_none {ops : StackOps W T S} {val : T → W} {eofv : NodeSpan × W}
+    (hl : ops.Lawful val eofv) (f : FlatTable (NodeSpan × W)) (p : Nat) :
     FuseOKAt ops f p (fuseNone ops) := by
   intro stk
   refine ⟨fun _ => hl.unfail_fail stk, fun h => ?_⟩
@@ -159,7 +160,7 @@ other index (the engine then takes the slow path). -/
 @[inline] def fuseLeaf (ops : StackOps W T S) (q : Nat) (g : S → S) : Nat → S → S :=
   fun p => if p = q then g else fuseNone ops
 
-theorem fuseOK_if {ops : StackOps W T S} {f : FlatTable (Span × W)} {k : Nat}
+theorem fuseOK_if {ops : StackOps W T S} {f : FlatTable (NodeSpan × W)} {k : Nat}
     {a b : Nat → S → S} (ha : FuseOK ops f a) (hb : FuseOK ops f b) :
     FuseOK ops f (fuseIf k a b) := by
   intro p
@@ -168,8 +169,8 @@ theorem fuseOK_if {ops : StackOps W T S} {f : FlatTable (Span × W)} {k : Nat}
   · simp only [h, ite_true]; exact ha p
   · simp only [h, ite_false]; exact hb p
 
-theorem fuseOK_leaf {ops : StackOps W T S} {val : T → W} {eofv : Span × W}
-    (hl : ops.Lawful val eofv) {f : FlatTable (Span × W)} {q : Nat} {g : S → S}
+theorem fuseOK_leaf {ops : StackOps W T S} {val : T → W} {eofv : NodeSpan × W}
+    (hl : ops.Lawful val eofv) {f : FlatTable (NodeSpan × W)} {q : Nat} {g : S → S}
     (hg : FuseOKAt ops f q g) : FuseOK ops f (fuseLeaf ops q g) := by
   intro p
   unfold fuseLeaf
@@ -178,14 +179,14 @@ theorem fuseOK_leaf {ops : StackOps W T S} {val : T → W} {eofv : Span × W}
   · simp only [h, ite_false]; exact fuseOKAt_none hl f p
 
 /-- The shared shape of the per-production proofs. If `popN`+`sem` on `stk` give the
-cell `(⟨b, e⟩, v)` over `rest`, and `mk s'` is that cell in state `s'` over `rest`
+cell `((⟨b, e⟩, z), v)` over `rest`, and `mk s'` is that cell in state `s'` over `rest`
 (never a decline marker), then the fused reduce
 `pushGotoWith … (top rest) mk (fail stk)` is correct for `stk`. -/
-theorem fuseOKAt_of_pop {ops : StackOps W T S} {val : T → W} {eofv : Span × W}
-    (hl : ops.Lawful val eofv) (f : FlatTable (Span × W)) (p : Nat) (stk rest : S)
-    (b e : String.Pos.Raw) (v : W) (mk : Nat → S)
-    (hred : popNsem f p (ops.toList stk) = some ((⟨b, e⟩, v), ops.toList rest))
-    (hmk : ∀ s', ops.toList (mk s') = (s', (⟨b, e⟩, v)) :: ops.toList rest)
+theorem fuseOKAt_of_pop {ops : StackOps W T S} {val : T → W} {eofv : NodeSpan × W}
+    (hl : ops.Lawful val eofv) (f : FlatTable (NodeSpan × W)) (p : Nat) (stk rest : S)
+    (b e : String.Pos.Raw) (z : Bool) (v : W) (mk : Nat → S)
+    (hred : popNsem f p (ops.toList stk) = some (((⟨b, e⟩, z), v), ops.toList rest))
+    (hmk : ∀ s', ops.toList (mk s') = (s', ((⟨b, e⟩, z), v)) :: ops.toList rest)
     (hmkf : ∀ s', ops.isFail (mk s') = false) :
     (ops.isFail (pushGotoWith f.gotoData f.gotoWidth (f.lhsData.getD p 0)
         (ops.top f.startState rest) mk (fun _ => ops.fail stk)) = true →
@@ -221,14 +222,15 @@ theorem fuseOKAt_of_pop {ops : StackOps W T S} {val : T → W} {eofv : Span × W
       rw [hmk]
 
 /-- The shape of the per-production proof for an empty right-hand side: the fused
-reduce pushes the empty span at `ops.endPos stk`. `hred` and `hmk` hold by `rfl` for a
+reduce pushes the empty span at `ops.endPos stk`, flagged as empty. `hred` and `hmk` hold by `rfl` for a
 generated `fuse<p>`. -/
-theorem fuseOKAt_of_eps {ops : StackOps W T S} {val : T → W} {eofv : Span × W}
-    (hl : ops.Lawful val eofv) (f : FlatTable (Span × W)) (p : Nat) (stk : S)
+theorem fuseOKAt_of_eps {ops : StackOps W T S} {val : T → W} {eofv : NodeSpan × W}
+    (hl : ops.Lawful val eofv) (f : FlatTable (NodeSpan × W)) (p : Nat) (stk : S)
     (v : W) (mk : Nat → S)
     (hred : popNsem f p (ops.toList stk) =
-      some ((⟨stackEnd (ops.toList stk), stackEnd (ops.toList stk)⟩, v), ops.toList stk))
-    (hmk : ∀ s', ops.toList (mk s') = (s', (⟨ops.endPos stk, ops.endPos stk⟩, v)) :: ops.toList stk)
+      some (((⟨stackEnd (ops.toList stk), stackEnd (ops.toList stk)⟩, true), v), ops.toList stk))
+    (hmk : ∀ s', ops.toList (mk s') =
+      (s', ((⟨ops.endPos stk, ops.endPos stk⟩, true), v)) :: ops.toList stk)
     (hmkf : ∀ s', ops.isFail (mk s') = false) :
     (ops.isFail (pushGotoWith f.gotoData f.gotoWidth (f.lhsData.getD p 0)
         (ops.top f.startState stk) mk (fun _ => ops.fail stk)) = true →
@@ -240,13 +242,13 @@ theorem fuseOKAt_of_eps {ops : StackOps W T S} {val : T → W} {eofv : Span × W
         .inr (ops.toList (pushGotoWith f.gotoData f.gotoWidth (f.lhsData.getD p 0)
           (ops.top f.startState stk) mk (fun _ => ops.fail stk)))) := by
   rw [hl.endPos_eq] at hmk
-  exact fuseOKAt_of_pop hl f p stk stk _ _ v mk hred hmk hmkf
+  exact fuseOKAt_of_pop hl f p stk stk _ _ true v mk hred hmk hmkf
 
 /-- Reduce by `p`: try the generated `fuse`, and fall back to `reduceInline` on the
 original stack when it declines, passing the new stack to `k`. -/
-@[inline] def reduceFast [ops : StackOps W T S] (f : FlatTable (Span × W))
-    (fuse : Nat → S → S) (p : Nat) (stk : S) (k : S → Result (Span × W)) :
-    Result (Span × W) :=
+@[inline] def reduceFast [ops : StackOps W T S] (f : FlatTable (NodeSpan × W))
+    (fuse : Nat → S → S) (p : Nat) (stk : S) (k : S → Result (NodeSpan × W)) :
+    Result (NodeSpan × W) :=
   let r := fuse p stk
   if ops.isFail r then
     match reduceInline f p (ops.toList (ops.unfail r)) with
@@ -255,9 +257,9 @@ original stack when it declines, passing the new stack to `k`. -/
   else k r
 
 /-- The engine loop. `fuel` counts parser steps; running out gives `.timeout`. -/
-@[specialize] def goFast [ops : StackOps W T S] (f : FlatTable (Span × W))
+@[specialize] def goFast [ops : StackOps W T S] (f : FlatTable (NodeSpan × W))
     (fuse : Nat → S → S) (term : T → Nat) :
-    Nat → S → List (Positioned T) → Result (Span × W)
+    Nat → S → List (Positioned T) → Result (NodeSpan × W)
   | 0, _, _ => .timeout
   | fuel + 1, stk, input =>
     let s := ops.top f.startState stk
@@ -279,16 +281,16 @@ original stack when it declines, passing the new stack to `k`. -/
       | .error => .reject s t
 
 /-- Run the engine; at most `2^logNSteps` steps, as `Exec.run`. -/
-@[inline] def runFast [ops : StackOps W T S] (f : FlatTable (Span × W))
+@[inline] def runFast [ops : StackOps W T S] (f : FlatTable (NodeSpan × W))
     (fuse : Nat → S → S) (term : T → Nat) (input : List (Positioned T))
-    (logNSteps : Nat := 20) : Result (Span × W) :=
+    (logNSteps : Nat := 20) : Result (NodeSpan × W) :=
   goFast f fuse term (2 ^ logNSteps) ops.nil input
 
 /-! ### Correctness -/
 
 /-- The token the specification sees: `decode` of a positioned token. -/
-def decodeWith (term : T → Nat) (val : T → W) (pt : Positioned T) : Nat × (Span × W) :=
-  (term pt.val, (pt.span, val pt.val))
+def decodeWith (term : T → Nat) (val : T → W) (pt : Positioned T) : Nat × (NodeSpan × W) :=
+  (term pt.val, ((pt.span, false), val pt.val))
 
 /-- `k` steps of `stepInline`, stopping early on a result. -/
 def iterInline (f : FlatTable V) : Nat → Stack V → List (Nat × V) →
@@ -330,13 +332,13 @@ theorem parseFixInline_eq_iter (f : FlatTable V) (logN : Nat) (stk : Stack V)
     | inr r => obtain ⟨stk', input'⟩ := r; rfl
 
 section Proofs
-variable (ops : StackOps W T S) (f : FlatTable (Span × W)) (fuse : Nat → S → S)
+variable (ops : StackOps W T S) (f : FlatTable (NodeSpan × W)) (fuse : Nat → S → S)
   (term : T → Nat) (val : T → W)
   (hl : ops.Lawful val f.eof.2) (hfuse : FuseOK ops f fuse)
 include hl hfuse
 
-theorem reduceFast_eq (p : Nat) (stk : S) (k : S → Result (Span × W))
-    (k' : Stack (Span × W) → Result (Span × W)) (hk : ∀ s, k s = k' (ops.toList s)) :
+theorem reduceFast_eq (p : Nat) (stk : S) (k : S → Result (NodeSpan × W))
+    (k' : Stack (NodeSpan × W) → Result (NodeSpan × W)) (hk : ∀ s, k s = k' (ops.toList s)) :
     reduceFast (ops := ops) f fuse p stk k =
       match reduceInline f p (ops.toList stk) with
       | .inl r => r

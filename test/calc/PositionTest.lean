@@ -25,8 +25,8 @@ public section
 open CalcParser Runtime
 
 /-! Position handling for the generated calc parser. Spans ride inside the engine
-value `VP := Span × V`; a production's span folds as `merge (first) (last)`
-(docs/DESIGN.md §6.2). `run` exposes the top-level span; `parse` drops it. -/
+value `VP := NodeSpan × V`; a production's span runs from the start of its first token to
+the end of its last token (`Span.fold`, docs/DESIGN.md §6.2). `run` exposes the top-level span; `parse` drops it. -/
 
 /-- Wrap a token with an explicit half-open byte span. -/
 private def tokAt (t : Tok) (a b : Nat) : Positioned Tok := ⟨t, ⟨⟨a⟩, ⟨b⟩⟩⟩
@@ -34,11 +34,11 @@ private def tokAt (t : Tok) (a b : Nat) : Positioned Tok := ⟨t, ⟨⟨a⟩, �
 /-- The top-level value and span `run` returns, or `none`. -/
 private def runSpan (input : List (Positioned Tok)) : Option (Int × Span) :=
   match CalcParser.run input with
-  | .ok (sp, .v0 v) => some (v, sp)
+  | .ok ((sp, _), .v0 v) => some (v, sp)
   | _ => none
 
 /-- `(tokens, expected value, expected top-level span)`. The span folds
-    `merge (first symbol) (last symbol)`; a single symbol folds to its own span. -/
+    from the start of the first token to the end of the last; a single symbol folds to its own span. -/
 private def cases : List (List (Positioned Tok) × Int × Span) :=
   [ -- `2 + 3`: 2@0..1, +@2..3, 3@4..5 → value 5, span 0..5
     ([tokAt (.NUM 2) 0 1, tokAt .PLUS 2 3, tokAt (.NUM 3) 4 5, tokAt .EOF 5 5], 5, ⟨⟨0⟩, ⟨5⟩⟩),

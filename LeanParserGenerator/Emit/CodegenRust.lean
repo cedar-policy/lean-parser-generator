@@ -63,6 +63,11 @@ def renderParser (prepared : PreparedGrammar) : String := Id.run do
     (tables.defaultReduce.getD st none).getD noGoto
   let lhs := g.prods.map (·.lhs)
   let len := g.prods.map (·.rhs.length)
+  -- The index of the first right-hand-side symbol that is not nullable (the length when
+  -- every symbol is nullable). A reduce tests the emptiness flag of the children before it.
+  let nul := Construct.nullable g
+  let firstNN := g.prods.map fun p =>
+    (p.rhs.findIdx? (fun s => !Construct.symNullable nul s)).getD p.rhs.length
   let actMax := act.foldl max 0
   let nonterms := g.nontermNames
   let termNames := g.termNames
@@ -87,6 +92,9 @@ def renderParser (prepared : PreparedGrammar) : String := Id.run do
       staticArr "DEFAULT_REDUCE" "u16" (defRed.map toString),
     staticArr "LHS" (uintTy numN) (lhs.map toString),
     staticArr "RHS_LEN" "u8" (len.map toString),
+    "/// The index of the first right-hand-side symbol of production `p` that is not\n" ++
+      "/// nullable, or `RHS_LEN[p]` when every symbol is nullable.\n" ++
+      staticArr "FIRST_NONNULLABLE" "u8" (firstNN.map toString),
     String.intercalate "\n" [
       "/// A node of the postorder trace: a shifted token or a reduction.",
       "#[derive(Clone, Copy, Debug, PartialEq, Eq)]",
@@ -111,10 +119,13 @@ def renderParser (prepared : PreparedGrammar) : String := Id.run do
       "    }",
       "}",
       "",
+      "/// A parse stack entry: the state, the start of the symbol's span, and whether the",
+      "/// symbol's word (its tokens) is empty.",
       "#[derive(Clone, Copy, Debug, PartialEq, Eq)]",
       "pub struct Entry {",
       "    pub state: u16,",
       "    pub start: u32,",
+      "    pub empty: bool,",
       "}",
       "",
       "#[derive(Clone, Copy, Debug, PartialEq, Eq)]",
@@ -139,11 +150,13 @@ def renderParser (prepared : PreparedGrammar) : String := Id.run do
       "    nodes: &mut N,",
       ") -> Result<(), StreamError<S::Error>> {",
       "    stack.clear();",
-      "    stack.push(Entry { state: 0, start: 0 });",
+      "    stack.push(Entry { state: 0, start: 0, empty: true });",
       "    let mut ti = 0usize;",
       "    let mut prev_end = 0u32;",
+      "    // The state of the top entry, kept in a local so a step does not read it back",
+      "    // from the stack.",
+      "    let mut state = 0usize;",
       "    loop {",
-      "        let state = stack[stack.len() - 1].state as usize;",
       "        let dr = DEFAULT_REDUCE[state] as usize;",
       "        let prod = if dr != NONE {",
       "            dr",
@@ -157,7 +170,8 @@ def renderParser (prepared : PreparedGrammar) : String := Id.run do
       "                return Err(StreamError::Parse(ParseError { token: ti, state, term }));",
       "            }",
       "            if a & 1 == 1 {",
-      "                stack.push(Entry { state: (a >> 1) as u16, start: tstart });",
+      "                stack.push(Entry { state: (a >> 1) as u16, start: tstart, empty: false });",
+      "                state = a >> 1;",
       "                nodes.push(Node { kind: term, start: tstart, end: tend });",
       "                prev_end = tend;",
       "                source.bump();",
@@ -171,7 +185,15 @@ def renderParser (prepared : PreparedGrammar) : String := Id.run do
       "            return Err(StreamError::Parse(ParseError { token: ti, state, term: u16::MAX }));",
       "        }",
       "        let base = stack.len() - n;",
-      "        let start = if n > 0 { stack[base].start } else { prev_end };",
+      "        // The node starts at its first child with a nonempty word; an empty word starts",
+      "        // (and ends) at `prev_end`. Only the children before `FIRST_NONNULLABLE[prod]`",
+      "        // are tested: they are nullable, and that child's word is never empty.",
+      "        let k = FIRST_NONNULLABLE[prod] as usize;",
+      "        let (start, empty) = match stack[base..base + k].iter().find(|e| !e.empty) {",
+      "            Some(e) => (e.start, false),",
+      "            None if k < n => (stack[base + k].start, false),",
+      "            None => (prev_end, true),",
+      "        };",
       "        stack.truncate(base);",
       "        let top = stack[base - 1].state as usize;",
       "        let g = GOTO[top * NUM_NONTERMINALS + LHS[prod] as usize] as usize;",
@@ -183,7 +205,8 @@ def renderParser (prepared : PreparedGrammar) : String := Id.run do
       "                Err(StreamError::Parse(ParseError { token: ti, state, term: u16::MAX }))",
       "            };",
       "        }",
-      "        stack.push(Entry { state: g as u16, start });",
+      "        stack.push(Entry { state: g as u16, start, empty });",
+      "        state = g;",
       "    }",
       "}",
       "",

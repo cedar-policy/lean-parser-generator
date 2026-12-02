@@ -45,9 +45,9 @@ variable {W T S : Type}
 /-- The stream engine. The lookahead is `(isEnd, t, a, b)`: the stream is exhausted (`isEnd`),
     or the next token `t` over bytes `[a, b)`. The lexer state is `(lf, li, ls)` (fuel, position,
     mode stack) and `lfin` (the EOF token was returned). -/
-@[specialize] def goStream [ops : StackOps W T S] [Inhabited T] (f : FlatTable (Span × W))
+@[specialize] def goStream [ops : StackOps W T S] [Inhabited T] (f : FlatTable (NodeSpan × W))
     (fuse : Nat → S → S) (term : T → Nat) (pull : Nat → Nat → List Nat → Pull T) :
-    Nat → S → Bool → T → Nat → Nat → Nat → Nat → List Nat → Bool → Result (Span × W)
+    Nat → S → Bool → T → Nat → Nat → Nat → Nat → List Nat → Bool → Result (NodeSpan × W)
   | 0, _, _, _, _, _, _, _, _, _ => .timeout
   | fuel + 1, stk, isEnd, t, a, b, lf, li, ls, lfin =>
     let s := ops.top f.startState stk
@@ -77,9 +77,9 @@ variable {W T S : Type}
       | .error => .reject s tm
 
 /-- Fetch the first token with `pull lf0 0 [start]`, then run `goStream`. -/
-@[inline] def runStream [ops : StackOps W T S] [Inhabited T] (f : FlatTable (Span × W))
+@[inline] def runStream [ops : StackOps W T S] [Inhabited T] (f : FlatTable (NodeSpan × W))
     (fuse : Nat → S → S) (term : T → Nat) (pull : Nat → Nat → List Nat → Pull T)
-    (lf0 start : Nat) (fuel : Nat) : Result (Span × W) :=
+    (lf0 start : Nat) (fuel : Nat) : Result (NodeSpan × W) :=
   match pull lf0 0 [start] with
   | .err e => .err (lexMsg e)
   | .tok t a b lf' ls' => goStream f fuse term pull fuel ops.nil false t a b lf' b ls' false
@@ -87,7 +87,7 @@ variable {W T S : Type}
   | .done => goStream f fuse term pull fuel ops.nil true default 0 0 lf0 0 [] false
 
 theorem goStream_eq_goSrc [ops : StackOps W T S] [Inhabited T]
-    (f : FlatTable (Span × W)) (fuse : Nat → S → S) (term : T → Nat)
+    (f : FlatTable (NodeSpan × W)) (fuse : Nat → S → S) (term : T → Nat)
     (pull : Nat → Nat → List Nat → Pull T) :
     ∀ (fuel : Nat) (stk : S) (isEnd : Bool) (t : T) (a b lf li : Nat) (ls : List Nat)
       (lfin : Bool) (st : PullSt),
@@ -140,7 +140,7 @@ theorem goStream_eq_goSrc [ops : StackOps W T S] [Inhabited T]
 
 /-- `runStream` is `runSrc` over `pullSource pull`. -/
 theorem runStream_eq_runSrc [ops : StackOps W T S] [Inhabited T]
-    (f : FlatTable (Span × W)) (fuse : Nat → S → S) (term : T → Nat)
+    (f : FlatTable (NodeSpan × W)) (fuse : Nat → S → S) (term : T → Nat)
     (pull : Nat → Nat → List Nat → Pull T) (lf0 start : Nat) (fuel : Nat) :
     runStream f fuse term pull lf0 start fuel =
       runSrc f fuse term (pullSource pull) ⟨false, lf0, 0, [start]⟩ fuel := by
@@ -161,15 +161,15 @@ theorem runStream_eq_runSrc [ops : StackOps W T S] [Inhabited T]
 /-! ### Fast instance -/
 
 /-- The stream engine over `input`, pulling with `pullAuxF` over the action table `fa`. -/
-@[inline] def runStreamFast [ops : StackOps W T S] [Inhabited T] (f : FlatTable (Span × W))
+@[inline] def runStreamFast [ops : StackOps W T S] [Inhabited T] (f : FlatTable (NodeSpan × W))
     (fuse : Nat → S → S) (term : T → Nat) (cb : CompiledByte T) (fa : FastActs T)
-    (input : String) (fuel : Nat) : Result (Span × W) :=
+    (input : String) (fuel : Nat) : Result (NodeSpan × W) :=
   let bytes := input.toUTF8
   runStream f fuse term (pullAuxF cb fa input bytes) (bytes.size + 1) cb.flat.base.start fuel
 
 section Fast
 
-variable [ops : StackOps W T S] [Inhabited T] (f : FlatTable (Span × W)) (fuse : Nat → S → S)
+variable [ops : StackOps W T S] [Inhabited T] (f : FlatTable (NodeSpan × W)) (fuse : Nat → S → S)
   (term : T → Nat) (cb : CompiledByte T) (fa : FastActs T)
 
 theorem runStreamFast_eq_runSrc (h : fa.Agrees cb.flat.base.acts) (input : String)

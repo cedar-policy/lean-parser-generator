@@ -118,9 +118,9 @@ end Sources
 
 variable {W T S σ : Type}
 
-@[specialize] def goSrc [ops : StackOps W T S] (f : FlatTable (Span × W))
+@[specialize] def goSrc [ops : StackOps W T S] (f : FlatTable (NodeSpan × W))
     (fuse : Nat → S → S) (term : T → Nat) (src : Source σ T) :
-    Nat → S → Option (T × Span) → σ → Result (Span × W)
+    Nat → S → Option (T × Span) → σ → Result (NodeSpan × W)
   | 0, _, _, _ => .timeout
   | fuel + 1, stk, la, st =>
     let s := ops.top f.startState stk
@@ -147,9 +147,9 @@ variable {W T S σ : Type}
       | .error => .reject s t
 
 /-- Pull the first token, then run `goSrc`. -/
-@[inline] def runSrc [ops : StackOps W T S] (f : FlatTable (Span × W))
+@[inline] def runSrc [ops : StackOps W T S] (f : FlatTable (NodeSpan × W))
     (fuse : Nat → S → S) (term : T → Nat) (src : Source σ T) (init : σ) (fuel : Nat) :
-    Result (Span × W) :=
+    Result (NodeSpan × W) :=
   match src.next init with
   | .tok t sp st => goSrc f fuse term src fuel ops.nil (some (t, sp)) st
   | .done => goSrc f fuse term src fuel ops.nil none init
@@ -159,7 +159,7 @@ variable {W T S σ : Type}
 
 section Proofs
 
-variable [ops : StackOps W T S] (f : FlatTable (Span × W)) (fuse : Nat → S → S) (term : T → Nat)
+variable [ops : StackOps W T S] (f : FlatTable (NodeSpan × W)) (fuse : Nat → S → S) (term : T → Nat)
   (src : Source σ T)
 
 theorem goSrc_eq : ∀ (fuel : Nat) (stk : S) (la : Option (T × Span)) (st : σ)
@@ -220,7 +220,7 @@ theorem runSrc_eq_run {val : T → W} (hl : ops.Lawful val f.eof.2) (hfuse : Fus
   rw [runSrc_eq f fuse term src init ts hD, ← runFast_eq_run ops f fuse term val hl hfuse]
   rfl
 
-theorem reduceFast_err_or (e : String) (p : Nat) (stk : S) (k k' : S → Result (Span × W))
+theorem reduceFast_err_or (e : String) (p : Nat) (stk : S) (k k' : S → Result (NodeSpan × W))
     (hk : ∀ s, k s = .err e ∨ k s = k' s) :
     reduceFast (ops := ops) f fuse p stk k = .err e ∨
     reduceFast (ops := ops) f fuse p stk k = reduceFast (ops := ops) f fuse p stk k' := by

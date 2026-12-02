@@ -23,11 +23,10 @@ The spans of a parse tree over a positioned tokenization, as text of the input
 `PosLexing` relates each token to its lexeme in the input `s`. This file combines the two.
 `AllNodeText act eof s pe t`: every leaf of `t` is a token with its lexeme in `s`
 (`TokenLexeme`), and every inner node's span delimits a substring of `s` (`SpanIn`) and
-satisfies `SpanFacts`. So the substring ends at the end of the node's word (at the end `pe`
-of the token before the node when the word is empty), and starts at `pe` or at the start of
-the lexeme of its first token. `SpanFacts` does not state which of the two applies; the
-parser takes `pe` for an empty word or leftmost children that derive the empty word (the
-Rust convention).
+satisfies `SpanFacts`. Since each leaf's span is the span of its lexeme, the span of a node
+with a nonempty word is the byte range of `s` from the start of the lexeme of its first
+token to the end of the lexeme of its last token. A node with an empty word has the empty
+span `(pe, pe)` at the end `pe` of the token before it.
 
 `PosLexing.allNodeText`: every tree over a `PosLexing` of `s` from `p` has
 `AllNodeText … p.offset`.
@@ -112,12 +111,12 @@ variable [SG : SpanGrammar]
 
 attribute [local instance] SpanGrammar.toGrammar
 
-open SpanGrammar (ParseTree ParseTreeList ptSpan ptlSpans wordEnd SpanFacts)
+open SpanGrammar (ParseTree ParseTreeList ptSpan ptlNodeSpans wordEnd SpanFacts)
 
 /-- The text facts of one node with span `sp` and word `word`, after the token that ends at
-    `pe`: `sp` delimits a substring of `s` (`SpanIn`), and `SpanFacts`: the substring ends at
-    the end of the last token of `word` (at `pe` when `word` is empty), and starts at `pe` or
-    at the start of the first token of `word`. -/
+    `pe`: `sp` delimits a substring of `s` (`SpanIn`), and `SpanFacts`: the substring runs
+    from the start of the first token of `word` to the end of its last token, or is the
+    empty span `(pe, pe)` when `word` is empty. -/
 def NodeText (s : String) (pe : String.Pos.Raw) (word : List (Positioned SG.Tok)) (sp : Span) :
     Prop :=
   SpanIn s sp ∧ SpanFacts pe word sp
@@ -130,7 +129,7 @@ def AllNodeText (act : Nat → String → Act SG.Tok) (eof : Option SG.Tok) (s :
     ParseTree head word → Prop
   | _, _, .terminal tok => TokenLexeme act eof s tok
   | _, _, .nonTerminal (word := w) _ ptl =>
-      NodeText s pe w (Span.fold pe (ptlSpans pe ptl)) ∧ AllNodeTextL act eof s pe ptl
+      NodeText s pe w (Span.fold pe (ptlNodeSpans pe ptl)).1 ∧ AllNodeTextL act eof s pe ptl
 
 /-- Every node of a parse-tree list satisfies `AllNodeText`. -/
 def AllNodeTextL (act : Nat → String → Act SG.Tok) (eof : Option SG.Tok) (s : String)
@@ -147,18 +146,21 @@ theorem nodeText_of_spanFacts {act : Nat → String → Act SG.Tok} {eof : Optio
     (hw : ∀ x ∈ w, TokenLexeme act eof s x) (hc : Chain pe w) {sp : Span}
     (hf : SpanFacts pe w sp) : NodeText s pe w sp := by
   refine ⟨?_, hf⟩
-  obtain ⟨hend, hstart⟩ := hf
+  have hsp := (SpanGrammar.spanFacts_iff pe w sp).mp hf
+  subst hsp
   have hge := Chain.wordEnd_ge hc
   obtain ⟨b, hb⟩ := posIn_wordEnd hpe (fun x hx => let ⟨_, b, _, hb, _⟩ := hw x hx; ⟨b, hb⟩)
-  rcases hstart with hs | ⟨tok, rest, rfl, hs⟩
-  · obtain ⟨a, ha⟩ := hpe
-    refine ⟨a, b, by rw [ha, hs], by rw [hb, hend], ?_⟩
-    show a.offset ≤ b.offset
-    rw [ha, hb]; exact hge.1
-  · obtain ⟨a, _, ha, _⟩ := hw tok List.mem_cons_self
-    refine ⟨a, b, by rw [ha, hs], by rw [hb, hend], ?_⟩
-    show a.offset ≤ b.offset
-    rw [ha, hb]; exact hge.2 tok List.mem_cons_self
+  cases w with
+  | nil =>
+      obtain ⟨a, ha⟩ := hpe
+      refine ⟨a, b, ha, hb, ?_⟩
+      show a.offset ≤ b.offset
+      rw [ha, hb]; exact hge.1
+  | cons tok rest =>
+      obtain ⟨a, _, ha, _⟩ := hw tok List.mem_cons_self
+      refine ⟨a, b, ha, hb, ?_⟩
+      show a.offset ≤ b.offset
+      rw [ha, hb]; exact hge.2 tok List.mem_cons_self
 
 mutual
 /-- **Node spans as text.** In a tree whose word is ordered tokens of `s` with their lexemes,

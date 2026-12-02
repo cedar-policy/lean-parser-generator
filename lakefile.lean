@@ -301,7 +301,7 @@ lean_exe «cli-test» where
   srcDir := "test"
   root := `cli.CliTest
 
-/-- End-to-end functional parser tests (calc, imp, cedar, spanuse) and the error-state
+/-- End-to-end functional parser tests (calc, imp, cedar, spanuse, rustactions) and the error-state
     enumerator test. No verified modules; kept out of the heavy path. Builds the
     `#guard`/`native_decide` checks. -/
 lean_lib «ParserTests» where
@@ -310,7 +310,9 @@ lean_lib «ParserTests» where
     `calc.PositionTest, `calc.ErrorMessageTest, `calc.ErrorListTest,
     `cedar.CedarAst, `cedar.CedarLexer, `cedar.CedarParser, `cedar.ParserTestCedar,
     `spanuse.SpanUseLexer, `spanuse.SpanUseParser, `spanuse.SpanUseTest,
-    `imp.ImpAst, `imp.ImpParser, `imp.ParserTestImp]
+    `imp.ImpAst, `imp.ImpParser, `imp.ParserTestImp,
+    `rustactions.RustactionsAst, `rustactions.RustactionsLexer, `rustactions.RustactionsParser,
+    `rustactions.RustactionsSpanTest]
   needs := #[parsers]
 
 /-- LSP / Language server targets -/

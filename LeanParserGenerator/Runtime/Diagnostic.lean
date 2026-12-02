@@ -133,8 +133,8 @@ def diagnose (tbl : ExecTable V) (numTerminals : Nat) (input : List (Nat × V))
 
 /-! ### Span-aware diagnosis
 
-The generated executable engine runs at `V = Span × V'` (a stack value carries its
-source span). `spanOf` projects that span out of an engine value, so a rejection
+The generated executable engine runs at `V = NodeSpan × V'` (a stack value carries its
+source span and an emptiness flag). `spanOf` projects the span out of an engine value, so a rejection
 can report *where* in the source the offending token is, not just its token index.
 For a bare engine (no spans) pass `fun _ => none`. -/
 

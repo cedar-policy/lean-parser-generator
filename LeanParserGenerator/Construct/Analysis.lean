@@ -18,10 +18,13 @@ module
 /-
 Construct the nullable and FIRST sets by a fixpoint over the grammar.
   * `nullable`  : which nonterminals derive the empty string;
+  * `leadNonempty` : which nonterminals start every production with a terminal or
+    another such nonterminal;
   * `firstSets` : the FIRST set (set of terminal indices) of each nonterminal.
 
-Both iterate a monotone fixpoint. They feed Pager closure and the generated
-`nullableNt`/`firstNt` certificate annotations.
+Each iterates a monotone fixpoint. `nullable` and `firstSets` feed Pager closure and the
+generated `nullableNt`/`firstNt` certificate annotations; `leadNonempty` selects the
+generated Lean stack cells that carry no emptiness flag.
 -/
 public import LeanParserGenerator.IR.Grammar
 
@@ -68,6 +71,35 @@ partial def nullable (g : Grammar) : Array Bool :=
       let next := nullableStep g cur
       if next == cur then cur else loop next fuel
   loop (Array.replicate g.numNonterminals false) (g.numNonterminals + 1)
+
+/-! ### Lead-nonempty -/
+
+/-- One step of the lead-nonempty fixpoint: a nonterminal stays in the set if each of its
+    productions has a nonempty right-hand side whose first symbol is a terminal or a
+    nonterminal in `cur`. -/
+def leadStep (g : Grammar) (cur : Array Bool) : Array Bool :=
+  (Array.range g.numNonterminals).map (fun nt =>
+    (g.prodsFor nt).all (fun (_, p) =>
+      match p.rhs with
+      | [] => false
+      | .term _ :: _ => true
+      | .nonterm j :: _ => cur.getD j false))
+
+/-- The lead-nonempty nonterminals: the greatest set such that every production of a
+    member starts with a terminal or a member. Every member is non-nullable, since the
+    first symbol of each of its productions derives no empty word. The generated Lean
+    parser stores no emptiness flag in the cells of these nonterminals and of tokens.
+    The generated `fuseOK<p>` proofs check the flags by `rfl`, so this analysis is not
+    trusted: a wrong set makes a proof fail, not a theorem false. Iterates `leadStep`
+    from the full set; each step removes at least one nonterminal or stops. -/
+partial def leadNonempty (g : Grammar) : Array Bool :=
+  let rec loop (cur : Array Bool) (fuel : Nat) : Array Bool :=
+    match fuel with
+    | 0 => cur
+    | fuel + 1 =>
+      let next := leadStep g cur
+      if next == cur then cur else loop next fuel
+  loop (Array.replicate g.numNonterminals true) (g.numNonterminals + 1)
 
 /-! ### FIRST -/
 

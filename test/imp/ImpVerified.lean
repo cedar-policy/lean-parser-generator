@@ -1944,7 +1944,7 @@ theorem refinementProductionLengthAgrees (production : Production) :
 theorem refinementDecodeAgrees (token : Runtime.Positioned Tok) :
     ImpParser.decode token =
       (refinementTerminalIndex (tokenTerm' token.val),
-        (token.span, refinementEncodeValue (.T (tokenTerm' token.val)) (tokenSem' token.val))) := by
+        ((token.span, false), refinementEncodeValue (.T (tokenTerm' token.val)) (tokenSem' token.val))) := by
   obtain ⟨token, span⟩ := token
   cases token <;> rfl
 

@@ -701,7 +701,7 @@ def emitRefinement (s : Surface) (g' : IR.Grammar) (execModule : String) : Strin
     s!"theorem refinementDecodeAgrees (token : Runtime.Positioned {s.tokenType}) :",
     s!"    {execModule}.decode token =",
     "      (refinementTerminalIndex (tokenTerm' token.val),",
-    "        (token.span, refinementEncodeValue (.T (tokenTerm' token.val)) (tokenSem' token.val))) := by",
+    "        ((token.span, false), refinementEncodeValue (.T (tokenTerm' token.val)) (tokenSem' token.val))) := by",
     "  obtain ⟨token, span⟩ := token",
     "  cases token <;> rfl",
     "",
@@ -1278,9 +1278,10 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     s!"    `s` (`{l}.Lexes`), every leaf's span is `[a, b)` for positions `a ≤ b` of `s`, and a rule's",
     "    action emits the leaf's token from the lexeme `s.extract a b` (or the leaf is the",
     "    end-of-input token at the end of `s`). Every inner node's span is `[a, b)` for positions",
-    "    `a ≤ b` of `s`, where `b` is the end of the node's word (the end `pe` of the token before",
-    "    the node when the word is empty) and `a` is `pe` or the start of the first token of the",
-    "    word (`Lexer.AllNodeText`). The theorem does not state which of the two `a` is. -/",
+    "    `a ≤ b` of `s` (`Lexer.AllNodeText`). For a node with a nonempty word, `a` is the start of",
+    "    the lexeme of its first token and `b` the end of the lexeme of its last token. For a node",
+    "    with an empty word, `a = b = pe`, the end of the token before the node (byte 0 at the",
+    "    start of `s`). -/",
     s!"theorem parseStr_node_spans (s : String) (ts : {posToks}) (h : {l}.Lexes s ts)",
     "    (tree : ParserStartTree ts) :",
     s!"    Lexer.AllNodeText (Lexer.modeAct {l}.lexer {l}.lexer.start) {l}.lexer.eofToken s ⟨0⟩ tree :=",
@@ -1407,7 +1408,8 @@ def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
     "theorem completeness : Complete := complete_of_completeValidator completenessValidation" ]
   let startTy := (s.rules.find? (·.lhs == s.start)).map (·.ty) |>.getD "Unit"
   -- `parse` returns the value of the start symbol at the start of the input (byte 0):
-  -- the derived value `r` maps a position to a span and a value.
+  -- the derived value `r` maps a position to a node span (a span and an emptiness flag)
+  -- and a value.
   let parseEntry := lines [
     s!"def toStream (input : List (Runtime.Positioned {s.tokenType})) : Runtime.NatStream (Runtime.Positioned {s.tokenType}) :=",
     s!"  fun n => input.getD n ⟨.{s.eof}, Runtime.Span.dummy⟩",

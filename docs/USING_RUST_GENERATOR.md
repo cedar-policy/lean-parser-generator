@@ -96,7 +96,8 @@ From the parser:
 - `fn parse<T: Terminal>(tokens: &[Spanned<T>], stack: &mut Vec<Entry>, nodes: &mut
   Vec<Node>) -> Result<(), ParseError>`.
 - `struct Node { kind: u16, start: u32, end: u32 }`, `const PROD_FLAG: u16 = 0x8000`.
-- `struct Entry`, the parse stack cell. It is public so the caller can own the buffer.
+- `struct Entry { state: u16, start: u32, empty: bool }`, the parse stack cell. `empty` is
+  `true` iff the cell's word is empty. It is public so the caller can own the buffer.
 - `struct ParseError { token: usize, state: usize, term: u16 }`.
 - `fn parse_from<T: Terminal, S: TokenSource<T>, N: NodeSink>(source: &mut S, stack: &mut
   Vec<Entry>, nodes: &mut N) -> Result<(), StreamError<S::Error>>`.

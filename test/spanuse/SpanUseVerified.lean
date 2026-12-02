@@ -468,7 +468,7 @@ theorem refinementProductionLengthAgrees (production : Production) :
 theorem refinementDecodeAgrees (token : Runtime.Positioned Tok) :
     SpanUseParser.decode token =
       (refinementTerminalIndex (tokenTerm' token.val),
-        (token.span, refinementEncodeValue (.T (tokenTerm' token.val)) (tokenSem' token.val))) := by
+        ((token.span, false), refinementEncodeValue (.T (tokenTerm' token.val)) (tokenSem' token.val))) := by
   obtain ⟨token, span⟩ := token
   cases token <;> rfl
 
@@ -926,9 +926,10 @@ theorem parseStr_unambiguous_lexes (s : String) {ts₁ ts₂ : List (Runtime.Pos
     `s` (`SpanUseLexer.Lexes`), every leaf's span is `[a, b)` for positions `a ≤ b` of `s`, and a rule's
     action emits the leaf's token from the lexeme `s.extract a b` (or the leaf is the
     end-of-input token at the end of `s`). Every inner node's span is `[a, b)` for positions
-    `a ≤ b` of `s`, where `b` is the end of the node's word (the end `pe` of the token before
-    the node when the word is empty) and `a` is `pe` or the start of the first token of the
-    word (`Lexer.AllNodeText`). The theorem does not state which of the two `a` is. -/
+    `a ≤ b` of `s` (`Lexer.AllNodeText`). For a node with a nonempty word, `a` is the start of
+    the lexeme of its first token and `b` the end of the lexeme of its last token. For a node
+    with an empty word, `a = b = pe`, the end of the token before the node (byte 0 at the
+    start of `s`). -/
 theorem parseStr_node_spans (s : String) (ts : List (Runtime.Positioned Tok)) (h : SpanUseLexer.Lexes s ts)
     (tree : ParserStartTree ts) :
     Lexer.AllNodeText (Lexer.modeAct SpanUseLexer.lexer SpanUseLexer.lexer.start) SpanUseLexer.lexer.eofToken s ⟨0⟩ tree :=

@@ -338,24 +338,27 @@ def popNsem (f : FlatTable V) (p : Nat) (stk : Stack V) : Option (V × Stack V) 
 
 /-! ### Spans of reduced cells
 
-The executable value type of a generated parser is `Span × W`. The span of a reduced
-cell is computed here, not by generated code: `Span.fold` of the popped spans, with the
-end of the cell below (`stackEnd`) as the position of an empty right-hand side. The
-end of the top cell is the end of the last shifted token, since a shifted cell ends
-there and a reduced cell ends where its last child ends (or, when empty, where the cell
-below ends). This is the convention of the Rust backend. -/
+The executable value type of a generated parser is `NodeSpan × W`: a span, a flag that is
+`true` iff the cell's word is empty, and a value. The node span of a reduced cell is
+computed here, not by generated code: `Span.fold` of the popped node spans, with the end of
+the cell below (`stackEnd`) as the position of an empty right-hand side. A reduced cell
+starts at the start of its first popped cell with a nonempty word. The end of the top cell
+is the end of the last shifted token, since a shifted cell ends there and a reduced cell
+ends where its last child ends (or, when empty, where the cell below ends). This is the
+convention of the Rust backend. -/
 
 /-- The end of the span of the top cell, or byte 0 on the empty stack. -/
-def stackEnd {W : Type} : Stack (Span × W) → String.Pos.Raw
+def stackEnd {W : Type} : Stack (NodeSpan × W) → String.Pos.Raw
   | [] => ⟨0⟩
-  | (_, (sp, _)) :: _ => sp.endPos
+  | (_, ((sp, _), _)) :: _ => sp.endPos
 
 /-- The executable semantic action of a generated parser: the node span is
-    `Span.fold (stackEnd rest)` of the argument spans, and the value is `semV p spans
-    values`, where `semV` is the generated per-production action. -/
+    `Span.fold (stackEnd rest)` of the argument node spans, and the value is `semV p spans
+    values`, where `spans` drops the flags and `semV` is the generated per-production
+    action. -/
 @[inline] def spanSem {W : Type} (semV : Nat → List Span → List W → W) (p : Nat)
-    (rest : Stack (Span × W)) (args : List (Span × W)) : Span × W :=
-  let spans := args.map Prod.fst
-  (Span.fold (stackEnd rest) spans, semV p spans (args.map Prod.snd))
+    (rest : Stack (NodeSpan × W)) (args : List (NodeSpan × W)) : NodeSpan × W :=
+  let ns := args.map Prod.fst
+  (Span.fold (stackEnd rest) ns, semV p (ns.map Prod.fst) (args.map Prod.snd))
 
 end Runtime.Exec

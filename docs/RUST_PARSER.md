@@ -43,7 +43,15 @@ accepted if it is the augmented production, and an internal error otherwise. The
 `%eof` token is the augmented `$`, as in `Emit.emitDecoder`.
 
 `parse` fills a postorder `Vec<Node>`: one node per shifted token and one per reduction,
-each with a source span. The last node is the augmented start production. This is a
+each with a source span. A reduction's node spans from the start of its first child with a
+nonempty word to the end of the last shifted token; a reduction whose word is empty has the
+empty span at the end of the last shifted token (byte 0 at the start). Each stack `Entry`
+carries the flag `empty` for this, since a zero-width span (the end-of-input token) does
+not mean an empty word. A reduction tests the flag only of the children before
+`FIRST_NONNULLABLE[prod]`, the first right-hand-side symbol that is not nullable; that
+child's word is never empty, so it gives the start when the children before it are all
+empty. These are the spans of the Lean parser (`Runtime.Span.fold`). The
+last node is the augmented start production. This is a
 reduction trace, not an AST, so it does less work per reduction than the Lean parsers,
 which build the AST. The trace is what a correspondence proof with the Lean parser talks
 about. With Rust actions in the `.lig` (next section) the generated file also has
@@ -78,7 +86,8 @@ production are separate pieces of code, and nothing checks that they build the s
 A user who wants that can compare them on their own inputs.
 
 The driver, `parse_values`, keeps one `Vec` per distinct Rust type (`Stacks`) and an entry
-stack of states and spans. A reduction pops the values of its right-hand side, each from the
+stack of states, spans and emptiness flags (`ValueEntry`), with the same node spans as
+`parse`. A reduction pops the values of its right-hand side, each from the
 stack of its type, binds them to the names the `.lig` gave them, evaluates the Rust body and
 pushes the result on the stack of the rule's type. A token's payload (`&'a str`, `u64`, `i64`)
 is pushed when the token is shifted. `x_span`, for a binder `x`, is a `Span { start, end }`.
