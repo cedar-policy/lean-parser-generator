@@ -427,7 +427,7 @@ For a lexer with one mode whose rules all `stay`:
   positions `a ≤ b` of `s` (`Lexer.SpanIn`) that satisfy `SpanFacts`: for a nonempty word,
   `a` is the start of the lexeme of its first token and `b` the end of the lexeme of its
   last token; for an empty word, `a = b = pe`, the end of the token before the node);
-- with a valueless `%eof` token, the tree covers the tokens: `word_eq_of_lexes s ts h tree rest hs` (if `L.Lexes s ts` and
+- with a valueless `%eof` token that the `eof` rule of the `%lexer` block emits, the tree covers the tokens: `word_eq_of_lexes s ts h tree rest hs` (if `L.Lexes s ts` and
   `toStream ts = appList word rest` for a start tree over `word`, then `word = ts`) and
   `parseStr_sound_exact s k p accepted` (an accepted `s` has `L.tokenize s = .ok ts`,
   `L.Lexes s ts` and a tree over exactly `ts` with value `p`). They use the lexer module's
@@ -584,12 +584,15 @@ factor :: Int
   `%option parseStr` adds the stream engines (§13). Options affect only how the modules are emitted and which
   ones, never the grammar the proofs are about; an unknown name is rejected.
 - `name=symbol` binds an RHS value for the Lean semantic action.
+- `--` starts a line comment and `/- … -/` is a block comment, outside actions and
+  `%header`/`%lexerheader` blocks. `%header`, `%lexerheader`, `%tokentype`, `%eof`,
+  `%start` and `%lexer` may appear once each; `%token` and `%option` may repeat.
 - Rule and token constructors must agree with the declarations.
 - An optional `%lexer { … }` block defines a tokenizer, so one CLI invocation
   generates the parser and the lexer together (LALRPOP-style). It carries
   `let name = <lexre>` definitions and `| <lexre> [as x] => { <action> } | skip`
-  rules (with `enter`/`↓`, `leave`/`↱` mode transitions and an optional
-  `eof => { … }`), where `<lexre>` is the regex sub-syntax parsed by
+  rules (with `enter`/`↓`, `leave`/`↱` mode transitions, `rule <name> { … }` mode
+  blocks, and an optional `eof => { … }`; see `docs/LEXER.md` "Modes"), where `<lexre>` is the regex sub-syntax parsed by
   `Frontend/File.lean` into `Lexer.Regex`
   (`"str"`, `'c'`, `_`, `ε`, `[ … ]`/`[^ … ]`, `*`, `+`, `?`, concatenation,
   `|`, grouping, and `let`-name references). Actions are captured verbatim like
@@ -620,7 +623,8 @@ The built-ins are `list(X)`, `nonempty_list(X)`, `option(X)`,
 `separated_list_trailing(sep, X)`. Each distinct
 application becomes one auto-named nonterminal (`separated_list_COMMA_item`) with the
 usual alternatives and a result type derived from `X`'s declared type
-(`Array (…)` / `Option (…)`); `sep` is a terminal that carries no value. Repeated
+(`Array (…)` / `Option (…)`); `sep` is usually a terminal without a value; if it
+carries a value, the value is dropped. Repeated
 identical applications share one generated nonterminal.
 
 The list rules are left-recursive and push onto an `Array` (a `Vec` in Rust):
@@ -1426,7 +1430,7 @@ code points — so no code-point budget gate is needed.
   or before the next starts). `lexPos_ok_iff` carries the result to the byte lexer
   through `PosLexerAgrees`. Each single-mode `stay` lexer emits `FooLexer.tokenize_complete`,
   `FooLexer.Lexes`, `FooLexer.tokenize_iff_lexes`, `FooLexer.lexPos_iff_lexes` and
-  `FooLexer.lexes_unique`, and, with a valueless `%eof` token, `FooLexer.lexes_eof_last`
+  `FooLexer.lexes_unique`, and, with a valueless `%eof` token that the `eof` rule emits, `FooLexer.lexes_eof_last`
   (from `PosLexing.eof_last`, `modeAct_emit_of_agrees` and `noEofEmit`).
 
 ## 10. Build and validation

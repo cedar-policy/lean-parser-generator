@@ -30,7 +30,7 @@ inductive Ast where
 end Expr
 ```
 Generated files use Lean's module system, so every module they import must be a `module` too. That is why the file starts with `module` and `@[expose] public section`.
-Then, we write the `.lig` file that defines our grammar, from which the parser is generated. The file starts with a `%header{...}` block that specifies Lean code that is printed as-is in the generated file. In our example, we import the previous module and open the `Expr` namespace. The `%option module_prefix` line gives the dotted prefix of the generated modules, so that they live under `MyProject`, next to the `.lig` file:
+Then, we write the `.lig` file that defines our grammar, from which the parser is generated. The file starts with a `%header{...}` block that specifies Lean code that is printed as-is in the generated file. The block is for `import` and `open` lines. A type or function defined in it is private to each generated module, because generated modules are Lean `module`s, so the actions fail with `Unknown identifier`. Define types in a separate `module` file, as `MyProject/ExprAst.lean` does here, and import it. In our example, we import the previous module and open the `Expr` namespace. The `%option module_prefix` line gives the dotted prefix of the generated modules, so that they live under `MyProject`, next to the `.lig` file:
 ```text
 %header {
 import MyProject.ExprAst
@@ -56,7 +56,7 @@ Next, there is a choice. Either the token type and the lexer are defined outside
 ```
 One `%tokentype` declaration and a few `%token` declarations precede the `%lexer` block itself. The type of the tokens is generated from the `%tokentype` and `%token` declarations, and then the generated type can be used (as `<token type>.<token kind>`) inside the lexer definition. The token type is declared in the root namespace under the `%tokentype` name, so two grammars that are imported into one program need different `%tokentype` names.
 
-The body of the `%lexer` block is a list of rules. A `let` line names a regular expression so that rules can reuse it (`digit` above). Each rule has the form `| regex => action`. A regex is built from quoted strings, character classes (`['0'-'9']`, or `[^ '\n']` for the complement), sequencing, alternation with `|`, grouping with parentheses, and the postfix operators `*` and `+`. Writing `as s` after a regex binds the matched text to `s`, a `String`. The action is either `skip`, which discards the match (whitespace and comments), or a Lean expression that builds a token. The lexer takes the longest match at each position, and a tie goes to the earlier rule. The `eof` rule gives the token that ends the stream. The full syntax, including lexer modes and the remaining regex operators, is in [DESIGN §8](docs/DESIGN.md) and [`docs/LEXER.md`](docs/LEXER.md).
+The body of the `%lexer` block is a list of rules. A `let` line names a regular expression so that rules can reuse it (`digit` above). Each rule has the form `| regex => action`. A regex is built from quoted strings, character classes (`['0'-'9']`, or `[^ '\n']` for the complement), sequencing, alternation with `|`, grouping with parentheses, and the postfix operators `*` and `+`. Writing `as s` after a regex binds the matched text to `s`, a `String`. The action is either `skip`, which discards the match (whitespace and comments), or a Lean expression that builds a token. The lexer takes the longest match at each position, and a tie goes to the earlier rule. The `eof` rule gives the token that ends the stream. The full syntax, including lexer modes and the remaining regex operators, is in [DESIGN §8](docs/DESIGN.md) and [`docs/LEXER.md`](docs/LEXER.md). In a `.lig` file, `--` starts a comment that runs to the end of the line, and `/- … -/` is a block comment. Inside an action or a `%header` block the text is Lean code and is copied as it is. The generator finds the closing `}` of an action by counting braces, and skips string literals, character literals and comments while it does so, so `{ x ++ "}" }` and `{ '}' }` are fine.
 
 Finally, the main part of the `.lig` file is the grammar definition itself. A grammar has a start symbol designated by `%start` and then grammar productions for each non-terminal symbol:
 ```text
@@ -68,6 +68,8 @@ expr :: Ast
 atom :: Ast
   | value=NUM              { Ast.number value }
 ```
+
+A rule can use the macros `list(X)`, `nonempty_list(X)`, `option(X)`, `separated_list(SEP, X)`, `separated_nonempty_list(SEP, X)` and `separated_list_trailing(SEP, X)` in place of a symbol, as in `items=separated_list(COMMA, atom)`. The binder gets an `Array T` for the list macros, with `T` the result type of `X`, and an `Option T` for `option(X)`. The arguments are single symbols, each a token or a nonterminal; a macro call inside a macro call is an error, so define a rule for the inner call and use its name. The value of `SEP` is dropped. An action that needs a `List` writes `items.toList`. [`docs/DESIGN.md`](docs/DESIGN.md) §"Parameterized-rule macros" gives the expansions.
 
 Put together, `MyProject/Expr.lig` is:
 ```text
@@ -101,6 +103,8 @@ The `%token` declarations are shared by lexer and parser generator as the source
 
 ## Generating and calling the parser
 
+The commands below run in your own Lake package, which has `require LeanParserGenerator from "../lean-parser-generator"` (a local clone of this repository) or a Git dependency in its `lakefile.lean`. Every generated module (`ExprParser`, `ExprLexer`, and `ExprVerified` if you check the proofs) must be a root of a `lean_lib` or imported by one. A library that lists only `ExprParser` fails with ``object file …/ExprLexer.olean … does not exist``. [`docs/INTEGRATION.md`](docs/INTEGRATION.md) §1 and §7 show a complete `lakefile.lean`.
+
 Build the generator and ask it for a parser and its dependent specification:
 
 ```sh
@@ -121,7 +125,7 @@ The generator infers the outputs from the input path and writes them next to the
 | `%option compress_tables` | none | Write the executable parser's tables in a compact form. The tables hold the same values at runtime and the proofs are unchanged, but the generated source is smaller and compiles faster. See [`docs/DESIGN.md`](docs/DESIGN.md) §10. |
 | `%option gen_rust <path>` | file path, relative to the `.lig` file | Also write the Rust parser to `<path>`. Experimental. `--rust-out` overrides it. |
 | `%option roundtrip_lexer` | none | Also write `<Base>LexerRoundtrip.lean`. Experimental, see [`docs/ROUNDTRIP.md`](docs/ROUNDTRIP.md). |
-| `%option parseStr` | none | With a `%lexer` block, also emit `parseStr : String → …` in `<Base>Parser`, which lexes and parses in one pass without building the token list, and stops at the first lex or syntax error. `<Base>Verified` relates it to `tokenize`, `parse` and `parser_sound`, and, when the `%eof` token carries no value, proves that it returns `none` when `tokenize` fails. For a lexer with one mode whose rules all stay, it proves completeness and unambiguity from the string (`parseStr_complete_lexing`, `parseStr_unambiguous`, and the positioned forms `parseStr_complete_lexes`, `parseStr_unambiguous_lexes`, in which each token's span delimits its lexeme) and `parseStr_node_spans`; if in addition the `%eof` token carries no value, it connects an accepted `parseStr` to a maximal-munch tokenization of the input (`parseStr_sound_tokenization`, `parseStr_sound_lexes`, `parseStr_sound_exact`). No theorem takes a hypothesis about spans or the lexer (no `hlex`, no `hspan`). See [`docs/DESIGN.md`](docs/DESIGN.md) §6.1, §13. Ignored without a `%lexer` block and by the Rust backend. |
+| `%option parseStr` | none | With a `%lexer` block, also emit `parseStr : String → …` in `<Base>Parser`, which lexes and parses in one pass without building the token list, and stops at the first lex or syntax error. `<Base>Verified` relates it to `tokenize`, `parse` and `parser_sound`, and, when the `%eof` token carries no value, proves that it returns `none` when `tokenize` fails. For a lexer with one mode whose rules all stay, it proves completeness and unambiguity from the string (`parseStr_complete_lexing`, `parseStr_unambiguous`, and the positioned forms `parseStr_complete_lexes`, `parseStr_unambiguous_lexes`, in which each token's span delimits its lexeme) and `parseStr_node_spans`; if in addition the `%eof` token carries no value, it connects an accepted `parseStr` to a maximal-munch tokenization of the input (`parseStr_sound_tokenization`, `parseStr_sound_lexes`, and `parseStr_sound_exact` when the `eof` rule of the `%lexer` block also emits the `%eof` token). No theorem takes a hypothesis about spans or the lexer (no `hlex`, no `hspan`). See [`docs/DESIGN.md`](docs/DESIGN.md) §6.1, §13. `parseStr` returns `none` for a lex error, a syntax error and a timeout; to report the error, call `tokenize` on the string (its `.error` is the lex error) and then `errorMessage` or `diagnose` on the tokens, which give the same answer as `parseStr` by `parseStr_eq`. Without a `%lexer` block the option is ignored with a warning. The Rust backend ignores it. |
 | `%option roundtrip_parser <function>` | Lean function name | Also write `<Base>ParserRoundtrip.lean`. Experimental. |
 | `%option roundtrip_format <function>` | Lean function name | Add `format`, `relex` and `fullRoundtrip` to the parser roundtrip module. Experimental. |
 
@@ -150,24 +154,49 @@ The base name of the generated modules is the `.lig` file name without the exten
 
 The exit code is 0 on success. It is 1 on any error: bad arguments, an input file that cannot be read, a `.lig` syntax error, or a failure during generation. Syntax errors are reported as `file:line:col: parse error: …`. It is 2 when Pager reports LR(1) conflicts. In that case the conflicts are printed to standard error and the requested output is still written, so a build script that wants conflicts to fail the build must treat 2 as failure.
 
+A summary line comes first, then one warning per conflict at the `.lig` position of the production that loses, with the terminal and the LR items involved. For the grammar above with `rhs=atom` changed to `rhs=expr`:
+
+```text
+warning: Expr.lig: 1 LR(1) conflict(s). The written tables keep the shift of a shift/reduce conflict and the first production of a reduce/reduce conflict, and the specification module (`<Base>Verified`) does not build, because `completenessValidation` fails, until every conflict is removed:
+warning: Expr.lig:21:5: shift/reduce conflict on PLUS in state 6: shift (expr ::= expr . PLUS expr) or reduce (expr ::= expr PLUS expr .). The tables keep the shift
+```
+
+The written tables keep the shift of a shift/reduce conflict and the first production (in `.lig` order) of a reduce/reduce conflict, so `<Base>Parser` compiles and runs. `<Base>Verified` does not build until every conflict is removed: its `completenessValidation` fails with ``Tactic `native_decide` evaluated that the proposition completeValidator = true is false``. There are no precedence declarations; write an expression grammar with one nonterminal per precedence level, as `test/calc/calc.lig` does.
+
 ### What the generator checks
 
-Before it writes anything, the generator runs the checks that the language server runs. An error stops the generation with exit code 1 and nothing is written. A warning is printed to standard error and the generation goes on. Every message has a position in the `.lig` file: `error: file:line:col: message` or `warning: file:line:col: message`. The generator reports all the errors it finds, not only the first.
+Before it writes anything, the generator runs the checks that the language server runs. An error stops the generation with exit code 1 and nothing is written. A warning is printed to standard error and the generation goes on. Every message has a position in the `.lig` file: `error: file:line:col: message` or `warning: file:line:col: message`. The exceptions are a missing `%%`, `%start` or `%eof`, which have no position. The generator reports all the semantic errors it finds, not only the first; a syntax error stops at the first one.
 
 Errors:
 - a symbol in a production that is neither a declared token nor a nonterminal;
+- a token declared twice, or a nonterminal given two result types;
+- a name that is both a token and a rule head;
+- a rule without a result type after `::`, or a `%token <>` without a payload type;
+- text after the argument of `%tokentype`, `%token`, `%eof`, `%start` or `%option` on its line, other than a comment (for example `%token A, B`, `%start expr atom` or a value after a flag option);
+- `%header`, `%lexerheader`, `%tokentype`, `%eof`, `%start` or `%lexer` given more than once, or the same `%option` name twice;
 - a start symbol that is not a rule head;
 - the `%eof` token used inside a production;
 - a binder name used twice in one alternative;
 - a lexer rule whose pattern matches no string, for example a class that excludes every character;
+- a lexer rule that enters a mode that is not defined;
+- a second `eof` rule in a `%lexer` block, or text after the `eof` rule;
+- a `let` name defined twice in a `%lexer` block;
+- a macro call used as the argument of a macro (`list(option(expr))`), and an unterminated `(` in a macro call;
+- a rule before the `%%` line, a directive after `%%`, or the names of a `%token` continued on the next line (the names of a `%token` go on its line; write another `%token` line);
 - in a `%lexer` block, a character range whose lower bound is greater than its upper bound (`['9'-'0']`), and a backslash escape that does not exist (`'\d'`). There are no shorthand classes, so write `['0'-'9']`. A backslash before punctuation stands for that character.
 
 Warnings:
-- a token declared twice, or a nonterminal given two result types;
+- a token or a nonterminal that no production uses (the `%eof` token and the start symbol aside). The parser rejects every input that contains such a token, and never reaches such a nonterminal;
+- two alternatives of one rule with the same symbols (the parser would get a reduce/reduce conflict for each lookahead);
+- `%option parseStr` or `%option roundtrip_lexer` without a `%lexer` block;
+- a lexer rule that matches only the empty string, such as `""`; it never has an effect;
 - a lexer rule that matches the empty string, such as `['0'-'9']*`. The lexer never emits a token for an empty match, so only the non-empty strings the rule matches have an effect;
+- a token that a production uses and that no `%lexer` action and no `%lexerheader` mentions. The lexer never produces it, so the productions that use it are dead. The check reads the text of the actions, so it also fires when a helper function builds the token without naming it;
 - a lexer rule that can never win, because every string it matches is also matched by an earlier rule of the same mode. The usual cause is a keyword rule placed after the identifier rule. Move it before.
 
-A nonterminal that no production uses is reported only by the language server. LR(1) conflicts are reported separately, as described above.
+LR(1) conflicts are reported separately, as described above.
+
+When an action does not type-check, Lean reports the error in a generated module. Each action there is preceded by a comment with its `.lig` line, such as `/- MyProject/Expr.lig:19 -/`, and the comment at the top of the module names the `.lig` file (relative to the working directory when the file is under it, so that the output does not depend on where the checkout is). The generated modules set `autoImplicit false` after the copied `%header`, so a type name that is not in scope (a missing `open` in `%header`, say) is reported as an unknown identifier.
 
 [`docs/INTEGRATION.md`](docs/INTEGRATION.md) shows how to call the generator from a Lake target. The roundtrip options add experimental proof modules. They are not needed to get a working parser.
 
@@ -209,13 +238,13 @@ To tell a rejected input from a timeout, call `diagnose`. `errorMessage` returns
 
 ```lean
 match ExprParser.diagnose tokens with
-| .ok _ => -- accepted
+| .ok ast => -- accepted, with the same value as `parse`
 | .error e => -- rejected, with the position and the expected tokens in `e`
 | .timeout => -- out of fuel, retry with a larger logNSteps
 | .internal msg => -- inconsistent tables, which `parser_err_free` rules out
 ```
 
-The generated parser module also defines `run`, which `parse` is built on and which the theorems in the specification module are about (`parser_err_free`, `parser_ne_err`). It is not part of the stable API. Its result carries the parser's internal value type, a sum type with one constructor per semantic type, so reading the start value from it means matching on constructors that change when the grammar changes. Use `parse` for the value and `diagnose` for errors. [`docs/GUARANTEES.md`](docs/GUARANTEES.md) explains the guarantees.
+The generated parser module also defines `run`, which `parse` is built on and which the theorems in the specification module are about (`parser_err_free`, `parser_ne_err`). It is not part of the stable API. Its result carries the parser's internal value type, a sum type with one constructor per semantic type, so reading the start value from it means matching on constructors that change when the grammar changes. Use `parse` or `diagnose` for the value, and `diagnose` or `errorMessage` for errors. [`docs/GUARANTEES.md`](docs/GUARANTEES.md) explains the guarantees.
 
 The parser treats a finite list as an EOF-padded stream. Thus a lexer may append the declared EOF token—as the lexer above does—and exhausted input is also padded with that same token.
 
@@ -245,6 +274,9 @@ the theorems hold for actions that read spans. The parser computes every node's 
 an `x_span` binder is introduced only where the action names it, and generated code does
 not warn about the spans an action ignores.
 
+A binder can be any identifier. One that is a Lean keyword, such as `fun=NUM` or `from=expr`,
+is written `«fun»` in the generated code, so the action refers to it as `«fun»` (its span is
+`fun_span`).
 `parse` returns the start value only and drops its span. Line and column are
 not stored; they are computed from the source at render time. The generated
 `errorMessage` does this for syntax errors:
@@ -255,7 +287,7 @@ ExprParser.errorMessage tokens source
 ```
 
 Passing the `source` string renders `line:col`; without it the location is the
-token index. `diagnose`/`diagnoseSpanned` return the structured error if you want
+token index (`token 2: unexpected PLUS; …`). `diagnose`/`diagnoseSpanned` return the structured error if you want
 to build your own message. This diagnostic layer is unverified, but proved
 consistent with the executable parser `Runtime.Exec.run` (`diagnose_run_agrees`), which
 each `*Verified` module relates to the dependent parser (`parserRunRefines`); see
@@ -312,7 +344,7 @@ This is an alpha release, version 0.1.0-alpha.2. Before 1.0, a minor version may
 |---|---|
 | Command line: `leanparsergenerator [options] <input.lig>`, its flags and exit codes | Stable |
 | `.lig` directives, grammar rules, semantic actions, and the `%lexer` block | Stable |
-| Generated API: `parse`, `tokenize`, `errorMessage`, `diagnose`, and the exported theorems (`parser_sound`, `parser_complete`, `parser_err_free`, `parser_ne_err`, `parser_unambiguous`, `parse_eq_dependent`) | Stable |
+| Generated API: `parse`, `tokenize`, `errorMessage`, `diagnose`, `diagnoseSpanned`, `terminalName`, and the exported theorems (`parser_sound`, `parser_complete`, `parser_err_free`, `parser_ne_err`, `parser_unambiguous`, `parse_eq_dependent`). Other generated names (`run`, `decode`, `sem`, the tables, `tokenizeBare`, `tokenizeByte`) are visible to importers but not stable. | Stable |
 | `%option module_prefix` and `%option compress_tables`, see the [`%option` reference](#option-reference) | Stable |
 | Roundtrip modules (`%option roundtrip_lexer`, `roundtrip_parser`, `roundtrip_format`), see [`docs/ROUNDTRIP.md`](docs/ROUNDTRIP.md) | Experimental |
 | `%option parseStr`: the generated `parseStr` and its theorems | Stable |

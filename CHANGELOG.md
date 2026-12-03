@@ -8,6 +8,37 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 
 ### Changed
 
+- Breaking: the generated `diagnose` and `diagnoseSpanned` return
+  `Runtime.Exec.Diagnostic <start type>` instead of `Runtime.Exec.Diagnostic VP`, so
+  `.ok v` carries the same value as `parse`. `Runtime.Exec.Diagnostic.mapOk` is new.
+- Breaking (`.lig`): a token declared twice, a nonterminal given two result types, and a
+  second `%header`, `%lexerheader`, `%tokentype`, `%eof`, `%start` or `%lexer` are errors.
+  Before, the first two were warnings and gave a module that did not compile or a parser
+  that rejected valid input, and a repeated directive replaced the earlier one. A second
+  `%option` of the same name is an error too; before, the later value won.
+- Generated modules set `autoImplicit false` after the copied `%header`, so an unknown type
+  name is reported as an unknown identifier. Code in `%lexerheader` is elaborated with this
+  setting too.
+- `errorMessage` without a source string gives the token index (`token 2: …`) for every
+  error. Before, an error at a token with a span gave `1:1`.
+- Each LR(1) conflict is a warning at the `.lig` position of the production the tables do
+  not use, with terminal and production names and the items, instead of state and
+  terminal numbers.
+- Every frontend error has a `.lig` position, except a missing `%%`, `%start` or `%eof`.
+  Unknown directives and options suggest the closest name. Macro errors name the wrong
+  argument count, an unknown macro, an undeclared argument, or a macro call used as an
+  argument. A missing `%%`, `%eof` or `%start` says what to add, and a rule before `%%`
+  says that rules start after `%%`.
+- New warnings: two alternatives of a rule with the same symbols; a token or nonterminal that no production uses; `%option parseStr` or
+  `roundtrip_lexer` without a `%lexer` block; a lexer rule that matches only the empty
+  string (one warning instead of two). The warning for a lexer rule that can never win
+  gives the line of the rule that shadows it.
+- The generated modules name the `.lig` in their first comment, and each action is
+  preceded by a comment with its `.lig` line.
+- `--list-errors` no longer lists the `%eof` token next to "end of input".
+- The README lists `diagnoseSpanned` and `terminalName` as stable. The other generated
+  names (`run`, `decode`, `sem`, the tables, `tokenizeBare`, `tokenizeByte`) can be named
+  by an importer but are not stable.
 - Breaking: node spans are exact, in Lean and in Rust. A node whose word is nonempty spans
   from the start of its first token to the end of its last token, also when its leftmost
   children derive the empty word (a left-recursive `list(X)`, or a rule that begins with
@@ -24,6 +55,41 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
   a token or such a nonterminal, which use the flagless constructors `cUnitN`/`c<i>N`;
   `ptSpan_startPos` states `startPos = wordStart pe word`, `ptSpan_eq` is new, and
   `ptlSpans_head` is removed. The Rust `Entry` and `ValueEntry` have a new field `empty`.
+
+- Breaking (`.lig`): a second `eof` rule in a `%lexer` block, and text after the `eof`
+  rule, are errors. Before, they were ignored. A name that is both a `%token` and a rule
+  head is an error; before, every reference resolved to the token. A `%token` line ends at
+  the end of its line, and a string literal in a `%lexer` pattern must close on its line.
+- Text after a directive's argument (`%token A, B`, `%start expr atom`,
+  `%option compress_tables yes`, `%tokentype Lang.Tok`) is reported against the directive.
+  An empty rule type or `%token <>`, an unclosed `<` in `%token`, and an `enter` of an
+  undefined mode are errors at their position.
+- `lexes_eof_last`, `word_eq_of_lexes` and `parseStr_sound_exact` are emitted only when
+  the `eof` rule of the `%lexer` block emits the `%eof` token.
+
+- Breaking (`.lig`): a `let` name defined twice in a `%lexer` block is an error. The
+  closing `}` of an action is found with strings, character literals and comments skipped,
+  so `{ x ++ "}" }` works; an action with an unbalanced brace inside a string parses
+  differently. A UTF-8 byte order mark at the start of a `.lig` is skipped.
+- New warning: a token a production uses and no lexer action mentions. An unknown symbol
+  in a rule suggests the closest name, and the unused-token and unused-nonterminal warnings
+  are left out when the grammar has an error. A `%token` continued on the next line and a
+  directive after `%%` have their own messages.
+
+### Fixed
+
+- A constant action with binders (`a=NUM PLUS b=NUM { 2 }`) did not compile in
+  `<Base>Verified`.
+- A `%lexer` block without an `eof` rule, with a valueless `%eof` token, gave a lexer
+  module that did not compile.
+- A nonterminal of function type (`Nat → Nat`) gave a `V` constructor with two arguments,
+  which did not compile; such types are now in parentheses, also in the token type.
+- A binder named `stk` or `gotoData` was captured by the fused reducers, and a binder that
+  is a Lean keyword (`fun`, `from`, `at`) was written unescaped in patterns. Such binders
+  are written `«name»`; the action refers to them as `«fun»`.
+- A start type written with a space (`List Nat`, `Nat × Nat`) gave `Option List Nat` in
+  `parse`, `parseStr` and `<Base>Verified.parse`, which did not compile.
+- A `--` comment after the type of a rule became part of the type.
 
 ## [0.1.0-alpha.2] - 2026-12-01
 

@@ -55,15 +55,16 @@ positions). Every generated parser module emits, alongside `parse`:
 ```lean
 def terminalName (t : Nat) : String            -- readable terminal names
 def diagnose (input : List (Runtime.Positioned Tok)) (logNSteps := 20)
-  : Runtime.Exec.Diagnostic VP
+  : Runtime.Exec.Diagnostic StartTy                -- StartTy: the type of the %start rule
 def diagnoseSpanned (input : List (Runtime.Positioned Tok)) (logNSteps := 20)
-  : Runtime.Exec.Diagnostic VP × Option Runtime.Span
+  : Runtime.Exec.Diagnostic StartTy × Option Runtime.Span
 def errorMessage (input : List (Runtime.Positioned Tok)) (source : String := "")
   (messages := fun _ => none) (logNSteps := 20) : Option String
 ```
 
-`errorMessage` renders `line:col` when given the source string; without it, it
-falls back to the token index. Example (from `test/calc/ErrorMessageTest.lean`,
+`diagnose` and `diagnoseSpanned` return `.ok v` with the same value `v` as `parse`, so
+one call gives the value or the error. `errorMessage` renders `line:col` when given the
+source string; without it (or with an empty string), the location is the token index. Example (from `test/calc/ErrorMessageTest.lean`,
 where `spannedBad` is `1 1` with byte spans and the second `1` is at byte 2):
 
 ```lean
@@ -85,6 +86,11 @@ Without a source string the location is the token index instead of `line:col`:
 `diagnose`/`diagnoseSpanned` return the structured `ParseError` (and, for the
 spanned variant, the offending `Span`) if you want to build your own message.
 
+With `%option parseStr`, `parseStr` returns `none` for a lex error, a syntax error and a
+timeout alike. To report the error, call the lexer's `tokenize` on the string: `.error e`
+is the lex error, with the character offset `e.pos`. Otherwise call `errorMessage tokens
+source` or `diagnose tokens`, which by `parseStr_eq` agree with `parseStr`.
+
 ## Custom per-state messages
 
 To attach hand-written messages (Menhir's `.messages` step), first list the
@@ -99,7 +105,7 @@ For `leanparsergenerator --list-errors test/calc/calc.lig` this prints:
 ...
 ## State 6
 ## expected one of: LPAR, NUM
-## rejects: PLUS, TIMES, RPAR, DIV, EOF, end of input
+## rejects: PLUS, TIMES, RPAR, DIV, end of input
 <YOUR SYNTAX ERROR MESSAGE HERE>
 ```
 

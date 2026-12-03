@@ -7,7 +7,8 @@ corollaries.
 
 ## 1. Add the dependency
 
-For local development:
+For local development, with a clone of `cedar-policy/lean-parser-generator` next to the
+package:
 
 ```lean
 -- lakefile.lean
@@ -16,7 +17,7 @@ open Lake DSL
 
 package MyProject where
 
-require LeanParserGenerator from "../LeanParserGenerator"
+require LeanParserGenerator from "../lean-parser-generator"
 ```
 
 For a Git dependency, pin an immutable revision rather than relying on a moving
@@ -112,7 +113,9 @@ atom :: Expr
 
 `%header` is copied into every generated module (parser backends and the lexer). It
 must import every type and declaration used by token payloads, nonterminal types,
-and semantic actions. `%lexerheader { … }` (optional) is copied only into the lexer
+and semantic actions. Do not define types or functions in it: generated modules are Lean `module`s,
+so a declaration in `%header` is private to each of them, and the actions fail with
+`Unknown identifier`. Put them in a separate `module` file that `%header` imports. `%lexerheader { … }` (optional) is copied only into the lexer
 module — put lexer-only helpers (keyword folding, string stripping) there. The
 `%token` declarations are the single source of truth for the token type: the
 generated `ExprLexer` module defines `inductive Tok` from them. Bindings such as
@@ -217,7 +220,7 @@ open Lake DSL
 
 package MyProject where
 
-require LeanParserGenerator from "../LeanParserGenerator"
+require LeanParserGenerator from "../lean-parser-generator"
 
 target generatedExprParser (pkg : NPackage __name__) : Unit := do
   let some generator ← findLeanExe? `leanparsergenerator
@@ -261,6 +264,8 @@ target generatedExprParser (pkg : NPackage __name__) : Unit := do
         if output.exitCode != 0 then
           error s!"parser generation failed:\n{output.stderr}"
         IO.print output.stdout
+        -- Warnings (unused tokens, dead lexer rules, ignored options) go to stderr.
+        unless output.stderr.isEmpty do IO.eprint output.stderr
 
 @[default_target]
 lean_lib MyProject where

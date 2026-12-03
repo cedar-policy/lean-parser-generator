@@ -1,6 +1,6 @@
 # Lexer
 
-A `%lexer { … }` block in a `.lig` file defines a generated lexer. The block contains named regular expressions, ordered rules, optional mode transitions, `skip` actions, and an optional `eof` action. The lexer uses longest-match semantics; an equal-length tie goes to the earlier rule.
+A `%lexer { … }` block in a `.lig` file defines a generated lexer. The block contains named regular expressions, ordered rules, optional mode transitions, `skip` actions, and an optional `eof` action, which comes last and at most once. The lexer uses longest-match semantics; an equal-length tie goes to the earlier rule.
 
 The CLI builds the DFAs and validation certificates at generation time and writes them as data in `FooLexer.lean`. The generated module exports:
 
@@ -40,6 +40,34 @@ An action is either `skip` or a Lean expression producing a token. A regex can u
 }
 ```
 
+### Modes
+
+A lexer can have several modes, for example to skip nested comments. Without modes the rules form one mode. With modes, each mode is a `rule <name> { … }` block holding its rules, and the first block is the start mode. The `let` definitions come before the first block, and the `eof` rule after the last one. After a rule's action, `enter <mode>` (or `↓ <mode>`) pushes a mode and `leave` (or `↱`) pops the current one; without either, the lexer stays in its mode:
+
+```text
+%lexer {
+  let digit = ['0'-'9']
+  rule main {
+    | digit+ as s => { Tok.NUM s.toNat! }
+    | "+"         => { Tok.PLUS }
+    | ' '+        => skip
+    | "/*"        => skip enter comment
+  }
+  rule comment {
+    | "*/"        => skip leave
+    | "/*"        => skip enter comment
+    | _           => skip
+  }
+  eof => { Tok.EOF }
+}
+```
+
+Entering a mode that has no `rule` block is a generation error. At the end of the input the lexer must be back in the start mode with no mode pushed: an unterminated comment, or a `leave` in the start mode, makes `tokenize` return a `LexError` at the end of the input.
+
+### Comments
+
+`--` starts a comment that runs to the end of the line, and `/- … -/` is a block comment. Both are allowed between directives, inside the `%lexer` block, between the parts of grammar rules, and after the type of a rule. Inside an action or a `%header` block the text is Lean code and is copied as it is.
+
 ### Escapes
 
 Quoted strings and character literals accept `\n`, `\t`, `\r`, `\0`, `\\`, `\"`, `\'` and `\u` followed by up to four hex digits. A code point above `U+FFFF` is written as the character itself. A backslash before punctuation stands for that character, so `'\.'` is a dot. A backslash before any other letter or digit is an error. In particular there are no regex shorthand classes: `\d` is not a digit class, so write `['0'-'9']`.
@@ -50,8 +78,9 @@ The generator checks the rules of every mode and reports the results with the po
 
 - A character range with its bounds reversed (`['9'-'0']`) is an error.
 - A rule whose pattern matches no string is an error.
+- A rule that matches only the empty string (`""`) is a warning: it never has an effect.
 - A rule that matches the empty string is a warning. The lexer never emits a token for an empty match: when the longest match at a position is empty, `tokenize` returns a `LexError`. So only the non-empty strings that such a rule matches have an effect, and it behaves like the same pattern with `+`.
-- A rule that can never win is a warning. Rules are tried by longest match and a tie goes to the earlier rule, so a rule whose strings are all matched by an earlier rule is never used. A keyword rule (`"if"`) placed after an identifier rule (`['a'-'z']+`) is the usual case.
+- A rule that can never win is a warning. Rules are tried by longest match and a tie goes to the earlier rule, so a rule whose strings are all matched by an earlier rule is never used. A keyword rule (`"if"`) placed after an identifier rule (`['a'-'z']+`) is the usual case. The warning gives the line of the earlier rule when one rule alone shadows it.
 
 `%lexerheader { … }` contains helpers used only by lexer actions. It is copied into `FooLexer.lean` after the token type is declared.
 
@@ -131,7 +160,7 @@ A lexer module also emits `noEofEmit` (no rule emits the `%eof` token) when that
 - `tokenize_complete`: if the input has a maximal-munch `Lexer.Lexing` with steps `steps` (each step a rule and a length, `Lexer/Lexing.lean`), `tokenize` succeeds and its token values are `Lexer.lexingTokens lexer lexer.start input.toList steps`. `Lexer.Lexing.unique` states that the steps are determined by the input;
 - `Lexes s ts`, the positioned tokenization of `s` (`Lexer.PosLexing`): each token's span `⟨p.offset, q.offset⟩` delimits its lexeme `s.extract p q`, the maximal-munch match at `p`; a rule whose action emits nothing (a skip) consumes the bytes between two tokens; the end-of-input token has the empty span at the end. `Lexer.PosLexing.spans_ordered` states that the spans lie in the input and that each ends at or before the next starts;
 - `tokenize_iff_lexes : tokenize s = .ok ts ↔ Lexes s ts`, `lexPos_iff_lexes` (the same for the byte lexer `lexPos`, through `posLexerAgrees`), and `lexes_unique`;
-- `lexes_eof_last`, when the `%eof` token carries no value: `Lexes s ts` gives `ts = ts0 ++ [⟨EOF, Span.point s.endPos.offset⟩]` with no `EOF` in `ts0` (from `noEofEmit`). The verified module uses it to show that an accepting parse tree covers all of `ts`.
+- `lexes_eof_last`, when the `%eof` token carries no value and the `eof` rule emits it (`eof => { Tok.EOF }` or `eof => { .EOF }`): `Lexes s ts` gives `ts = ts0 ++ [⟨EOF, Span.point s.endPos.offset⟩]` with no `EOF` in `ts0` (from `noEofEmit`). The verified module uses it to show that an accepting parse tree covers all of `ts`.
 
 `noEofEmit` is one proof per rule. A constructor application is closed by `nofun`. For a rule whose action calls a helper `h` (for example keyword folding), the proof tries two tactics in order:
 
