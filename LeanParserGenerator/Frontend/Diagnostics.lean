@@ -41,6 +41,7 @@ The server layer converts byte ranges to LSP line/character positions with
 -/
 public import LeanParserGenerator.Frontend.File
 public import LeanParserGenerator.Emit.Codegen
+public import LeanParserGenerator.Emit.CodegenLexer
 public import LeanParserGenerator.Lexer.DFA
 
 
@@ -354,6 +355,15 @@ def semanticDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
         reportedLex := reportedLex.push t.name
         ds := ds.push (LigDiagnostic.ofSpan t.span .warning
           s!"token `{t.name}` is used by the grammar, but no lexer action or `%lexerheader` mentions it, so the lexer never produces it and no input can match the productions that use it")
+  -- The theorems `lexes_eof_last`, `word_eq_of_lexes` and `parseStr_sound_exact` are emitted
+  -- only when the `eof` rule is written as the `%eof` constructor itself (`Tok.EOF` or
+  -- `.EOF`). The check is textual, so an action that builds the token through a helper
+  -- function silently loses them unless the user is told.
+  if let some spec := s.lexer then
+    if let some action := spec.eof then
+      if !hasError && (Emit.eofCtor s).isSome && !Emit.isEofAction s.tokenType s.eof action then
+        ds := ds.push (LigDiagnostic.ofSpan s.eofSpan .warning
+          s!"the `eof` rule of the `%lexer` block is `{action.trimAscii.toString}`, not the constructor `{s.tokenType}.{s.eof}`, so `lexes_eof_last`, `word_eq_of_lexes` and `parseStr_sound_exact` are not generated. Write the rule as `eof => \{ {s.tokenType}.{s.eof} }` to get them")
   return ds ++ lexerRuleDiagnostics s ++ deadLexerRuleDiagnostics s
 
 /-! ### Top-level entry point -/

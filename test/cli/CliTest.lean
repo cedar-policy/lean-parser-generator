@@ -539,6 +539,17 @@ def main : IO UInt32 := do
   let d ← fresh [("g.lig", "\uFEFF" ++ lexerGrammar)]
   let r ← run d ["g.lig"]
   check "a byte order mark is skipped" (r.code == 0 && (← has d "GParser.lean")) r.err
+  checkWarning "an eof action that is not the %eof constructor"
+    (lexerGrammar.replace "eof => { Tok.EOF }" "eof => { mkEof }")
+    "the `eof` rule of the `%lexer` block is `mkEof`, not the constructor `Tok.EOF`, so `lexes_eof_last`" "5:"
+  for (name, act) in [("Tok.EOF", "Tok.EOF"), (".EOF", ".EOF"), ("a parenthesized Tok.EOF", "(Tok.EOF)")] do
+    let d ← fresh [("g.lig", lexerGrammar.replace "eof => { Tok.EOF }" s!"eof => \{ {act} }")]
+    let r ← run d ["g.lig"]
+    check s!"the eof action {name} prints no warning" (r.code == 0 && r.err.isEmpty) r.err
+  let d ← fresh [("g.lig", lexerGrammar.replace "  eof => { Tok.EOF }\n" "")]
+  let r ← run d ["g.lig"]
+  check "a lexer without an eof rule prints no eof-action warning"
+    (r.code == 0 && !contains r.err "`eof` rule of the `%lexer` block is") r.err
   checkWarning "a token that no lexer action mentions"
     (lexerGrammar.replace "{ Tok.PLUS }" "{ Tok.NUM 0 }")
     "token `PLUS` is used by the grammar, but no lexer action" "3:8"
