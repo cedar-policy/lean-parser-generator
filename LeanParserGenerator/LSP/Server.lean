@@ -45,6 +45,7 @@ so it is unit-tested independently of this transport layer.
 public import Lean.Data.Lsp
 public import Lean.Data.JsonRpc
 public import LeanParserGenerator.Frontend.Diagnostics
+public import LeanParserGenerator.Version
 
 
 @[expose] public section
@@ -108,7 +109,7 @@ def initializeResult : Json :=
     ]),
     ("serverInfo", Json.mkObj [
       ("name", Json.str "lig-language-server"),
-      ("version", Json.str "0.1.0-alpha.2")
+      ("version", Json.str LeanParserGenerator.toolVersion)
     ])
   ]
 
