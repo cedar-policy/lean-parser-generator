@@ -1,0 +1,28 @@
+-- Test fixture for grammar shapes that the generated modules must compile
+-- (test/edge/EdgeTest.lean): a nonterminal of function type, binders named `stk`,
+-- `gotoData` and `fun` (a Lean keyword, written `«fun»` in the action), a lexer binder
+-- named `in`, constant numeric actions, and a `%lexer` block without an `eof` rule, with `%option parseStr`.
+%header {
+}
+%option module_prefix edge
+%option parseStr
+%tokentype Tok
+%token PLUS
+%token <Nat> NUM
+%token EOF
+%eof EOF
+%lexer {
+  | ['0'-'9']+ as in => { Tok.NUM «in».toNat! }
+  | "+"              => { Tok.PLUS }
+  | ' '+             => skip
+}
+%start top
+%%
+top :: Nat
+  | stk=NUM gotoData=rest { gotoData stk }
+  | PLUS PLUS a=NUM { 0 }   -- a numeric literal as the whole action, with a binder
+  | PLUS PLUS { 1 }
+
+rest :: Nat → Nat
+  | PLUS fun=NUM r=rest { fun x => r (x + «fun») }
+  | { fun x => x }

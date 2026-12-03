@@ -127,6 +127,10 @@ def genTargets : Array GenTarget := #[
   { lig := "test/spanuse/SpanUse.lig"
     outputs := #["test/spanuse/SpanUseVerified.lean", "test/spanuse/SpanUseParser.lean",
       "test/spanuse/SpanUseLexer.lean", "test/spanuse/SpanUseLexerRoundtrip.lean"] },
+  -- Grammar shapes that the generated modules must compile (`EdgeTest`).
+  { lig := "test/edge/Edge.lig"
+    outputs := #["test/edge/EdgeVerified.lean", "test/edge/EdgeParser.lean",
+      "test/edge/EdgeLexer.lean"] },
   { lig := "test/asm/asm.lig"
     outputs := #["test/asm/AsmVerified.lean", "test/asm/AsmParser.lean",
       "test/asm/AsmLexer.lean", "test/asm/rust/src/generated.rs"] }
@@ -205,6 +209,8 @@ lean_lib «VerifiedSmoke» where
     -- A grammar whose actions read spans (`w_span`).
     `spanuse.SpanUseLexer, `spanuse.SpanUseParser, `spanuse.SpanUseVerified,
     `spanuse.SpanUseLexerRoundtripSupport, `spanuse.SpanUseLexerRoundtrip,
+    -- Function-typed nonterminals, binders that are Lean keywords, no `eof` rule.
+    `edge.EdgeLexer, `edge.EdgeParser, `edge.EdgeVerified,
   ]
   needs := #[parsers]
 
@@ -311,6 +317,7 @@ lean_lib «ParserTests» where
     `calc.PositionTest, `calc.ErrorMessageTest, `calc.ErrorListTest,
     `cedar.CedarAst, `cedar.CedarLexer, `cedar.CedarParser, `cedar.ParserTestCedar,
     `spanuse.SpanUseLexer, `spanuse.SpanUseParser, `spanuse.SpanUseTest,
+    `edge.EdgeLexer, `edge.EdgeParser, `edge.EdgeVerified, `edge.EdgeTest,
     `imp.ImpAst, `imp.ImpParser, `imp.ParserTestImp,
     `rustactions.RustactionsAst, `rustactions.RustactionsLexer, `rustactions.RustactionsParser,
     `rustactions.RustactionsSpanTest]

@@ -63,6 +63,9 @@ def tinyErrorStates : Array ErrorState :=
 -- at least one (a well-formed `.messages` template entry).
 #guard tinyErrorStates.all (fun es => es.rejecting.size > 0 && es.expected.size > 0)
 
+-- The `%eof` token is read as the end of input, so it is not listed next to it.
+#guard tinyErrorStates.all (fun es => !es.rejecting.contains "EOF")
+
 -- The rendered template mentions the expected token and the state-message hint.
 def tinyRender : String :=
   match parseLig tinyGrammar with

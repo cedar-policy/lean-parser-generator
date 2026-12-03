@@ -97,9 +97,13 @@ def errorStates (s : Surface) (prepared : PreparedGrammar) : Array ErrorState :=
       let row := tables.action.getD st #[]
       let mut expected : Array String := #[]
       let mut rejecting : Array String := #[]
+      -- The `%eof` token is read as the end marker, so its own terminal index never
+      -- occurs in the parser's input; it is not listed.
+      let eofIdx := s.termIdx s.eof
       for t in [0:augNumT] do
         match row.getD t Act.error with
-        | .error => rejecting := rejecting.push (terminalNameOf s sourceNumT t)
+        | .error =>
+          if eofIdx != some t then rejecting := rejecting.push (terminalNameOf s sourceNumT t)
         | _ => expected := expected.push (terminalNameOf s sourceNumT t)
       if !expected.isEmpty && !rejecting.isEmpty then
         result := result.push { state := st, expected, rejecting }

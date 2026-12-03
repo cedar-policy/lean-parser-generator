@@ -104,4 +104,21 @@ private def spannedBad : List (Positioned Tok) :=
   | some msg => containsStr msg "1:3" && containsStr msg "unexpected NUM"
   | none => false
 
+-- Without the source, the location is the token index, also for a token with a span.
+#guard match errorMessage spannedBad with
+  | some msg => msg.startsWith "token 1: unexpected NUM"
+  | none => false
+#guard match errorMessage (dummy [.NUM 1, .NUM 2]) with
+  | some msg => msg.startsWith "token 1: unexpected NUM"
+  | none => false
+
+/-! ### `diagnose` returns the start symbol's value -/
+
+#guard match diagnose (dummy [.NUM 1, .PLUS, .NUM 2]) with
+  | .ok v => v == 3
+  | _ => false
+#guard match diagnoseSpanned (dummy [.NUM 1, .PLUS, .NUM 2]) with
+  | (.ok v, none) => v == 3
+  | _ => false
+
 #eval IO.println "All error-message tests passed."

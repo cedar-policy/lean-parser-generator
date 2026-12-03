@@ -87,6 +87,17 @@ inductive Diagnostic (V : Type) where
   | internal : String → Diagnostic V
   deriving Repr, Inhabited
 
+/-- Map the accepted value. A value that `f` rejects (`none`) becomes `.internal`. The
+    generated `diagnose` uses this to return the start symbol's value instead of the
+    engine's value type. -/
+def Diagnostic.mapOk {W : Type} (f : V → Option W) : Diagnostic V → Diagnostic W
+  | .ok v => match f v with
+    | some w => .ok w
+    | none => .internal "the parser accepted with a value that is not of the start symbol's type"
+  | .error e => .error e
+  | .timeout => .timeout
+  | .internal e => .internal e
+
 /-! ### Position-tracking runner
 
 `Runtime.Exec.run` discards the remaining input when it stops, so it cannot say
@@ -164,7 +175,8 @@ def diagnoseSpanned (tbl : ExecTable V) (numTerminals : Nat) (spanOf : V → Opt
 
 /-- Render a parse error as `line:col: unexpected TOKEN; expected …`, computing
     line:col from the offending token's span against the original `source`. When
-    the error is at EOF (no span), falls back to the token index. Unverified. -/
+    the error is at EOF (no span), or `source` is empty, the location is the token
+    index (`token N`). Unverified. -/
 def ParseError.formatWithSource (e : ParseError) (span : Option Span) (source : String)
     (terminalName : Nat → String)
     (stateMessage : Nat → Option String := fun _ => none) : String :=
@@ -177,7 +189,9 @@ def ParseError.formatWithSource (e : ParseError) (span : Option Span) (source : 
       else "; expected one of: " ++ ", ".intercalate expected
     let loc :=
       match span with
-      | some sp => let (line, col) := sp.lineCol source; s!"{line}:{col}"
+      | some sp =>
+        if source.isEmpty then s!"token {e.position}"
+        else let (line, col) := sp.lineCol source; s!"{line}:{col}"
       | none => s!"token {e.position}"
     s!"{loc}: unexpected {terminalName e.lookahead}{expectedStr} (in parser state {e.state})"
 
