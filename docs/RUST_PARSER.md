@@ -148,7 +148,7 @@ reports an error where the Lean lexer succeeds with a larger `Nat`, and never pr
 wrong value. In Cedar numerals are assumed to fit `u64`. `to_nat` also returns `None`
 on anything but decimal digits, where `String.toNat!` panics and gives 0.
 
-Errors. `LexError` has `pos`, a character offset as in Lean, `byte_pos`, `ch`, the
+Errors. `LexError` has `pos`, a character offset, `byte_pos`, a byte offset equal to Lean's `LexError.pos`, `ch`, the
 offending character (none at end of input), and `reason`: `NoMatch`, `Unrepresentable`
 or `EndInMode`.
 

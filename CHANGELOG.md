@@ -6,8 +6,35 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 
 ## [Unreleased]
 
+### Added
+
+- `diagnoseStr : String → Except Lexer.LexError (Runtime.Exec.Diagnostic T)` in the
+  parser module of every grammar with a `%lexer` block. It runs the generated `tokenize`
+  and then `diagnose`, so a lex error and a syntax error can be reported from a string.
+  It does not need `%option parseStr`.
+- `Lexer.LexError.lineCol source` and `Lexer.LexError.format source`, which give the
+  1-based line and column of a lex error and a message of the form
+  `1:3: lex error: unexpected character '?'`.
+
 ### Changed
 
+- Breaking: the `expected` list of a `ParseError`, and so of `errorMessage`, `diagnose`
+  and `diagnoseSpanned`, keeps only terminals that can be shifted from the actual stack
+  after the reductions they trigger. Before, it was every terminal with a non-error
+  action in the state, which listed `RPAR` for `1 2` at the top level. `--list-errors`
+  still prints the full per-state set and says so in its header.
+- Breaking: `LexError.pos` is a byte offset in every generated lexer. Before, `tokenize`
+  and `tokenizeBare` reported a character offset, while `tokenizeByte`, `lexPos` and
+  `parseStr` reported bytes, so the same error had different positions. The two differ
+  only when a non-ASCII character comes before the error. The list-based specification
+  `Lexer.tokenize` still counts characters.
+- The generator warns when the path of a written Lean module does not end in the module
+  name as a path (`--out-dir . --module-prefix J` writes `./ExprParser.lean` for
+  `J.ExprParser`), because Lake will not find it. One warning per run; the exit code is
+  unchanged.
+- A grammar without a `%lexer` block gets no "token is never used" warning, because the
+  hand-written lexer may emit it. The warning stays for grammars with `%lexer`, and an
+  undeclared symbol is still an error.
 - Breaking: the generated `diagnose` and `diagnoseSpanned` return
   `Runtime.Exec.Diagnostic <start type>` instead of `Runtime.Exec.Diagnostic VP`, so
   `.ok v` carries the same value as `parse`. `Runtime.Exec.Diagnostic.mapOk` is new.

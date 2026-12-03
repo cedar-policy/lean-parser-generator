@@ -141,8 +141,8 @@ leanparsergenerator --help | --version
 
 | Option | Effect |
 |---|---|
-| `--out-dir <dir>` | Write the Lean modules to `<dir>` instead of next to the `.lig` file. Use it when the generated files must live apart from the grammar. |
-| `--module-prefix <path>` | Dotted module prefix of the generated modules. Overrides `%option module_prefix`. |
+| `--out-dir <dir>` | Write the Lean modules to `<dir>` instead of next to the `.lig` file. Use it when the generated files must live apart from the grammar. Lake reads module `A.B.X` from `A/B/X.lean`, so the written path should end in the module name as a path. When it does not, the generator prints one warning (exit code unchanged). Ignore it when the package sets `srcDir` or `roots`, or when you copy the files later. |
+| `--module-prefix <path>` | Dotted module prefix of the generated modules. Overrides `%option module_prefix`. The output directory should end in this prefix as a path (`--out-dir MyProject/Generated --module-prefix MyProject.Generated`). |
 | `--rust-out <file>` | Also write the Rust parser to `<file>`. Overrides `%option gen_rust`. Experimental. |
 | `--only <output>` | Write only this output: `verified`, `parser`, `lexer`, or `rust`. Repeat the flag to select several. Roundtrip modules are written only without `--only`. |
 | `--print-grammar bnf\|markdown` | Print the grammar that the proofs are about. Writes no files. See [`docs/GUARANTEES.md`](docs/GUARANTEES.md). |
@@ -211,7 +211,7 @@ def parseExpr (source : String) : Except Lexer.LexError (Option Expr.Ast) := do
   pure (ExprParser.parse tokens)
 ```
 
-`tokenize` returns `.error` when no lexer rule matches at some position. The `Lexer.LexError` carries the character offset (`pos`) of the failure and the offending character (`char`, or `none` at the end of input).
+`tokenize` returns `.error` when no lexer rule matches at some position. The `Lexer.LexError` carries the byte offset (`pos`) of the failure and the offending character (`char`, or `none` at the end of input). `e.lineCol source` gives the 1-based line and column, and `e.format source` renders `line:col: lex error: unexpected character 'c'`. `Lexer.tokenize` (the list-based specification used in proofs, not by generated lexers) still counts characters in `pos`.
 
 `ExprParser` already imports `ExprLexer` for the token type, so a caller that only needs `parse` can import `ExprParser` alone. When the lexer is hand-written, the caller should import the application's own token module and lexer instead.
 
@@ -234,7 +234,7 @@ ExprParser.parse tokens (Nat.log2 tokens.length + 4)
 
 A larger value costs nothing on a small input, because the parser stops as soon as it has an answer (`1 + 2` with `logNSteps := 60` returns immediately).
 
-To tell a rejected input from a timeout, call `diagnose`. `errorMessage` returns `none` for a timeout, so it does not tell them apart:
+To tell a rejected input from a timeout, call `diagnose`. `errorMessage` returns `none` for a timeout, so it does not tell them apart. With a `%lexer` block, `ExprParser.diagnoseStr source` does the lexing as well: it returns `.error e` for a lex error (`e.format source` renders it) and `.ok d` with the `diagnose` result `d` otherwise. It does not need `%option parseStr`. The same match on the tokens:
 
 ```lean
 match ExprParser.diagnose tokens with
@@ -288,7 +288,8 @@ ExprParser.errorMessage tokens source
 
 Passing the `source` string renders `line:col`; without it the location is the
 token index (`token 2: unexpected PLUS; …`). `diagnose`/`diagnoseSpanned` return the structured error if you want
-to build your own message. This diagnostic layer is unverified, but proved
+to build your own message. For a string, `diagnoseStr` combines `tokenize` and `diagnose`; see
+[`docs/ERROR_MESSAGES.md`](docs/ERROR_MESSAGES.md) ("From a string"). This diagnostic layer is unverified, but proved
 consistent with the executable parser `Runtime.Exec.run` (`diagnose_run_agrees`), which
 each `*Verified` module relates to the dependent parser (`parserRunRefines`); see
 [`docs/ERROR_MESSAGES.md`](docs/ERROR_MESSAGES.md). The soundness, completeness and
@@ -344,7 +345,7 @@ This is an alpha release, version 0.1.0-alpha.2. Before 1.0, a minor version may
 |---|---|
 | Command line: `leanparsergenerator [options] <input.lig>`, its flags and exit codes | Stable |
 | `.lig` directives, grammar rules, semantic actions, and the `%lexer` block | Stable |
-| Generated API: `parse`, `tokenize`, `errorMessage`, `diagnose`, `diagnoseSpanned`, `terminalName`, and the exported theorems (`parser_sound`, `parser_complete`, `parser_err_free`, `parser_ne_err`, `parser_unambiguous`, `parse_eq_dependent`). Other generated names (`run`, `decode`, `sem`, the tables, `tokenizeBare`, `tokenizeByte`) are visible to importers but not stable. | Stable |
+| Generated API: `parse`, `tokenize`, `errorMessage`, `diagnose`, `diagnoseSpanned`, `diagnoseStr` (with a `%lexer` block), `terminalName`, and the exported theorems (`parser_sound`, `parser_complete`, `parser_err_free`, `parser_ne_err`, `parser_unambiguous`, `parse_eq_dependent`). Other generated names (`run`, `decode`, `sem`, the tables, `tokenizeBare`, `tokenizeByte`) are visible to importers but not stable. | Stable |
 | `%option module_prefix` and `%option compress_tables`, see the [`%option` reference](#option-reference) | Stable |
 | Roundtrip modules (`%option roundtrip_lexer`, `roundtrip_parser`, `roundtrip_format`), see [`docs/ROUNDTRIP.md`](docs/ROUNDTRIP.md) | Experimental |
 | `%option parseStr`: the generated `parseStr` and its theorems | Stable |

@@ -1910,8 +1910,8 @@ differs from `tokenize` followed by `parse` in three ways:
 
 - a syntax error before the first lex error is `.reject` (the list pipeline reports the
   lex error, since `tokenize` runs first);
-- a lex error is `.err "lex error at byte N"` (`lexMsg`) with `N` a byte offset, while
-  `tokenize`'s `LexError.pos` counts characters;
+- a lex error is `.err "lex error at byte N"` (`lexMsg`) with `N` a byte offset, which is
+  also what `tokenize`'s `LexError.pos` reports;
 - the parser never returns `.err` itself (`parser_ne_err`), so `.err` from `runStream`
   is always a lex error.
 
@@ -1928,8 +1928,8 @@ spans to a run with dummy spans.
 - `PosLexerAgrees` is `Lexer.PosLexerAgrees L.cbyte L.tokenize`:
   `∀ s, (lexPos L.cbyte s).toOption = (L.tokenize s).toOption`. It relates the byte
   scanner to the flat `String.Pos` scanner `tokenize` runs. It compares `toOption`
-  because the error payloads differ (`lexPos` reports a byte offset and
-  `char := none`, `tokenize` a character count and `char := some c`), so equality of
+  because the error payloads differ (`lexPos` reports `char := none`, `tokenize`
+  `char := some c`; the offsets are both byte offsets), so equality of
   the `Except` values would be false on inputs that fail to lex. The lexer module proves
   it as `L.posLexerAgrees`, one application of `Lexer.posLexerAgrees_of_byteValidAll`
   (`Lexer/ByteAgree.lean`) to the Boolean check `L.byteUnicodeValidated :
@@ -2363,8 +2363,8 @@ their own per-`native_decide` axioms, with no `sorry` and no new custom axioms.
 
 Syntax-error messages follow Menhir's model: the parser reports the LR state and the expected
 terminals, and a per-state message function can override the text. See
-[ERROR_MESSAGES](./ERROR_MESSAGES.md). A lexer error (`Lexer.LexError`) carries the character offset
-and the offending character.
+[ERROR_MESSAGES](./ERROR_MESSAGES.md). A lexer error (`Lexer.LexError`) carries the byte offset
+and the offending character; `e.format source` renders it as `line:col: lex error: ...`.
 
 ### 16.4 Universal lexer roundtrip
 

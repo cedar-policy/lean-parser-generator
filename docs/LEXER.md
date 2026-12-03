@@ -11,6 +11,10 @@ The CLI builds the DFAs and validation certificates at generation time and write
 - the flat runtime tables and `flatValidatedN` agreement theorems;
 - `fastActs`, the rule actions as a table, with `fastActs_agree` and `fastActs_agree_byte` proving it agrees with the rule list, and `tokenize_eq_flat : tokenize input = Lexer.tokenizeFlatStrPos cflat input`.
 
+The parser module of a grammar with a `%lexer` block also has `diagnoseStr`, which runs `tokenize` and then `diagnose` and returns the lex error as `.error` (see [`docs/ERROR_MESSAGES.md`](ERROR_MESSAGES.md), "From a string").
+
+A lexing error is a `Lexer.LexError` with `pos`, a byte offset into the input, and `char`, the offending character or `none` at the end of input. `tokenize`, `tokenizeBare`, `tokenizeByte` and `lexPos` report the same `pos`, also when the input has non-ASCII characters before the error, and `parseStr` returns `none` for the same inputs. The byte lexers set `char := none` for any error, so `e.format source` takes the character from `source` at `pos`. `e.lineCol source` returns the 1-based line and column, and `e.format source` returns `line:col: lex error: unexpected character 'c'` or `... unexpected end of input`. The list-based specification `Lexer.tokenize`, used in proofs and tests and not by generated lexers, counts characters in `pos`; the two agree on ASCII input.
+
 `tokenize` returns byte spans and runs `Lexer.tokenizeFlatStrPosF` over `fastActs`. `tokenizeBare` runs the same flat scanner without positions and is used by the byte runtime and roundtrip proofs. `Lexer.tokenizeFlatStrPos_val` proves that erasing positions from `tokenize` gives the `tokenizeBare` result.
 
 The generated tables are untrusted output. Lean checks the emitted validator certificates. `Lexer.scan_sound` connects each validated DFA to the regular-expression specification, and `Lexer.tokenizeFlatStr_eq_tokenize` connects the flat string runtime to the specification tokenizer for eligible single-mode lexers.
@@ -71,6 +75,8 @@ Entering a mode that has no `rule` block is a generation error. At the end of th
 ### Escapes
 
 Quoted strings and character literals accept `\n`, `\t`, `\r`, `\0`, `\\`, `\"`, `\'` and `\u` followed by up to four hex digits. A code point above `U+FFFF` is written as the character itself. A backslash before punctuation stands for that character, so `'\.'` is a dot. A backslash before any other letter or digit is an error. In particular there are no regex shorthand classes: `\d` is not a digit class, so write `['0'-'9']`.
+
+The unused-token warnings (a token that no production uses, or that a production uses and no lexer action emits) apply only to a grammar with a `%lexer` block. Without one the lexer is hand-written and the generator cannot know which tokens it emits, so it gives no such warning. `%token` must still declare every constructor of the token type.
 
 ### Checks on rules
 
