@@ -60,6 +60,9 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
   `roundtrip_lexer` without a `%lexer` block; a lexer rule that matches only the empty
   string (one warning instead of two). The warning for a lexer rule that can never win
   gives the line of the rule that shadows it.
+- A warning when the `eof` rule of the `%lexer` block is not the `%eof` constructor itself
+  (`Tok.EOF` or `.EOF`), for example a call to a helper function. Such a lexer compiles but
+  has no `lexes_eof_last`, `word_eq_of_lexes` or `parseStr_sound_exact`.
 - The generated modules name the `.lig` in their first comment, and each action is
   preceded by a comment with its `.lig` line.
 - `--list-errors` no longer lists the `%eof` token next to "end of input".
