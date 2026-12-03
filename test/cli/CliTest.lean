@@ -92,7 +92,7 @@ private def badOptionGrammar : String :=
 /-- A grammar around the given lexer rules. The rules start on line 8. -/
 private def withLexerRules (rules : String) : String :=
   "%tokentype Tok\n%token <Nat> NUM\n%token ID\n%token KW\n%token EOF\n%eof EOF\n%lexer {\n" ++
-  rules ++ "  eof => { Tok.EOF }\n}\n%start e\n%%\ne :: Nat\n  | v=NUM { v }\n"
+  rules ++ "  eof => { Tok.EOF }\n}\n%start e\n%%\ne :: Nat\n  | v=NUM { v }\n  | ID { 0 }\n  | KW { 1 }\n"
 
 private def numRule : String := "  | ['0'-'9']+ as s => { Tok.NUM s.toNat! }\n"
 
@@ -310,10 +310,235 @@ def main : IO UInt32 := do
   let r ← run d ["g.lig"]
   check "all errors are reported" (r.code == 1 && contains r.err "used more than once" && contains r.err "end-of-input token") r.err
 
+  -- Declarations that give a generated module that does not compile, or a parser that
+  -- rejects valid input, are errors.
+  checkError "a token declared twice" (withProductions "e :: Nat\n  | v=NUM { v }\n" |>.replace "%token PLUS\n" "%token PLUS\n%token PLUS\n")
+    "token `PLUS` is declared more than once" "4:"
+  checkError "a nonterminal given two result types"
+    (withProductions "e :: Nat\n  | v=a { v }\na :: Nat\n  | v=NUM { v }\na :: Int\n  | PLUS { 0 }\n")
+    "nonterminal `a` is given two result types" "12:"
+  checkError "a repeated %start" (withProductions "e :: Nat\n  | v=NUM { v }\n" |>.replace "%start e\n" "%start e\n%start e\n")
+    "`%start` is given more than once (the first is on line 6)" "7:1"
+  checkError "a repeated %eof" (withProductions "e :: Nat\n  | v=NUM { v }\n" |>.replace "%eof EOF\n" "%eof EOF\n%eof PLUS\n")
+    "`%eof` is given more than once" "6:1"
+  -- Every message of the frontend has a position.
+  checkError "an unknown directive suggests the closest one"
+    (withProductions "e :: Nat\n  | v=NUM { v }\n" |>.replace "%token PLUS\n" "%tokens PLUS\n")
+    "unknown directive `%tokens`. Did you mean `%token`? The directives are %header" "3:1"
+  checkError "an unknown option suggests the closest one"
+    ("%option parse_str\n" ++ lexerGrammar) "Did you mean `%option parseStr`?" "1:9"
+  checkError "an unterminated action" (withProductions "e :: Nat\n  | v=NUM { v\n")
+    "unterminated '{…}' block" "9:11"
+  checkError "an alternative without an action" (withProductions "e :: Nat\n  | v=NUM\n")
+    "expected `{` to start its action" "9:4"
+  checkError "a start symbol that is not a rule head" (withProductions "x :: Nat\n  | v=NUM { v }\n")
+    "start symbol `e` is not a rule head" "6:8"
+  checkError "an undeclared %eof token" (withProductions "e :: Nat\n  | v=NUM { v }\n" |>.replace "%eof EOF\n" "%eof EOFF\n")
+    "`%eof EOFF` names a terminal that was not declared" "5:6"
+  checkError "a rule without alternatives" (withProductions "e :: Nat\n  | v=NUM { v }\nz :: Nat\n")
+    "rule `z` has no alternatives" "10:1"
+  checkError "a macro with the wrong number of arguments" (withProductions "e :: Array Nat\n  | xs=separated_list(NUM) { xs }\n")
+    "`separated_list` takes 2 arguments (sep, X), got 1" "9:5"
+  checkError "a macro argument that is not declared" (withProductions "e :: Array Nat\n  | xs=separated_list(PLUS, NUMS) { xs }\n")
+    "macro argument `NUMS` in `separated_list(PLUS, NUMS)` is neither a declared token nor a nonterminal" "9:5"
+  checkError "an unknown macro" (withProductions "e :: Array Nat\n  | xs=separated_lst(PLUS, NUM) { xs }\n")
+    "unknown macro `separated_lst` in `separated_lst(PLUS, NUM)`. Did you mean `separated_list`?" "9:5"
+  checkError "a `let` after the lexer rules" (withLexerRules (numRule ++ "  let x = 'a'\n"))
+    "`let` definitions must come before the first rule" "9:"
+  checkError "a rule without a result type" (withProductions "e ::\n  | v=NUM PLUS { v }\n")
+    "rule `e` needs a result type after `::`" "8:5"
+  checkError "a token with an empty payload type"
+    (withProductions "e :: Nat\n  | v=NUM PLUS { v }\n" |>.replace "%token <Nat> NUM\n" "%token <> NUM\n")
+    "`%token <>` needs a payload type" "2:8"
+  checkError "a name that is a token and a rule head"
+    (withProductions "e :: Nat\n  | v=NUM PLUS { v }\nNUM :: Nat\n  | PLUS { 0 }\n")
+    "`NUM` is declared as a token on line 2 and is also a rule head" "10:1"
+  checkError "a lexer rule that enters an unknown mode"
+    (withLexerRules (numRule ++ "  | \"if\" => { Tok.KW } enter foo\n"))
+    "this lexer rule enters the mode `foo`, which is not defined" "9:"
+  checkError "a %token without names"
+    (withProductions "e :: Nat\n  | v=NUM PLUS { v }\n" |>.replace "%token PLUS\n" "%token PLUS\n%token\n")
+    "`%token` needs at least one token name" "4:7"
+  checkError "a %token with an unclosed `<`"
+    (withProductions "e :: Nat\n  | v=NUM PLUS { v }\n" |>.replace "%token <Nat> NUM\n" "%token <Nat NUM\n")
+    "the `<` of this `%token` has no matching `>` on its line" "2:8"
+  checkError "a value after a flag option" ("%option compress_tables yes\n" ++ lexerGrammar)
+    "`%option compress_tables` takes no value (got `yes`)" "1:9"
+  checkError "an invalid module path" ("%option module_prefix my.pkg-x\n" ++ lexerGrammar)
+    "`my.pkg-x` is not a module path, the value of `%option module_prefix`" "1:23"
+  checkError "two names after %start"
+    (withProductions "e :: Nat\n  | v=NUM PLUS { v }\n" |>.replace "%start e\n" "%start e x\n")
+    "`%start` takes one nonterminal name; remove `x`" "6:10"
+  checkError "%token names separated by commas"
+    (withProductions "e :: Nat\n  | v=NUM PLUS { v }\n" |>.replace "%token PLUS\n" "%token PLUS, MINUS\n")
+    "`%token` names are separated by spaces, not commas" "3:12"
+  checkError "a qualified %tokentype" ("%tokentype Lang.Tok\n" ++ (lexerGrammar.replace "%tokentype Tok\n" ""))
+    "`%tokentype` takes a name without a namespace (got `Lang.Tok`)" "1:12"
+  checkError "text after the %eof token"
+    (withProductions "e :: Nat\n  | v=NUM PLUS { v }\n" |>.replace "%eof EOF\n" "%eof EOF;\n")
+    "`%eof` takes one token name; remove `;`" "5:9"
+  checkError "two eof rules in the lexer"
+    (withLexerRules numRule |>.replace "  eof => { Tok.EOF }\n" "  eof => { Tok.EOF }\n  eof => { Tok.KW }\n")
+    "more than one `eof` rule (the first is on line 9)" "10:3"
+  checkError "an unterminated string in the lexer"
+    (withLexerRules (numRule ++ "  | \"if => { Tok.KW }\n"))
+    "unterminated string literal" "9:5"
+  -- A comment after a directive's argument is allowed.
+  let d ← fresh [("g.lig", withProductions "e :: Nat\n  | v=NUM PLUS { v }\n"
+    |>.replace "%start e\n" "%start e -- the start\n" |>.replace "%token PLUS\n" "%token PLUS -- one token\n")]
+  let r ← run d ["g.lig"]
+  check "a comment after a directive's argument" (r.code == 0 && r.err.isEmpty) r.err
+
+  -- Unused declarations and options without effect are warnings.
+  checkWarning "an unused token" (withProductions "e :: Nat\n  | v=NUM { v }\n")
+    "token `PLUS` is never used" "3:8"
+  checkWarning "an unused nonterminal" (withProductions "e :: Nat\n  | v=NUM PLUS { v }\nz :: Nat\n  | v=NUM { v }\n")
+    "nonterminal `z` is never used" "10:1"
+  checkWarning "%option parseStr without a %lexer block" ("%option parseStr\n" ++ noLexerGrammar)
+    "`%option parseStr` has no effect without a `%lexer` block" "1:9"
+  checkWarning "a dead lexer rule names the rule that shadows it"
+    (withLexerRules (numRule ++ "  | ['a'-'z']+ => { Tok.ID }\n  | \"if\" => { Tok.KW }\n"))
+    "also matched by the earlier rule on line 9" "10:"
+  let d ← fresh [("g.lig", withLexerRules (numRule ++ "  | 'a' => { Tok.ID }\n  | 'b' => { Tok.KW }\n  | \"\" => skip\n"))]
+  let r ← run d ["g.lig"]
+  check "a rule that matches only the empty string gets one warning"
+    (r.code == 0 && contains r.err "g.lig:11:" && contains r.err "matches only the empty string" &&
+      (r.err.splitOn "warning:").length == 2) r.err
+
+  -- The generated modules name the .lig, the .lig line of each action, and turn off
+  -- auto-bound implicits after the header.
+  let d ← fresh [("expr.lig", lexerGrammar)]
+  let r ← run d ["expr.lig"]
+  let p ← IO.FS.readFile (d / "ExprParser.lean")
+  let v ← IO.FS.readFile (d / "ExprVerified.lean")
+  let l ← IO.FS.readFile (d / "ExprLexer.lean")
+  check "the generated modules name the .lig" (r.code == 0 &&
+    contains p "Generated by LeanParserGenerator from expr.lig." &&
+    contains v "Generated by LeanParserGenerator from expr.lig " &&
+    contains l "Generated by LeanParserGenerator from the `%lexer` block of expr.lig.")
+  let r ← run d [(d / "expr.lig").toString]
+  let pa ← IO.FS.readFile (d / "ExprParser.lean")
+  check "an absolute .lig path under the working directory is written relative to it"
+    (r.code == 0 && contains pa "Generated by LeanParserGenerator from expr.lig." && !contains pa (d.toString)) r.err
+  check "actions are preceded by their .lig line"
+    (contains p "/- expr.lig:16 -/ l + r" && contains v "/- expr.lig:16 -/ l + r" &&
+      contains l "/- expr.lig:8 -/ (Lexer.Rule.mk")
+  check "the generated modules set autoImplicit false"
+    (contains p "set_option autoImplicit false" && contains v "set_option autoImplicit false" &&
+      contains l "set_option autoImplicit false")
+  -- A start type with a space is put in parentheses.
+  let d ← fresh [("expr.lig", lexerGrammar.replace "expr :: Nat\n  | l=expr PLUS r=NUM { l + r }\n  | v=NUM             { v }\n"
+    "expr :: List Nat\n  | l=expr PLUS r=NUM { l ++ [r] }\n  | v=NUM             { [v] }\n")]
+  let r ← run d ["expr.lig"]
+  let p ← IO.FS.readFile (d / "ExprParser.lean")
+  let v ← IO.FS.readFile (d / "ExprVerified.lean")
+  check "a compound start type is parenthesized"
+    (r.code == 0 && contains p ": Option (List Nat) :=" && contains p "Runtime.Exec.Diagnostic (List Nat) :=" &&
+      contains v ": Option (List Nat) :=") r.err
+  -- A function type is put in parentheses in `V`, a binder that is a Lean keyword is
+  -- written `«…»`, and the fused reducers do not use names that a binder can capture.
+  let d ← fresh [("g.lig", withProductions
+    "e :: Nat\n  | stk=NUM gotoData=r { gotoData stk }\nr :: Nat → Nat\n  | PLUS fun=NUM { fun x => x + «fun» }\n")]
+  let r ← run d ["g.lig"]
+  let p ← IO.FS.readFile (d / "GParser.lean")
+  let v ← IO.FS.readFile (d / "GVerified.lean")
+  check "function types, keyword binders and binders named like the reducer's locals"
+    (r.code == 0 && contains p ": (Nat → Nat) → V" && contains p ".v0 «fun»]" &&
+      contains p "fun __stk => match __stk with" && contains p "_root_.GParser.gotoData" &&
+      !contains p "fun stk =>" && contains v "(«fun» : Nat)") r.err
+  -- `lexes_eof_last` and the theorems built on it need an `eof` rule that emits the
+  -- `%eof` token.
+  let d ← fresh [("expr.lig", "%option parseStr\n" ++ lexerGrammar.replace "  eof => { Tok.EOF }\n" "")]
+  let r ← run d ["expr.lig"]
+  let l ← IO.FS.readFile (d / "ExprLexer.lean")
+  let v ← IO.FS.readFile (d / "ExprVerified.lean")
+  let d2 ← fresh [("expr.lig", "%option parseStr\n" ++ lexerGrammar)]
+  let r2 ← run d2 ["expr.lig"]
+  let l2 ← IO.FS.readFile (d2 / "ExprLexer.lean")
+  let v2 ← IO.FS.readFile (d2 / "ExprVerified.lean")
+  check "a lexer without an eof rule gets no lexes_eof_last"
+    (r.code == 0 && r2.code == 0 && !contains l "lexes_eof_last" && !contains v "parseStr_sound_exact" &&
+      contains v "parseStr_sound_lexes" && contains l2 "lexes_eof_last" &&
+      contains v2 "parseStr_sound_exact") (r.err ++ r2.err)
+  -- A comment after the type of a rule is not part of the type.
+  let d ← fresh [("expr.lig", lexerGrammar.replace "expr :: Nat\n" "expr :: Nat -- the sum\n")]
+  let r ← run d ["--print-grammar", "bnf", "expr.lig"]
+  check "a comment after a rule type is dropped"
+    (r.code == 0 && contains r.out "expr : Nat\n" && !contains r.out "the sum") r.out
+  -- `--list-errors` does not list the `%eof` token next to "end of input".
+  let d ← fresh [("expr.lig", lexerGrammar)]
+  let r ← run d ["--list-errors", "expr.lig"]
+  check "--list-errors does not list the %eof token" (r.code == 0 && !contains r.out "EOF") r.out
+
+  -- A `}` or `{` inside a string, a character literal or a comment does not end an action.
+  let braceSrc := (withProductions
+    "e :: Nat\n  | v=NUM PLUS { let c := '}'\n    -- a } in a comment\n    c.toNat + (\"{\".length) + (\"}\").length + v }\n")
+  let d ← fresh [("g.lig", braceSrc)]
+  let r ← run d ["g.lig"]
+  check "braces in a string, a character literal and a comment inside an action"
+    (r.code == 0 && (← has d "GParser.lean") && contains (← IO.FS.readFile (d / "GParser.lean")) "c.toNat + (\"{\".length)") r.err
+  let d ← fresh [("g.lig", lexerGrammar.replace "{ Tok.PLUS }" "{ let _s := \"}\"; Tok.PLUS }")]
+  let r ← run d ["g.lig"]
+  check "a brace in a string inside a lexer action"
+    (r.code == 0 && contains (← IO.FS.readFile (d / "GLexer.lean")) "let _s := \"}\"") r.err
+  -- A constant action with binders is ascribed to the nonterminal's type.
+  let d ← fresh [("g.lig", withProductions "e :: Nat\n  | PLUS { 0 }\n  | a=NUM PLUS b=NUM { 2 }\n")]
+  let r ← run d ["g.lig"]
+  check "a constant action with binders is ascribed to the result type"
+    (r.code == 0 && contains (← IO.FS.readFile (d / "GVerified.lean")) "2) : Nat)") r.err
+  -- A byte order mark at the start of the file is skipped.
+  let d ← fresh [("g.lig", "\uFEFF" ++ lexerGrammar)]
+  let r ← run d ["g.lig"]
+  check "a byte order mark is skipped" (r.code == 0 && (← has d "GParser.lean")) r.err
+  checkWarning "a token that no lexer action mentions"
+    (lexerGrammar.replace "{ Tok.PLUS }" "{ Tok.NUM 0 }")
+    "token `PLUS` is used by the grammar, but no lexer action" "3:8"
+  checkError "a repeated let in the lexer"
+    (lexerGrammar.replace "  let digit = ['0'-'9']\n" "  let digit = ['0'-'9']\n  let digit = ['0'-'7']\n")
+    "`digit` is already defined on line 7" "8:3"
+  checkError "names of a %token on the next line"
+    (withProductions "e :: Nat\n  | v=NUM PLUS { v }\n" |>.replace "%token PLUS\n" "%token PLUS\n  MINUS\n")
+    "The names of a `%token` go on its own line: start another `%token` line for `MINUS`" "4:3"
+  checkError "a directive after %%" (withProductions "%token MINUS\ne :: Nat\n  | v=NUM PLUS { v }\n")
+    "`%token` comes after `%%`" "8:1"
+  let d ← fresh [("g.lig", withProductions "e :: Nat\n  | v=NUM PLUZ { v }\n")]
+  let r ← run d ["g.lig"]
+  check "an unknown symbol suggests a name and leaves out the unused warning"
+    (r.code == 1 && contains r.err "symbol `PLUZ` in rule `e` is neither a declared token nor a nonterminal. Did you mean `PLUS`?" &&
+      !contains r.err "never used") r.err
+
+  checkError "a macro call nested in a macro call"
+    (withProductions "e :: Nat\n  | v=NUM PLUS list(option(NUM)) { v }\n")
+    "the argument `option(NUM)` of `list` is another macro call" "9:16"
+  checkError "an unknown argument of a known macro"
+    (withProductions "e :: Nat\n  | v=NUM PLUS list(NUN) { v }\n")
+    "macro argument `NUN` in `list(NUN)` is neither a declared token nor a nonterminal" "9:16"
+  checkError "an unterminated parenthesis in a macro call"
+    (withProductions "e :: Nat\n  | v=NUM PLUS list(NUM { v }\n")
+    "unterminated `(` after `list`: add the closing `)`" "9:20"
+  checkError "a repeated %option" (lexerGrammar.replace "%start expr\n" "%option parseStr\n%option parseStr\n%start expr\n")
+    "`%option parseStr` is given more than once (the first is on line 13)" "14:9"
+  checkError "a rule before %%" (lexerGrammar.replace "%%\n" "")
+    "Rules start after a `%%` line: add `%%` before `expr`" "14:1"
+  checkError "no %eof" (withProductions "e :: Nat\n  | v=NUM { v }\n" |>.replace "%eof EOF\n" "")
+    "missing `%eof` directive: add a line such as `%eof EOF`" ""
+  let d ← fresh [("g.lig", withProductions "e :: Nat\n  | v=NUM PLUS v2=NUM { v }\n  | v=NUM PLUS v2=NUM { v2 }\n  | v=NUM { v }\n")]
+  let r ← run d ["g.lig"]
+  check "a repeated alternative is named, and the conflict says the productions are identical"
+    (r.code == 2 && contains r.err "warning: g.lig:10:5: this alternative of `e` repeats an earlier one with the same symbols (`NUM PLUS NUM`)" &&
+      contains r.err "The two productions are identical") r.err
+  let d ← fresh [("g.lig", lexerGrammar.replace "| digit+ as s => { Tok.NUM s.toNat! }" "| digit+ as s => { Tok.NUM 0 }")]
+  let r ← run d ["g.lig"]
+  check "an unused `as` binding in a lexer action" (r.code == 0 && (← has d "GLexer.lean") &&
+    contains (← IO.FS.readFile (d / "GLexer.lean")) "set_option linter.unusedVariables false") r.err
+
   -- LR(1) conflicts: exit 2, with the output still written.
   let d ← fresh [("c.lig", conflictGrammar)]
   let r ← run d ["c.lig"]
   check "LR(1) conflicts exit 2 and are listed on stderr" (r.code == 2 && contains r.err "conflict") r.err
+  check "a conflict names the terminal and the items, at the .lig position of the production"
+    (contains r.err "warning: c.lig:9:5: reduce/reduce conflict on end of input" &&
+      contains r.err "reduce (s ::= A .)" && contains r.err "completenessValidation") r.err
   check "LR(1) conflicts still write the output" ((← has d "CParser.lean") && (← has d "CVerified.lean"))
 
   IO.FS.removeDirAll tmp

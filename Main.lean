@@ -139,26 +139,38 @@ private def fail (msg : String) : IO UInt32 := do
   IO.eprintln s!"error: {msg}"
   return 1
 
-private def conflictExitCode (ligPath : String) (tables : Tables) : IO UInt32 := do
-  unless tables.conflicts.isEmpty do
-    IO.eprintln s!"warning: [{ligPath}] {tables.conflicts.length} Pager LR(1) conflict(s):"
-    for conflict in tables.conflicts do
-      IO.eprintln s!"    {conflict}"
-  return if tables.conflicts.isEmpty then 0 else 2
+/-- `file:line:col` for a span of the `.lig`, or `file` for the placeholder span. -/
+private def placeSpan (ligPath input : String) (sp : Span) : String :=
+  if sp.startPos.byteIdx == 0 && sp.endPos.byteIdx == 0 then ligPath
+  else
+    let (line, col) := byteToLineCol input sp.startPos.byteIdx
+    s!"{ligPath}:{line + 1}:{col + 1}"
 
-/-- Format a `.lig` parse error as `file:line:col: message` when the scanner
-    embedded a byte offset (`… at byte N`), dropping that suffix. Otherwise the
+/-- Report the LR(1) conflicts, one warning per conflict at the `.lig` position of the
+    production that the written tables do not use, and return the exit code. -/
+private def conflictExitCode (ligPath input : String) (surface : Surface) (prepared : PreparedGrammar) :
+    IO UInt32 := do
+  let conflicts := prepared.tables.conflicts
+  unless conflicts.isEmpty do
+    IO.eprintln s!"warning: {ligPath}: {conflicts.length} LR(1) conflict(s). The written tables keep the shift of a shift/reduce conflict and the first production of a reduce/reduce conflict, and the specification module (`<Base>Verified`) does not build, because `completenessValidation` fails, until every conflict is removed:"
+    for conflict in conflicts do
+      let (sp, msg) := Emit.conflictReport surface prepared conflict
+      IO.eprintln s!"warning: {placeSpan ligPath input sp}: {msg}"
+  return if conflicts.isEmpty then 0 else 2
+
+/-- Format a `.lig` error as `file:line:col: <kind>: message` when the message
+    embeds a byte offset (`… at byte N`), dropping that suffix. Otherwise the
     message is only prefixed with the file name. Lines and columns start at 1. -/
-private def locateParseError (ligPath input msg : String) : String :=
+private def locateParseError (ligPath input msg : String) (kind : String := "parse error") : String :=
   match extractByteOffset msg with
-  | none => s!"{ligPath}: parse error: {msg}"
+  | none => s!"{ligPath}: {kind}: {msg}"
   | some off =>
       let (line, col) := byteToLineCol input off
       let suffix := s!" at byte {off}"
       let msg := if msg.endsWith suffix then (msg.dropEnd suffix.length).toString else msg
-      s!"{ligPath}:{line + 1}:{col + 1}: parse error: {msg}"
+      s!"{ligPath}:{line + 1}:{col + 1}: {kind}: {msg}"
 
-private def prepareFile (ligPath : String) : IO (Except String (Surface × PreparedGrammar)) := do
+private def prepareFile (ligPath : String) : IO (Except String (String × Surface × PreparedGrammar)) := do
   unless ← System.FilePath.pathExists ligPath do
     return .error s!"cannot read `{ligPath}`: no such file"
   if ← System.FilePath.isDir ligPath then
@@ -167,18 +179,24 @@ private def prepareFile (ligPath : String) : IO (Except String (Surface × Prepa
   match parseLig input with
   | .error error => return .error (locateParseError ligPath input error)
   | .ok surface0 =>
+    -- The path written into the generated modules is relative to the working
+    -- directory when the `.lig` is under it, so that the output does not depend on
+    -- where the checkout lives.
+    let shownPath ← if (System.FilePath.mk ligPath).isAbsolute then do
+        let real := (← IO.FS.realPath ligPath).toString
+        let cwd := (← IO.FS.realPath (← IO.currentDir)).toString
+        pure (if real.startsWith (cwd ++ "/") then (real.drop (cwd.length + 1)).toString else ligPath)
+      else pure ligPath
+    let surface0 := { surface0 with origin := some ⟨shownPath, input⟩ }
     match Frontend.Macros.expandMacros surface0 with
-    | .error error => return .error s!"{ligPath}: macro expansion error: {error}"
+    | .error error => return .error (locateParseError ligPath input error "macro expansion error")
     | .ok surface =>
       -- The checks that the language server runs. Errors stop the generation, and
       -- warnings are printed.
       let ds := semanticDiagnostics surface
       let place (d : LigDiagnostic) : String :=
         -- A diagnostic without a span (start and end both 0) has no position.
-        if d.startByte == 0 && d.endByte == 0 then ligPath
-        else
-          let (line, col) := byteToLineCol input d.startByte
-          s!"{ligPath}:{line + 1}:{col + 1}"
+        placeSpan ligPath input ⟨⟨d.startByte⟩, ⟨d.endByte⟩⟩
       for d in ds do
         if d.severity == .warning then
           IO.eprintln s!"warning: {place d}: {d.message}"
@@ -187,7 +205,7 @@ private def prepareFile (ligPath : String) : IO (Except String (Surface × Prepa
         return .error ("\nerror: ".intercalate (errors.toList.map fun d => s!"{place d}: {d.message}"))
       match prepareGrammar surface with
       | .error error => return .error s!"{ligPath}: {error}"
-      | .ok prepared => return .ok (surface, prepared)
+      | .ok prepared => return .ok (input, surface, prepared)
 
 /-- Write a generated file, creating its directory, and report it. -/
 private def writeOutput (path : String) (contents : String) (what : String) : IO Unit := do
@@ -216,7 +234,7 @@ def generate (cfg : GenConfig) : IO UInt32 := do
   let ligPath := cfg.ligPath
   match ← prepareFile ligPath with
   | .error error => fail error
-  | .ok (surface, prepared) =>
+  | .ok (input, surface, prepared) =>
     let wants (k : OutputKind) : Bool := cfg.only.isEmpty || cfg.only.contains k
     let dir := asDirPrefix (cfg.outDir.getD (dirOfPath ligPath))
     let base := baseOfLig ligPath
@@ -287,7 +305,7 @@ def generate (cfg : GenConfig) : IO UInt32 := do
         | .error e => return ← fail s!"{ligPath}: parser roundtrip generation failed: {e}"
         | .ok prtSource =>
             writeOutput (dir ++ prtModule ++ ".lean") prtSource s!"module {qualify prefix_ prtModule}"
-    conflictExitCode ligPath prepared.tables
+    conflictExitCode ligPath input surface prepared
 
 /-- Print an inspectable view built from the same augmented grammar data emitted
     into the dependent specification module. The generated module's
@@ -295,22 +313,22 @@ def generate (cfg : GenConfig) : IO UInt32 := do
 def printGrammarView (format : GrammarViewFormat) (ligPath : String) : IO UInt32 := do
   match ← prepareFile ligPath with
   | .error error => fail error
-  | .ok (surface, prepared) =>
+  | .ok (input, surface, prepared) =>
       let view := buildVerifiedGrammarView surface prepared.augmented prepared.augProd
       let rendered := match format with
         | .bnf => view.renderBNF
         | .markdown => view.renderMarkdown
       IO.println rendered
-      conflictExitCode ligPath prepared.tables
+      conflictExitCode ligPath input surface prepared
 
 /-- Print the parser states that can reject a token, as a Menhir `.messages`-style template
     to fill with per-state messages for `errorMessage` (docs/ERROR_MESSAGES.md). -/
 def listErrors (ligPath : String) : IO UInt32 := do
   match ← prepareFile ligPath with
   | .error error => fail error
-  | .ok (surface, prepared) =>
+  | .ok (input, surface, prepared) =>
       IO.println (Emit.renderErrorList surface prepared)
-      conflictExitCode ligPath prepared.tables
+      conflictExitCode ligPath input surface prepared
 
 /-- Report which semantic actions the Rust backend could emit (docs/RUST_PARSER.md). The
     resolver imports the header's modules, so run this under `lake env` with those
@@ -318,7 +336,7 @@ def listErrors (ligPath : String) : IO UInt32 := do
 def rustReport (verbose : Bool) (ligPath : String) : IO UInt32 := do
   match ← prepareFile ligPath with
   | .error error => fail error
-  | .ok (surface, _) =>
+  | .ok (_, surface, _) =>
       let mods := Emit.Rust.headerImports surface.header
       let (res, note) ← match ← Emit.Rust.Resolver.ofImports mods with
         | .ok r => pure (r, s!"environment of {mods}")

@@ -126,7 +126,7 @@ expr :: Nat
   | PLUS { 0 }
 "
 
-#guard hasWarning (collectDiagnostics duplicateTokenGrammar) "declared more than once"
+#guard hasError (collectDiagnostics duplicateTokenGrammar) "declared more than once"
 
 def startNotRuleGrammar : String :=
 "%tokentype Tok
@@ -167,7 +167,7 @@ dead :: Nat
   | PLUS { 0 }
 "
 
-#guard hasInfo (collectDiagnostics unusedNonterminalGrammar) "never used"
+#guard hasWarning (collectDiagnostics unusedNonterminalGrammar) "never used"
 
 /-! ### %option validation -/
 
@@ -245,7 +245,6 @@ list_of_nums :: List Nat !!rust{std::collections::VecDeque<u64>}
 -- grammar with Rust text raise no diagnostics of any severity apart from the unused
 -- nonterminal below.
 #guard countErrors (collectDiagnostics rustGrammar) == 0
-#guard !(collectDiagnostics rustGrammar).any (fun d => d.severity == .warning)
 #guard (collectDiagnostics rustGrammar).all fun d => strContains d.message "never used"
 
 -- An unclosed `!!rust{` is a located error from the frontend.
@@ -268,7 +267,7 @@ s :: Nat
 /-- A grammar around the given lexer rules. The rules start on line 8. -/
 def lexerRulesGrammar (rules : String) : String :=
   "%tokentype Tok\n%token <Nat> NUM\n%token ID\n%token KW\n%token EOF\n%eof EOF\n%lexer {\n" ++
-  rules ++ "  eof => { Tok.EOF }\n}\n%start e\n%%\ne :: Nat\n  | v=NUM { v }\n"
+  rules ++ "  eof => { Tok.EOF }\n}\n%start e\n%%\ne :: Nat\n  | v=NUM { v }\n  | ID { 0 }\n  | KW { 1 }\n"
 
 def numRule : String := "  | ['0'-'9']+ as s => { Tok.NUM s.toNat! }\n"
 def idRule : String := "  | ['a'-'z']+ => { Tok.ID }\n"
@@ -276,8 +275,7 @@ def kwRule : String := "  | \"if\" => { Tok.KW }\n"
 
 -- Keyword before identifier: no diagnostics. After it, the keyword rule is dead and
 -- the warning is located on the keyword rule (line 10, zero-based 9).
-#guard (collectDiagnostics (lexerRulesGrammar (numRule ++ kwRule ++ idRule))).all
-  fun d => d.severity == .information
+#guard (collectDiagnostics (lexerRulesGrammar (numRule ++ kwRule ++ idRule))).isEmpty
 #guard hasWarning (collectDiagnostics (lexerRulesGrammar (numRule ++ idRule ++ kwRule))) "can never win"
 #guard (collectDiagnostics (lexerRulesGrammar (numRule ++ idRule ++ kwRule))).any fun d =>
   strContains d.message "can never win" &&

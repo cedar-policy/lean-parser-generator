@@ -294,9 +294,44 @@ def knownOptions : List String := optionSpecs.map (·.name)
 def findOption? (name : String) : Option OptionSpec :=
   optionSpecs.find? (·.name == name)
 
+/-- The Levenshtein distance between two strings, counted in characters. -/
+def editDistance (a b : String) : Nat := Id.run do
+  let bs := b.toList.toArray
+  let mut prev : Array Nat := Array.range (bs.size + 1)
+  for ca in a.toList do
+    let mut cur : Array Nat := #[prev[0]! + 1]
+    for h : j in [0:bs.size] do
+      let cost := if ca == bs[j] then 0 else 1
+      cur := cur.push (min (min (prev[j + 1]! + 1) (cur[j]! + 1)) (prev[j]! + cost))
+    prev := cur
+  return prev[bs.size]!
+
+/-- The candidate closest to `name` by `editDistance`, when it is at most 2 edits away. -/
+def closestName? (name : String) (candidates : List String) : Option String :=
+  let scored := candidates.map fun c => (editDistance name c, c)
+  match scored.foldl (fun best x => match best with
+      | none => some x
+      | some b => if x.1 < b.1 then some x else some b) none with
+  | some (d, c) => if d ≤ 2 then some c else none
+  | none => none
+
+/-- ` Did you mean `x`?` for the closest candidate, or the empty string. -/
+def didYouMean (name : String) (candidates : List String) (render : String → String) : String :=
+  match closestName? name candidates with
+  | some c => s!" Did you mean `{render c}`?"
+  | none => ""
+
 /-- The `unknown %option` message, listing the accepted names. -/
 def unknownOptionMessage (name : String) : String :=
-  s!"unknown `%option {name}` (known: {", ".intercalate knownOptions})"
+  s!"unknown `%option {name}`.{didYouMean name knownOptions (s!"%option {·}")} The options are {", ".intercalate knownOptions}"
+
+/-- The `.lig` directives, without the `%`. -/
+def knownDirectives : List String :=
+  ["header", "lexerheader", "tokentype", "token", "eof", "start", "option", "lexer"]
+
+/-- The message for `%<name>` when `name` is not a directive. -/
+def unknownDirectiveMessage (name : String) : String :=
+  s!"unknown directive `%{name}`.{didYouMean name knownDirectives (s!"%{·}")} The directives are {", ".intercalate (knownDirectives.map (s!"%{·}"))}"
 
 /-- The message for an option written without the value it needs. -/
 def missingOptionValueMessage (spec : OptionSpec) : String :=
@@ -313,6 +348,25 @@ def applyOption (o : Options) (name : String) (val : Option String) : Except Str
     | .flag, some v => .error s!"`%option {name}` takes no value (got `{v}`)"
     | _, some v => .ok (spec.set o v)
     | _, none => .error (missingOptionValueMessage spec)
+
+/-- Where a `.lig` came from: its path, as given on the command line, and its text. -/
+structure LigOrigin where
+  path : String
+  text : String
+  deriving Inhabited
+
+instance : Repr LigOrigin where
+  reprPrec o _ := s!"<origin {o.path}>"
+
+/-- The 1-based line that contains byte `b` of `text`. -/
+def lineOfByte (text : String) (b : Nat) : Nat := Id.run do
+  let mut line := 1
+  let mut pos := 0
+  for c in text.toList do
+    if pos ≥ b then return line
+    if c == '\n' then line := line + 1
+    pos := pos + c.utf8Size
+  return line
 
 /-- A parsed `.lig` file. -/
 structure Surface where
@@ -342,9 +396,39 @@ structure Surface where
   lexer : Option LexerSpec := none
   /-- Code-generation options from `%option` directives. -/
   options : Options := {}
+  /-- Span of the `%start` argument. -/
+  startSpan : Span := Span.dummy
+  /-- Span of the `%eof` argument. -/
+  eofSpan : Span := Span.dummy
+  /-- The span of each `%option` name, in source order. -/
+  optionSpans : Array (String × Span) := #[]
+  /-- The `.lig` path and text, when known. The emitters use them to name the source
+      and its lines in comments of the generated modules. -/
+  origin : Option LigOrigin := none
   deriving Repr, Inhabited
 
 namespace Surface
+
+/-- The 1-based line of a span's start in the `.lig` text, when the text is known and
+    the span is not the placeholder. -/
+def lineOf (s : Surface) (sp : Span) : Option Nat :=
+  match s.origin with
+  | some o =>
+    if sp.startPos.byteIdx == 0 && sp.endPos.byteIdx == 0 then none
+    else some (lineOfByte o.text sp.startPos.byteIdx)
+  | none => none
+
+/-- The `.lig` path, when it is known and not empty. -/
+def sourcePath? (s : Surface) : Option String :=
+  s.origin.bind fun o => if o.path.isEmpty then none else some o.path
+
+/-- A block comment `/- <path>:<line> -/ ` naming the `.lig` line of a span, or the
+    empty string when it is not known. Generated code puts it before user text (actions)
+    so that a Lean error there can be traced back to the `.lig`. -/
+def locComment (s : Surface) (sp : Span) : String :=
+  match s.sourcePath?, s.lineOf sp with
+  | some p, some l => s!"/- {p}:{l} -/ "
+  | _, _ => ""
 
 /-- Terminal index (declaration order) of a name, if it is a declared token. -/
 def termIdx (s : Surface) (name : String) : Option Nat :=
@@ -400,14 +484,71 @@ def startsWith (c : Cursor) (p : String) : Bool :=
 def skip (c : Cursor) (p : String) : Cursor :=
   p.toList.foldl (fun cur _ => cur.next) c
 
+/-- The position where scanning a `.lig` file starts: after a UTF-8 byte order mark, which
+    some editors add, if there is one. -/
+def start (input : String) : String.Pos.Raw :=
+  if input.startsWith "\uFEFF" then ⟨3⟩ else ⟨0⟩
+
 /-- Is `ch` a `.lig` identifier character? (Letters, digits, `_`, and `'`; we also
     allow `.` so qualified names like `Ast.Foo` scan as one token in symbol
     position — though grammar symbols are normally simple.) -/
 def isIdentCont (ch : Char) : Bool :=
   ch.isAlphanum || ch == '_' || ch == '\''
 
+/-- The run of identifier characters at the cursor. -/
+def identAt (c : Cursor) : String := Id.run do
+  let mut cur := c
+  while !cur.atEnd && isIdentCont cur.peek do cur := cur.next
+  return c.pos.extract c.input cur.pos
+
 /-- Is `ch` a valid identifier-start character? -/
 def isIdentStart (ch : Char) : Bool := ch.isAlpha || ch == '_'
+
+/-- Skip the rest of a block comment (nesting allowed). `depth` is the number of open
+    comments. Returns the cursor past the last closing delimiter, or the end of input. -/
+partial def skipBlockComment (c : Cursor) (depth : Nat) : Cursor :=
+  if c.atEnd then c
+  else if c.peek == '-' && c.next.peek == '/' then
+    if depth <= 1 then c.next.next else skipBlockComment c.next.next (depth - 1)
+  else if c.peek == '/' && c.next.peek == '-' then skipBlockComment c.next.next (depth + 1)
+  else skipBlockComment c.next depth
+
+/-- Skip the body of a `"…"` string literal after its opening quote, honoring `\`
+    escapes. Returns `none` when the input ends first. -/
+partial def skipStringBody (c : Cursor) : Option Cursor :=
+  if c.atEnd then none
+  else if c.peek == '"' then some c.next
+  else if c.peek == '\\' then skipStringBody c.next.next
+  else skipStringBody c.next
+
+/-- If the cursor is at a string literal, a character literal or a comment of the embedded
+    Lean text of an action, return the cursor past it. `prev` is the character before the
+    cursor, so that a `'` that follows an identifier character (`x'`, a Rust lifetime
+    `<'a>`) is not taken as a character literal. A `{` or `}` inside these does not count
+    when matching the braces of an action. -/
+def skipActionAtom (c : Cursor) (prev : Char) : Option Cursor :=
+  let ch := c.peek
+  if ch == '"' then skipStringBody c.next
+  else if ch == '-' && c.next.peek == '-' then
+    some (Id.run do
+      let mut cur := c.next.next
+      while !cur.atEnd && cur.peek != '\n' do cur := cur.next
+      return cur)
+  else if ch == '/' && c.next.peek == '-' then some (skipBlockComment c.next.next 1)
+  else if ch == '\'' && !isIdentCont prev then
+    if c.next.peek == '\\' then
+      -- an escaped character literal: the closing quote is within the next few characters
+      let rec go (cur : Cursor) (fuel : Nat) : Option Cursor :=
+        match fuel with
+        | 0 => none
+        | fuel + 1 =>
+          if cur.atEnd || cur.peek == '\n' then none
+          else if cur.peek == '\'' then some cur.next
+          else go cur.next fuel
+      go c.next.next.next 8
+    else if !c.next.atEnd && c.next.next.peek == '\'' then some c.next.next.next
+    else none
+  else none
 
 end Cursor
 
@@ -500,15 +641,20 @@ def captureBalanced (o cl : Char) : ScanM (Except String (String × Span)) := do
   let interiorStart := afterOpen.pos
   let mut cur := afterOpen
   let mut depth := 1
+  let mut prev := o
   while !cur.atEnd && depth > 0 do
     let ch := cur.peek
-    if ch == o then depth := depth + 1; cur := cur.next
-    else if ch == cl then
-      depth := depth - 1
-      if depth == 0 then break else cur := cur.next
-    else cur := cur.next
+    match (if o == '{' then cur.skipActionAtom prev else none) with
+    | some c' => prev := ' '; cur := c'
+    | none =>
+      prev := ch
+      if ch == o then depth := depth + 1; cur := cur.next
+      else if ch == cl then
+        depth := depth - 1
+        if depth == 0 then break else cur := cur.next
+      else cur := cur.next
   if depth != 0 then
-    return .error s!"unterminated '{o}…{cl}' block"
+    return .error s!"unterminated '{o}…{cl}' block: the '{o}' here has no matching '{cl}' at byte {c.pos.byteIdx}"
   let interiorEnd := cur.pos
   let interior := interiorStart.extract c.input interiorEnd
   set cur.next  -- consume the closing delimiter
@@ -524,6 +670,11 @@ def restOfLine : ScanM (String × Span) := do
   set cur
   let s := startPos.extract c.input cur.pos
   return (s, ⟨startPos, cur.pos⟩)
+
+/-- The text before a `--` line comment. The type after `::` is the rest of its line, so
+    a comment there must not become part of the type. -/
+def stripLineComment (line : String) : String :=
+  (line.splitOn "--").headD line
 
 /-! ### Top-level `.lig` parser
 
@@ -542,20 +693,44 @@ def scanDirectiveKw : ScanM (Except String String) := do
   | .error e => return .error e
   | .ok (kw, _) => return .ok kw
 
-/-- Scan one `%token` body: an optional `<Type>` then one or more names. -/
+/-- Skip spaces and tabs, staying on the current line. -/
+def skipBlanks : ScanM Unit := do
+  let mut cur ← get
+  while !cur.atEnd && (cur.peek == ' ' || cur.peek == '\t') do cur := cur.next
+  set cur
+
+/-- The text from the cursor to the end of its line, with its byte offset, when it holds
+    something other than spaces, tabs and a comment. A directive takes its arguments on
+    one line, so such text is a mistake in the directive. -/
+def trailingText (c : Cursor) : Option (String × Nat) :=
+  let (_, c) := skipBlanks.run c
+  if c.atEnd || c.peek == '\n' || c.peek == '\r' || c.startsWith "--" || c.startsWith "/-" then none
+  else
+    let (line, _) := restOfLine.run c |>.1
+    some ((stripLineComment line).trimAscii.toString, c.pos.byteIdx)
+
+/-- Scan one `%token` body: an optional `<Type>` then one or more names, on one line. The
+    cursor is just after `%token`. -/
 def scanTokenDecls : ScanM (Except String (Array TokenDecl)) := do
+  let kwEnd := (← get).pos.byteIdx
   skipWs
   let c ← get
   let mut ty := "Unit"
   let mut hasVal := false
   if c.peek == '<' then
     match ← captureBalanced '<' '>' with
-    | .error e => return .error e
-    | .ok (t, _) => ty := t.trimAscii.toString; hasVal := true
+    | .error _ =>
+      return .error s!"the `<` of this `%token` has no matching `>` on its line at byte {c.pos.byteIdx}"
+    | .ok (t, _) =>
+      if t.contains '\n' then
+        return .error s!"the `<` of this `%token` has no matching `>` on its line at byte {c.pos.byteIdx}"
+      if t.trimAscii.isEmpty then
+        return .error s!"`%token <>` needs a payload type between `<` and `>`; write `%token NAME` for a token without a value at byte {c.pos.byteIdx}"
+      ty := t.trimAscii.toString; hasVal := true
   let mut decls : Array TokenDecl := #[]
   let mut go := true
   while go do
-    skipWs
+    skipBlanks
     let cc ← get
     if cc.atEnd || !Cursor.isIdentStart cc.peek then
       go := false
@@ -563,16 +738,19 @@ def scanTokenDecls : ScanM (Except String (Array TokenDecl)) := do
       match ← scanIdent with
       | .error e => return .error e
       | .ok (nm, sp) => decls := decls.push { name := nm, ty := ty, hasVal := hasVal, span := sp }
-      let cc2 ← get
-      if cc2.peek == '\n' then go := false
-  if decls.isEmpty then return .error "%token with no names"
+  if decls.isEmpty then
+    return .error s!"`%token` needs at least one token name, as in `%token PLUS MINUS` or `%token <Nat> NUM` at byte {kwEnd}"
+  if let some (text, pos) := trailingText (← get) then
+    if text.startsWith "," then
+      return .error s!"`%token` names are separated by spaces, not commas at byte {pos}"
+    return .error s!"unexpected `{text}` in `%token`. A `%token` line has an optional `<Type>` and then token names at byte {pos}"
   return .ok decls
 
 /-- Read a symbol name, optionally followed by a parenthesized macro-argument list,
     e.g. `list(brace)` or `separated_list(COMMA, expr)`. The whole application is
     returned as one string; `Frontend.Macros` expands it into a concrete nonterminal
-    before grammar preparation. Nested applications (`list(option(x))`) are supported
-    by consuming balanced parentheses verbatim. -/
+    before grammar preparation. Balanced parentheses are consumed verbatim, so a nested
+    application (`list(option(x))`) is scanned here and rejected by the semantic checks. -/
 def scanSymbolWithArgs : ScanM (Except String (String × Span)) := do
   match ← scanIdent with
   | .error e => return .error e
@@ -586,7 +764,7 @@ def scanSymbolWithArgs : ScanM (Except String (String × Span)) := do
       let mut out := nm
       let mut endPos := c.pos
       repeat
-        if cur.atEnd then return .error "unterminated `(` in parameterized symbol"
+        if cur.atEnd then return .error s!"unterminated `(` after `{nm}`: add the closing `)` at byte {c.pos.byteIdx}"
         let ch := cur.peek
         out := out.push ch
         if ch == '(' then depth := depth + 1
@@ -617,12 +795,14 @@ def splitRust (text : String) : String × Option String :=
 /-- Scan one production alternative starting just after a `|`. Reads elements
     until the `{`, then captures the balanced action body. -/
 def scanAlt : ScanM (Except String Alt) := do
+  let altStart := (← get).pos
   let mut elems : Array Elem := #[]
   let mut go := true
   while go do
     skipWs
     let c ← get
-    if c.atEnd then return .error "unexpected end of input in alternative (expected `{`)"
+    if c.atEnd then
+      return .error s!"unexpected end of input in this alternative: expected `\{` to start its action at byte {altStart.byteIdx}"
     if c.peek == '{' then
       go := false
     else if c.peek == '|' || c.peek == '%' then
@@ -667,8 +847,11 @@ def scanRule : ScanM (Except String Rule) := do
     if !(c.peek == ':' && c.next.peek == ':') then
       return .error s!"expected `::` after rule head `{lhs}` at byte {c.pos.byteIdx}"
     set c.next.next
+    let tyPos := (← get).pos.byteIdx
     let (tyStr, _) ← restOfLine
-    let (ty, rustTy) := splitRust tyStr
+    let (ty, rustTy) := splitRust (stripLineComment tyStr)
+    if ty.isEmpty then
+      return .error s!"rule `{lhs}` needs a result type after `::`, as in `{lhs} :: Nat` (`Unit` for a rule without a value) at byte {tyPos}"
     let mut alts : Array Alt := #[]
     let mut go := true
     while go do
@@ -681,7 +864,8 @@ def scanRule : ScanM (Except String Rule) := do
         | .ok a => alts := alts.push a
       else
         go := false
-    if alts.isEmpty then return .error s!"rule `{lhs}` has no alternatives"
+    if alts.isEmpty then
+      return .error s!"rule `{lhs}` has no alternatives: write at least one `| … \{ action }` after the `::` line at byte {sp.startPos.byteIdx}"
     return .ok { lhs := lhs, ty := ty, alts := alts, span := sp, rustTy := rustTy }
 
 /-! ### Lexer block scanner (`%lexer { … }`)
@@ -760,7 +944,7 @@ def scanStrLit : ScanM (Except String String) := do
   set c.next
   let mut out : String := ""
   let mut cur ← get
-  while !cur.atEnd && cur.peek != '"' do
+  while !cur.atEnd && cur.peek != '"' && cur.peek != '\n' do
     if cur.peek == '\\' then
       set cur.next
       match ← scanEscape with
@@ -772,7 +956,10 @@ def scanStrLit : ScanM (Except String String) := do
       cur := cur.next
       set cur
   cur ← get
-  if cur.atEnd then return .error "unterminated string literal"
+  if cur.atEnd || cur.peek == '\n' then
+    -- Report the opening quote, not the end of the line or of the block.
+    set c
+    return .error s!"unterminated string literal: the `\"` here has no closing `\"` at byte {c.pos.byteIdx}"
   set cur.next  -- consume closing quote
   return .ok out
 
@@ -900,7 +1087,9 @@ partial def scanRegexAtom (ds : LexDefs) : ScanM (Except String Lexer.Regex) := 
       skipWs
       let cc ← get
       if cc.peek == ']' then set cc.next; break
-      if cc.atEnd then return .error "unterminated character class"
+      if cc.atEnd then
+        set c
+        return .error s!"unterminated character class: the `[` here has no closing `]` at byte {c.pos.byteIdx}"
       match ← scanClsItem with
       | .error e => return .error e
       | .ok it => items := items.push it
@@ -915,6 +1104,11 @@ partial def scanRegexAtom (ds : LexDefs) : ScanM (Except String Lexer.Regex) := 
   else
     return .error s!"expected a regex atom at byte {c.pos.byteIdx}"
 end
+
+/-- The message for a word other than `enter`/`leave` after a lexer rule's action. -/
+def unexpectedAfterActionMessage (kw : String) : String :=
+  let hint := if kw == "let" then "`let` definitions must come before the first rule. " else ""
+  s!"unexpected `{kw}` after a lexer action. {hint}After an action only `enter <mode>` or `leave` may follow"
 
 /-- Scan an optional mode transition after a rule's action: `enter <mode>` /
     `↓ <mode>` (push), or `leave` / `↱` (pop). Returns `stay` when none is
@@ -939,13 +1133,13 @@ def scanLexerTrans : ScanM (Except String LexerTrans) := do
         match ← scanIdent with
         | .error e => return .error e
         | .ok (m, _) => return .ok (.push m)
-      else return .error s!"unexpected `{kw}` after lexer action (expected a transition)"
+      else return .error (unexpectedAfterActionMessage kw)
   else if ch == 'l' && c.next.peek == 'e' then
     match ← scanIdent with
     | .error _ => return .ok .stay
     | .ok (kw, _) =>
       if kw == "leave" then return .ok .pop
-      else return .error s!"unexpected `{kw}` after lexer action (expected a transition)"
+      else return .error (unexpectedAfterActionMessage kw)
   else
     return .ok .stay
 
@@ -1022,10 +1216,14 @@ def scanLexerModeBlock (ds : LexDefs) : ScanM (Except String LexerMode) := do
 
 /-- Parse the interior of a `%lexer { … }` block. Supports `let name = <lexre>`
     definitions, then either `rule <mode> { … }` blocks (multi-mode) or a flat list
-    of `| …` rules (single mode), followed by an optional `eof => { … }` clause. -/
-partial def scanLexerBlockBody (blockSpan : Span) : ScanM (Except String LexerSpec) := do
+    of `| …` rules (single mode), followed by an optional `eof => { … }` clause, which
+    comes last and at most once. `fileText` is the whole `.lig` text, used to name the line
+    of the first `eof` rule when there are two. -/
+partial def scanLexerBlockBody (blockSpan : Span) (fileText : String := "") :
+    ScanM (Except String LexerSpec) := do
   let mut ds : LexDefs := #[]
   let mut rustFns : Array (String × String) := #[]
+  let mut letAt : Array (String × Nat) := #[]
   -- 1. `let` definitions and `rust` declarations
   repeat
     skipWs
@@ -1051,6 +1249,12 @@ partial def scanLexerBlockBody (blockSpan : Span) : ScanM (Except String LexerSp
       match ← scanIdent with
       | .error e => return .error e
       | .ok (nm, _) =>
+        if let some (_, first) := letAt.find? (·.1 == nm) then
+          set c
+          let line := if fileText.isEmpty then "" else
+            s!" on line {lineOfByte fileText (blockSpan.startPos.byteIdx + first)}"
+          return .error s!"`{nm}` is already defined{line}; the `%lexer` block cannot define a `let` name twice"
+        letAt := letAt.push (nm, c.pos.byteIdx)
         skipWs
         let ceq ← get
         if ceq.peek != '=' then return .error s!"expected `=` after `let {nm}`"
@@ -1093,12 +1297,22 @@ partial def scanLexerBlockBody (blockSpan : Span) : ScanM (Except String LexerSp
   -- 3. optional `eof => { … }`
   skipWs
   let mut eof : Option String := none
-  let ce ← get
-  if ce.peek == 'e' && ce.next.peek == 'o' then
+  let mut eofAt : Option Nat := none
+  repeat
+    let ce ← get
+    if !(ce.peek == 'e' && ce.next.peek == 'o') then break
     match ← scanIdent with
     | .error e => return .error e
     | .ok (kw, _) =>
-      if kw != "eof" then return .error s!"expected `eof`, got `{kw}`"
+      if kw != "eof" then
+        set ce
+        return .error s!"expected `eof`, got `{kw}`"
+      if let some first := eofAt then
+        set ce
+        let line := if fileText.isEmpty then "" else
+          s!" (the first is on line {lineOfByte fileText (blockSpan.startPos.byteIdx + first)})"
+        return .error s!"the `%lexer` block has more than one `eof` rule{line}; remove one of them"
+      eofAt := some ce.pos.byteIdx
       skipWs
       let carr ← get
       if !(carr.peek == '=' && carr.next.peek == '>') then
@@ -1107,8 +1321,22 @@ partial def scanLexerBlockBody (blockSpan : Span) : ScanM (Except String LexerSp
       match ← captureBalanced '{' '}' with
       | .error e => return .error e
       | .ok (act, _) => eof := some act.trimAscii.toString
+      skipWs
   if modes.isEmpty then return .error "empty `%lexer` block: no rules or modes"
+  let cend ← get
+  unless cend.atEnd do
+    return .error (if eofAt.isSome then
+      "unexpected text after the `eof` rule. The `eof` rule comes last in the `%lexer` block"
+      else "unexpected text in the `%lexer` block: expected a `| pattern => action` rule, a `rule <mode> { … }` block or the `eof` rule")
   return .ok { modes := modes, eof := eof, rustFns := rustFns, span := blockSpan }
+
+/-- The directives that may appear at most once. `%token` and `%option` may repeat. -/
+def onceDirectives : List String := ["header", "lexerheader", "tokentype", "eof", "start", "lexer"]
+
+/-- The message for a second occurrence of a directive in `onceDirectives`. -/
+def repeatedDirectiveMessage (kw : String) (firstLine : Nat) : String :=
+  let first := if firstLine == 0 then "" else s!" (the first is on line {firstLine})"
+  s!"`%{kw}` is given more than once{first}; remove one of them"
 
 /-- Parse the whole `.lig` text into a `Surface`. -/
 partial def parseLig (input : String) (_fileName : String := "<lig>") :
@@ -1116,7 +1344,7 @@ partial def parseLig (input : String) (_fileName : String := "<lig>") :
   let run {α} (m : ScanM (Except String α)) (c : Cursor) : Except String (α × Cursor) :=
     let (r, c') := m.run c
     r.map (·, c')
-  let mut cur : Cursor := { input := input, pos := ⟨0⟩ }
+  let mut cur : Cursor := { input := input, pos := Cursor.start input }
   let mut header := ""
   let mut lexerHeader := ""
   let mut tokens : Array TokenDecl := #[]
@@ -1125,15 +1353,34 @@ partial def parseLig (input : String) (_fileName : String := "<lig>") :
   let mut tokenType := "Tok"
   let mut lexer : Option LexerSpec := none
   let mut options : Options := {}
+  let mut startSpan := Span.dummy
+  let mut eofSpan := Span.dummy
+  let mut optionSpans : Array (String × Span) := #[]
+  -- The directives that may appear once, with the byte offset of the first occurrence.
+  let mut seenOnce : Array (String × Nat) := #[]
   let mut sawSep := false
+  let mut lastKw := ""
   repeat
     let (_, c1) := skipWs.run cur; cur := c1
     if cur.atEnd then break
     if cur.peek != '%' then
+      if Cursor.isIdentStart cur.peek then
+        let id := cur.identAt
+        let rest := (⟨cur.pos.byteIdx + id.utf8ByteSize⟩ : String.Pos.Raw).extract input input.rawEndPos
+        if rest.trimAsciiStart.toString.startsWith "::" then
+          throw s!"expected a %-directive or `%%`. Rules start after a `%%` line: add `%%` before `{id}` at byte {cur.pos.byteIdx}"
+      if lastKw == "token" && Cursor.isIdentStart cur.peek then
+        throw s!"expected a %-directive or `%%`. The names of a `%token` go on its own line: start another `%token` line for `{cur.identAt}` at byte {cur.pos.byteIdx}"
       throw s!"expected a %-directive or `%%` at byte {cur.pos.byteIdx}"
     if cur.next.peek == '%' then
       cur := cur.next.next; sawSep := true; break
+    let kwPos := cur.pos.byteIdx
     let (kw, c2) ← run scanDirectiveKw cur; cur := c2
+    lastKw := kw
+    if onceDirectives.contains kw then
+      if let some (_, first) := seenOnce.find? (·.1 == kw) then
+        throw (repeatedDirectiveMessage kw (lineOfByte input first) ++ s!" at byte {kwPos}")
+      seenOnce := seenOnce.push (kw, kwPos)
     match kw with
     | "header" =>
       let (h, c3) ← run (captureBalanced '{' '}') cur; cur := c3
@@ -1143,21 +1390,36 @@ partial def parseLig (input : String) (_fileName : String := "<lig>") :
       lexerHeader := h.1
     | "tokentype" =>
       let (nm, c3) ← run scanIdent cur; cur := c3
+      if let some (t, pos) := trailingText cur then
+        if t.startsWith "." && pos == nm.2.endPos.byteIdx then
+          let full := nm.1 ++ (t.takeWhile (fun (ch : Char) => Cursor.isIdentCont ch || ch == '.')).toString
+          let last := (full.splitOn ".").getLastD full
+          throw s!"`%tokentype` takes a name without a namespace (got `{full}`). Open the namespace in `%header` and write `%tokentype {last}` at byte {nm.2.startPos.byteIdx}"
+        throw s!"`%tokentype` takes one name; remove `{t}` at byte {pos}"
       tokenType := nm.1
     | "token" =>
       let (ds, c3) ← run scanTokenDecls cur; cur := c3
       tokens := tokens ++ ds
     | "eof" =>
       let (nm, c3) ← run scanIdent cur; cur := c3
-      eof := some nm.1
+      if let some (t, pos) := trailingText cur then
+        throw s!"`%eof` takes one token name; remove `{t}` at byte {pos}"
+      eof := some nm.1; eofSpan := nm.2
     | "start" =>
       let (nm, c3) ← run scanIdent cur; cur := c3
-      start := some nm.1
+      if let some (t, pos) := trailingText cur then
+        if t.startsWith "::" then
+          throw s!"`%start` takes one nonterminal name. Its type goes on the rule, as in `{nm.1} {t}` at byte {pos}"
+        throw s!"`%start` takes one nonterminal name; remove `{t}` at byte {pos}"
+      start := some nm.1; startSpan := nm.2
     | "option" =>
       let (nm, c3) ← run scanIdent cur; cur := c3
       let at_ := s!" at byte {nm.2.startPos.byteIdx}"
       let some spec := findOption? nm.1
         | throw (unknownOptionMessage nm.1 ++ at_)
+      if let some (_, first) := optionSpans.find? (·.1 == nm.1) then
+        throw (repeatedDirectiveMessage s!"option {nm.1}" (lineOfByte input first.startPos.byteIdx) ++ at_)
+      optionSpans := optionSpans.push (nm.1, nm.2)
       let val : Option String ←
         match spec.value with
         | .flag => pure none
@@ -1168,7 +1430,18 @@ partial def parseLig (input : String) (_fileName : String := "<lig>") :
             | _ => scanIdent
           match run scan cur with
           | .error _ => throw (missingOptionValueMessage spec ++ at_)
-          | .ok (v, c4) => cur := c4; pure (some v.1)
+          | .ok (v, c4) =>
+            cur := c4
+            if let some (t, pos) := trailingText cur then
+              if pos == v.2.endPos.byteIdx then
+                let word := (t.takeWhile (fun (ch : Char) => !ch.isWhitespace)).toString
+                throw s!"`{v.1}{word}` is not {spec.valueDescription}, the value of `%option {nm.1}` at byte {v.2.startPos.byteIdx}"
+              throw s!"`%option {nm.1}` takes one value; remove `{t}` at byte {pos}"
+            pure (some v.1)
+      -- A flag takes no value: text after it is reported by `applyOption`.
+      let val := match spec.value, trailingText cur with
+        | .flag, some (t, _) => some t
+        | _, _ => val
       match applyOption options nm.1 val with
       | .ok o => options := o
       | .error e => throw (e ++ at_)
@@ -1178,7 +1451,7 @@ partial def parseLig (input : String) (_fileName : String := "<lig>") :
       -- Parse the block interior with a fresh cursor over its text.
       let innerCur : Cursor := { input := interior, pos := ⟨0⟩ }
       let off := blockSpan.startPos.byteIdx
-      let (result, stop) := (scanLexerBlockBody blockSpan).run innerCur
+      let (result, stop) := (scanLexerBlockBody blockSpan input).run innerCur
       match result with
       | .error e =>
           -- Offsets inside the block start at 0, so the message's own `at byte N` is not
@@ -1188,19 +1461,23 @@ partial def parseLig (input : String) (_fileName : String := "<lig>") :
             | _ => e
           throw s!"in %lexer block: {e} at byte {off + stop.pos.byteIdx}"
       | .ok spec => lexer := some (spec.shifted off)
-    | other => throw s!"unknown directive `%{other}`"
-  unless sawSep do throw "missing `%%` separating directives from rules"
-  let some eofName := eof | throw "missing `%eof` directive"
-  let some startName := start | throw "missing `%start` directive"
+    | other => throw (unknownDirectiveMessage other ++ s!" at byte {kwPos}")
+  unless sawSep do throw "missing `%%` line: the directives come first, then a line with `%%`, then the rules"
+  let some eofName := eof | throw "missing `%eof` directive: add a line such as `%eof EOF`, with `EOF` declared by a `%token EOF` line"
+  let some startName := start | throw "missing `%start` directive: add a line such as `%start expr`, with a rule `expr :: T` after `%%`"
   unless tokens.any (·.name == eofName) do
-    throw s!"`%eof {eofName}` names a terminal that was not declared with `%token`"
+    throw s!"`%eof {eofName}` names a terminal that was not declared with `%token` at byte {eofSpan.startPos.byteIdx}"
   let mut rules : Array Rule := #[]
   repeat
     let (_, c1) := skipWs.run cur; cur := c1
     if cur.atEnd then break
+    if cur.peek == '%' then
+      let word := cur.next.identAt
+      throw s!"`%{word}` comes after `%%`: all directives go before `%%`, and only rules follow it at byte {cur.pos.byteIdx}"
     let (r, c2) ← run scanRule cur; cur := c2
     rules := rules.push r
   if rules.isEmpty then throw "no grammar rules found after `%%`"
-  return { header := header, lexerHeader := lexerHeader, tokenType := tokenType, tokens := tokens, eof := eofName, start := startName, rules := rules, lexer := lexer, options := options }
+  return { header := header, lexerHeader := lexerHeader, tokenType := tokenType, tokens := tokens, eof := eofName, start := startName, rules := rules, lexer := lexer, options := options,
+           startSpan, eofSpan, optionSpans }
 
 end Frontend

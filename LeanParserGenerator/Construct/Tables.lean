@@ -84,6 +84,29 @@ inductive Act where
   | error : Act
   deriving Repr, DecidableEq, Inhabited
 
+/-- An LR(1) conflict found while filling the action table. The written table keeps
+    the first entry: the shift for a shift/reduce conflict, and `kept` for a
+    reduce/reduce conflict. -/
+inductive ConflictKind where
+  /-- The completed production `prod` could also be reduced where the table shifts. -/
+  | shiftReduce (prod : Nat)
+  /-- Production `kept` is in the table, and `dropped` could also be reduced. -/
+  | reduceReduce (kept dropped : Nat)
+  deriving Repr, DecidableEq, Inhabited
+
+/-- A conflict in state `state` on lookahead terminal `term`. -/
+structure Conflict where
+  state : Nat
+  term : Nat
+  kind : ConflictKind
+  deriving Repr, DecidableEq, Inhabited
+
+instance : ToString Conflict where
+  toString c := match c.kind with
+    | .shiftReduce _ => s!"shift/reduce conflict in Pager state {c.state} on terminal {c.term}"
+    | .reduceReduce kept dropped =>
+      s!"reduce/reduce conflict in Pager state {c.state} on terminal {c.term} (productions {kept} vs {dropped})"
+
 /-- Parse tables for an augmented grammar and numbered LR state graph. -/
 structure Tables where
   /-- Number of states. -/
@@ -94,8 +117,8 @@ structure Tables where
   goto : Array (Array (Option Nat))
   /-- States that reduce a fixed production regardless of lookahead. -/
   defaultReduce : Array (Option Nat)
-  /-- Human-readable conflict reports (empty ⇒ the constructed automaton is conflict-free). -/
-  conflicts : List String
+  /-- The conflicts (empty ⇒ the constructed automaton is conflict-free). -/
+  conflicts : List Conflict
   deriving Repr, Inhabited
 
 /-- Is the item's dot at the end of its production's right-hand side? -/
@@ -113,7 +136,7 @@ def buildTables (g : Grammar) (col : Collection) : Tables := Id.run do
   let numStates := col.states.size
   let mut action := Array.replicate numStates (Array.replicate numT Act.error)
   let mut goto := Array.replicate numStates (Array.replicate numN (none : Option Nat))
-  let mut conflicts : List String := []
+  let mut conflicts : List Conflict := []
   for i in [0:numStates] do
     for edge in col.trans.getD i [] do
       let (symbol, target) := edge
@@ -126,13 +149,10 @@ def buildTables (g : Grammar) (col : Collection) : Tables := Id.run do
           match (action[i]!)[term]! with
           | .error => action := action.set! i ((action[i]!).set! term (.reduce item.prod))
           | .shift _ =>
-              conflicts := conflicts ++
-                [s!"shift/reduce conflict in Pager state {i} on terminal {term}"]
+              conflicts := conflicts ++ [⟨i, term, .shiftReduce item.prod⟩]
           | .reduce otherProd =>
               if otherProd != item.prod then
-                conflicts := conflicts ++
-                  [s!"reduce/reduce conflict in Pager state {i} on terminal {term} " ++
-                    s!"(productions {otherProd} vs {item.prod})"]
+                conflicts := conflicts ++ [⟨i, term, .reduceReduce otherProd item.prod⟩]
   let mut defaultReduce := Array.replicate numStates (none : Option Nat)
   for i in [0:numStates] do
     let row := action[i]!
