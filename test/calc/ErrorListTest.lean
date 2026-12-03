@@ -77,4 +77,7 @@ def tinyRender : String :=
 #guard (tinyRender.splitOn "## State ").length > 1
 #guard (tinyRender.splitOn "expected one of: A").length > 1
 
+-- The header says the run-time list can be shorter than the static one.
+#guard (tinyRender.splitOn "can be shorter").length > 1
+
 #eval IO.println "All error-list tests passed."

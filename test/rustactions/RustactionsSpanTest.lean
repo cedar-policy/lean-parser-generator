@@ -41,3 +41,24 @@ def renderMarked (p : Program) : String :=
     RustactionsParser.parse).map renderMarked = some (include_str "samples/spans.expected")
 
 #eval IO.println "rustactions (node span) tests passed."
+
+/-! ### `diagnoseStr` without `%option parseStr` -/
+
+open RustactionsParser in
+#guard match diagnoseStr "print 1;" with
+  | .ok (.ok _) => true
+  | _ => false
+
+-- A syntax error gives the same expected list as `diagnose` on the tokens.
+open RustactionsParser in
+#guard match diagnoseStr "print ;", RustactionsLexer.tokenize "print ;" with
+  | .ok (.error e), .ok ts => match diagnose ts with
+    | .error e' => e.expected == e'.expected && e.lookahead == e'.lookahead
+    | _ => false
+  | _, _ => false
+
+-- A lex error after a non-ASCII comment: `é` is two bytes, so `?` is at byte 6, line 2, column 2.
+open RustactionsParser in
+#guard match diagnoseStr "# é\n ?" with
+  | .error e => e.pos == 6 && e.format "# é\n ?" == "2:2: lex error: unexpected character '?'"
+  | _ => false

@@ -3481,5 +3481,11 @@ def errorMessage (input : List (Runtime.Positioned Tok)) (source : String := "")
   | (.error e, span) => some (e.formatWithSource span source terminalName messages)
   | _ => none
 
+/-- Lex `input` with the generated lexer, then diagnose the tokens. A lex error is the
+    outer `Except`; `LexError.format input` renders it with `line:col`. -/
+def diagnoseStr (input : String) (logNSteps : Nat := 20) :
+    Except Lexer.LexError (Runtime.Exec.Diagnostic Schema) :=
+  (CedarSchemaLexer.tokenize input).map (diagnose · logNSteps)
+
 end CedarSchemaParser
 

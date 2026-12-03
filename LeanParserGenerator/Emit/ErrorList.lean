@@ -116,6 +116,8 @@ def renderErrorList (s : Surface) (prepared : PreparedGrammar) : String := Id.ru
     s!"# Syntax-error states for this grammar ({states.size} state(s) can reject).",
     "# Fill in a message under each state and pass it to the generated parser's",
     "# `errorMessage` via `messages := fun st => …` (cf. Menhir --compile-errors).",
+    "# `expected one of` is every terminal with an action in the state. The list in a run-time",
+    "# message can be shorter: it keeps only terminals that can be shifted from the actual stack.",
     ""]
   for es in states do
     lines := lines.push s!"## State {es.state}"

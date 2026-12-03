@@ -790,9 +790,10 @@ def emitTable (g' : IR.Grammar) (tables : Tables) (startState : Nat)
     runs at `VP := Runtime.NodeSpan × V`, so `diagnoseSpanned` projects each token's span
     with `fun ((sp, _), _) => some sp`, and `errorMessage` renders `line:col` when given the
     source string. `augNumT` is the augmented terminal count (action-table width);
-    `eofIdx` is the end-of-input terminal index. -/
+    `eofIdx` is the end-of-input terminal index. With a `%lexer` block (`lexerNs` is the
+    lexer module's namespace), `diagnoseStr` lexes a string with `tokenize` and diagnoses it. -/
 def emitDiagnostics (s : Surface) (augNumT eofIdx : Nat) (startTy startCtor : String)
-    (singleCtor : Bool) : String :=
+    (singleCtor : Bool) (lexerNs : Option String := none) : String :=
   -- The start symbol's value in an accepted engine value. With one value constructor a
   -- second arm would be redundant.
   let startOf :=
@@ -803,6 +804,14 @@ def emitDiagnostics (s : Surface) (augNumT eofIdx : Nat) (startTy startCtor : St
       s!"  | {i} => \"{(s.tokens[i]!).name}\"") ++
     [s!"  | {eofIdx} => \"end of input\"",
      "  | n => s!\"terminal {n}\""]
+  let diagnoseStr := match lexerNs with
+    | some l => "\n\n" ++ lines [
+        "/-- Lex `input` with the generated lexer, then diagnose the tokens. A lex error is the",
+        "    outer `Except`; `LexError.format input` renders it with `line:col`. -/",
+        "def diagnoseStr (input : String) (logNSteps : Nat := 20) :",
+        s!"    Except Lexer.LexError (Runtime.Exec.Diagnostic {parenTy startTy}) :=",
+        s!"  ({l}.tokenize input).map (diagnose · logNSteps)" ]
+    | none => ""
   lines [
     "/-- The readable name of a terminal index (EOF is \"end of input\"). -/",
     "def terminalName : Nat → String",
@@ -826,7 +835,7 @@ def emitDiagnostics (s : Surface) (augNumT eofIdx : Nat) (startTy startCtor : St
     "    (messages : Nat → Option String := fun _ => none) (logNSteps : Nat := 20) : Option String :=",
     "  match diagnoseSpanned input logNSteps with",
     "  | (.error e, span) => some (e.formatWithSource span source terminalName messages)",
-    "  | _ => none" ]
+    "  | _ => none" ] ++ diagnoseStr
 
 /-- Shared untrusted construction result consumed by both emitters. -/
 structure PreparedGrammar where
@@ -1041,7 +1050,7 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
     -- / diagnoseSpanned / errorMessage. EOF terminal index is `g.numTerminals`; the
     -- augmented action-table width is `g.numTerminals + 1`.
     let diagnosticsStr := emitDiagnostics s (g.numTerminals + 1) g.numTerminals startTy startCtor
-      e.types.isEmpty
+      e.types.isEmpty (lexerModule.map fun m => (m.splitOn ".").getLastD m)
     -- Order: data arrays and their `buildDense` prefix, then the `fuse<p>` (read
     -- `gotoData`) and their dispatch, then `flat`/`table`, then the `fuseOK<p>`
     -- proofs (mention `flat`).
