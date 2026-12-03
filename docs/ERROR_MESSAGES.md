@@ -24,11 +24,20 @@ returns `Result.reject state terminal`, carrying the LR state and the offending
 lookahead. The layer built on top lives in
 [`LeanParserGenerator/Runtime/Diagnostic.lean`](../LeanParserGenerator/Runtime/Diagnostic.lean):
 
-- `expectedAt tbl numTerminals state` — the terminals accepted in `state`
-  (Menhir's `[ … ]` lookahead set).
+- `expectedAt tbl numTerminals state` — the terminals with an action in `state`
+  (Menhir's `[ … ]` lookahead set). This is the static superset, used by `--list-errors`.
+- `canShiftAfter tbl states t fuel` — whether terminal `t` leads to a shift or accept
+  from a stack with the given states, after the reductions it triggers. It reads only the
+  tables, so no semantic action runs.
 - `ParseError { state, lookahead, position, expected }` — the structured error.
 - `diagnose` — runs the parser and, on rejection, fills in the position and the
-  expected set.
+  expected set. `expected` keeps the terminals of `expectedAt` for which `canShiftAfter`
+  holds on the actual stack, so `errorMessage`, `diagnose` and `diagnoseSpanned` give the
+  same list. The list can omit a terminal that is valid at the error. When the parser
+  reduces on the offending lookahead before it rejects, `expectedAt` reads the row of the
+  state reached after the reduction. In the grammar `expr: expr PLUS term | term`,
+  `term: term TIMES atom | atom`, `atom: NUM | LPAR expr RPAR`, the tokens `NUM RPAR`
+  give `PLUS` and end of input but not `TIMES`. Every listed terminal is valid.
 - `diagnoseSpanned spanOf` — like `diagnose`, but also recovers the offending
   token's source `Span` (via a `spanOf : V → Option Span` projection), so the
   error can be rendered as `line:col`.
@@ -55,15 +64,16 @@ positions). Every generated parser module emits, alongside `parse`:
 ```lean
 def terminalName (t : Nat) : String            -- readable terminal names
 def diagnose (input : List (Runtime.Positioned Tok)) (logNSteps := 20)
-  : Runtime.Exec.Diagnostic VP
+  : Runtime.Exec.Diagnostic StartTy                -- StartTy: the type of the %start rule
 def diagnoseSpanned (input : List (Runtime.Positioned Tok)) (logNSteps := 20)
-  : Runtime.Exec.Diagnostic VP × Option Runtime.Span
+  : Runtime.Exec.Diagnostic StartTy × Option Runtime.Span
 def errorMessage (input : List (Runtime.Positioned Tok)) (source : String := "")
   (messages := fun _ => none) (logNSteps := 20) : Option String
 ```
 
-`errorMessage` renders `line:col` when given the source string; without it, it
-falls back to the token index. Example (from `test/calc/ErrorMessageTest.lean`,
+`diagnose` and `diagnoseSpanned` return `.ok v` with the same value `v` as `parse`, so
+one call gives the value or the error. `errorMessage` renders `line:col` when given the
+source string; without it (or with an empty string), the location is the token index. Example (from `test/calc/ErrorMessageTest.lean`,
 where `spannedBad` is `1 1` with byte spans and the second `1` is at byte 2):
 
 ```lean
@@ -71,8 +81,12 @@ open Calc CalcParser Runtime
 
 #eval errorMessage spannedBad "1 1"
 -- some "1:3: unexpected NUM;
---       expected one of: PLUS, TIMES, RPAR, DIV, end of input (in parser state 2)"
+--       expected one of: PLUS, TIMES, DIV, end of input (in parser state 2)"
 ```
+
+State 2 has an action on `RPAR` (a reduce), so `expectedAt` contains it. At the top level
+the stack has no `(`, so the reductions end in a state with no shift on `RPAR`, and the
+run-time list leaves it out. Inside parentheses (`( 1 1`) `RPAR` is listed.
 
 Without a source string the location is the token index instead of `line:col`:
 
@@ -84,6 +98,49 @@ Without a source string the location is the token index instead of `line:col`:
 
 `diagnose`/`diagnoseSpanned` return the structured `ParseError` (and, for the
 spanned variant, the offending `Span`) if you want to build your own message.
+
+With `%option parseStr`, `parseStr` returns `none` for a lex error, a syntax error and a
+timeout alike. To report the error, call the lexer's `tokenize` on the string: `.error e`
+is the lex error, with the byte offset `e.pos`; `e.format source` renders it as
+`line:col: lex error: unexpected character 'c'`. Otherwise call `errorMessage tokens
+source` or `diagnose tokens`, which by `parseStr_eq` agree with `parseStr`.
+
+## From a string
+
+With a `%lexer` block, the parser module also has
+
+```lean
+def diagnoseStr (input : String) (logNSteps := 20)
+  : Except Lexer.LexError (Runtime.Exec.Diagnostic StartTy)
+```
+
+It is `(Lexer.tokenize input).map diagnose`, using the generated `tokenize`. It does not need
+`%option parseStr`. A grammar without a `%lexer` block has no `diagnoseStr`, because there is
+no generated `tokenize` to call. `parseStr` returns `none` for every failure, so
+`diagnoseStr` is the way to tell the failures apart:
+
+```lean
+def report (source : String) : String :=
+  match CalcParser.diagnoseStr source with
+  | .error le => le.format source                       -- lex error
+  | .ok (.error pe) => pe.format CalcParser.terminalName -- syntax error
+  | .ok .timeout => "out of fuel"
+  | .ok (.internal msg) => msg
+  | .ok (.ok v) => s!"ok: {v}"
+
+#eval report "1 + ?"  -- "1:5: lex error: unexpected character '?'"
+```
+
+`le.pos` is a byte offset, and `le.format source` gives `line:col`. The `ParseError` from
+`diagnoseStr` has the offending token index and the expected terminals, but no span, so
+`pe.format` gives the token index. For `line:col` of a syntax error, call `tokenize` and then
+`errorMessage` with the source:
+
+```lean
+match CalcLexer.tokenize source with
+| .error le => le.format source
+| .ok ts => (CalcParser.errorMessage ts source).getD "ok"
+```
 
 ## Custom per-state messages
 
@@ -99,9 +156,13 @@ For `leanparsergenerator --list-errors test/calc/calc.lig` this prints:
 ...
 ## State 6
 ## expected one of: LPAR, NUM
-## rejects: PLUS, TIMES, RPAR, DIV, EOF, end of input
+## rejects: PLUS, TIMES, RPAR, DIV, end of input
 <YOUR SYNTAX ERROR MESSAGE HERE>
 ```
+
+`## expected one of:` is the static set for the state. The list in a run-time message can
+be shorter, because `diagnose` drops the terminals that cannot be shifted from the actual
+stack. `--list-errors` has no stack, so it cannot filter.
 
 The state numbers match the generated parser, so you supply them directly:
 

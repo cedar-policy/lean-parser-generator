@@ -54,7 +54,8 @@ def stripSpans (s : Surface) : Surface :=
   { s with
     tokens := s.tokens.map stripTok,
     rules := s.rules.map stripRule,
-    lexer := s.lexer.map stripLexer }
+    lexer := s.lexer.map stripLexer,
+    startSpan := Span.dummy, eofSpan := Span.dummy, optionSpans := #[] }
 
 private def norm : Except String Surface → String
   | .ok s => toString (repr (stripSpans s))
@@ -64,7 +65,7 @@ def ligFiles : List String := [
   "test/calc/calc.lig", "test/imp/imp.lig", "test/cedar/cedar.lig",
   "test/cedarschema/CedarSchema.lig", "test/cedarentities/CedarEntities.lig",
   "test/c99/c99.lig", "test/rustactions/rustactions.lig", "test/asm/asm.lig",
-  "test/spanuse/SpanUse.lig",
+  "test/spanuse/SpanUse.lig", "test/edge/Edge.lig",
   "LeanParserGenerator/Frontend/lig.lig" ]
 
 /-- A grammar around one rule, for the shapes of `!!rust{…}` that the fixtures do not cover. -/
@@ -83,6 +84,8 @@ def edgeCases : List (String × String) := [
     withRule "s :: Nat !!rust{u64}\n  | { 0 } !!rust{ 0 }\n  | n=N { n } !!rust{ n }\n"),
   ("a Rust type with generics and a lifetime",
     withRule "s :: List Nat !!rust{std::collections::VecDeque<&'a u64>}\n  | { [] } !!rust{ Default::default() }\n"),
+  ("a comment after the rule type",
+    withRule "s :: Nat -- the value\n  | n=N { n }\n"),
   ("no Rust text at all",
     withRule "s :: Nat\n  | n=N { n }\n"),
   ("Rust action on one alternative only",

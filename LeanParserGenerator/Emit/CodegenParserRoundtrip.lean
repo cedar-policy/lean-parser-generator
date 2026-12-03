@@ -135,7 +135,7 @@ is unknown"
     s!"  exact accepted\n\n" ++
     s!"/-- Generate the token list of a parser result, append explicit EOF, and parse\n" ++
     s!"    it back with the caller's logarithmic fuel. -/\n" ++
-    s!"def parseRoundtrip (t : {startTy}) (fuel : Nat := 20) : Option {startTy} :=\n" ++
+    s!"def parseRoundtrip (t : {startTy}) (fuel : Nat := 20) : Option {Builder.parenTy startTy} :=\n" ++
     s!"  {parserName}.parse ((({unparse} t) ++ [{tokTy}.{surface.eof}]).map Positioned.dummy) fuel\n\n" ++
     s!"/-- A concrete certificate proves the named unparser roundtrip at its computed\n" ++
     s!"    sufficient fuel. -/\n" ++
@@ -164,7 +164,7 @@ is unknown"
       s!"/-- Full AST↔source roundtrip: generate tokens, format them to source with the\n" ++
       s!"    separator, lex, and parse. The composition of the token-level parser\n" ++
       s!"    roundtrip with the lexer. `fuel` is the parser's logarithmic step bound. -/\n" ++
-      s!"def fullRoundtrip (sep : String) (t : {startTy}) (fuel : Nat := 20) : Option {startTy} :=\n" ++
+      s!"def fullRoundtrip (sep : String) (t : {startTy}) (fuel : Nat := 20) : Option {Builder.parenTy startTy} :=\n" ++
       s!"  (relex sep ({unparse} t)).bind (fun toks => {parserName}.parse (toks.map Positioned.dummy) fuel)\n\n"
   return header ++ parserPart ++ formatPart ++ s!"end {roundtripModule}\n"
 

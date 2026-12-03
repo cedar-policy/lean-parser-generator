@@ -246,7 +246,7 @@ the longest match is empty.
 
 `LexError` fields:
 
-- `pos`: the error position in characters, as in Lean's `LexError.pos`.
+- `pos`: the error position in characters. Lean's `LexError.pos` is a byte offset and equals `byte_pos`.
 - `byte_pos`: the same position in bytes. Token spans are byte offsets too.
 - `ch`: the offending character; `None` at end of input.
 - `reason`: `NoMatch` (no rule matches), `Unrepresentable` (a rule matches but its value

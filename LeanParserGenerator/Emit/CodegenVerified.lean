@@ -254,7 +254,7 @@ def emitGrammar
   let mut surfAlts : Array (String × Array Elem) := #[]
   for r in s.rules do
     for alt in r.alts do
-      surfAlts := surfAlts.push (alt.action, alt.elems)
+      surfAlts := surfAlts.push (s.locComment alt.actionSpan ++ alt.action, alt.elems)
   let mut prodArms : Array (TSyntax `Lean.Parser.Term.matchAltExpr) := #[]
   let symLitStr := fun (sym : IR.Sym) => symLit sym
   for pi in [0:nP'] do
@@ -269,7 +269,7 @@ def emitGrammar
         let (action, elems) := surfAlts[pi]
         let revElems := elems.reverse
         let binders := (revElems.map (fun e =>
-          let nm := match e.binder with | some b => b | none => "_"
+          let nm := match e.binder with | some b => binderName b | none => "_"
           s!"({nm} : {elemTyOf e})")).toList
         let lam := if binders.isEmpty then "" else "fun " ++ " ".intercalate binders ++ " => "
         let lhsTy :=
@@ -281,12 +281,10 @@ def emitGrammar
         let lets := Emit.spanLets elems action "__spans"
         let spanLam := if lets.isEmpty then "fun (_ : List Runtime.Span) => "
           else s!"fun (__spans : List Runtime.Span) => {lets}"
-        if binders.isEmpty then
-          -- Empty RHS: ascribe to the LHS type so a bare literal action (e.g. `{ 1 }`)
-          -- sees its real `OfNat`, not the stuck `arrowsRight (semT' NT) []` match.
-          return s!"{spanLam}(({action}) : {lhsTy})"
-        else
-          return s!"{spanLam}{lam}({action})"
+        -- Ascribe the body to the LHS type so a bare literal action (e.g. `{ 1 }`, with or
+        -- without binders) sees its real `OfNat`, not the stuck
+        -- `arrowsRight (semT' NT) […]` match.
+        return s!"{spanLam}{lam}(({action}) : {lhsTy})"
       else if pi == augProd then
         return "fun (_ : List Runtime.Span) (_ : Unit) x => x"
       else
@@ -1007,10 +1005,12 @@ def emitParseTreeConstructors (s : Surface) (g' : IR.Grammar) (_augProd : Nat) :
 /-- The `%option parseStr` theorems moving the `parse` results to the executable parser `E`'s
     `parseStr`, over the lexer namespace `l`. `PosLexerAgrees` is a theorem of the lexer
     module. `eofCtor`: the end-of-input token constructor, when the lexer module proves that no
-    rule emits it (`noEofEmit`); then the lex-failure case is closed. `tokSound`: the lexer
-    module proves `tokenize_sound` (one mode whose rules all stay). -/
+    rule emits it (`noEofEmit`); then the lex-failure case is closed. `eofLast`: the lexer
+    module proves that it emits that token last (`lexes_eof_last`, from an `eof` rule that
+    emits it). `tokSound`: the lexer module proves `tokenize_sound` (one mode whose rules all
+    stay). -/
 def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
-    (eofCtor : Option String) (tokSound : Bool) : String :=
+    (eofCtor : Option String) (eofLast : Bool) (tokSound : Bool) : String :=
   let posToks := s!"List (Runtime.Positioned {tokenType})"
   let hp := lines [
     s!"  have hp : Lexer.lexPos {l}.cbyte s = .ok ts := lexPos_eq_of_tokenize s ts h" ]
@@ -1299,8 +1299,8 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     "        toStream ts = Runtime.NatStream.appList word rest ∧",
     "        SpanGrammar.ptSem ⟨0⟩ tree = p := by",
     "  obtain ⟨ts, ht, hp⟩ := parseStr_sound_tokenize s k p accepted",
-    s!"  exact ⟨ts, ({l}.tokenize_iff_lexes s ts).mp ht, hp⟩",
-    "",
+    s!"  exact ⟨ts, ({l}.tokenize_iff_lexes s ts).mp ht, hp⟩" ] else ""
+  let exactSound := if tokSound && eofCtor.isSome && eofLast then "\n\n" ++ lines [
     "/-- The end marker `$` is the last symbol of every production of the start symbol, and no",
     "    other position of a right-hand side holds `$` or the start symbol. -/",
     "theorem endMarker_last : ∀ p : Production,",
@@ -1336,7 +1336,7 @@ def emitStreamTransfer (tokenType startTy E l : String) (eofIdx : Nat)
     s!"  have hl := ({l}.tokenize_iff_lexes s ts).mp ht",
     "  obtain rfl := word_eq_of_lexes s ts hl tree rest hs",
     "  exact ⟨word, ht, hl, tree, hp⟩" ] else ""
-  base ++ failBlock ++ tokParse ++ lexesSound
+  base ++ failBlock ++ tokParse ++ lexesSound ++ exactSound
 
 /-- Render the dependent specification from shared prepared construction data. -/
 def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
@@ -1413,7 +1413,7 @@ def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
   let parseEntry := lines [
     s!"def toStream (input : List (Runtime.Positioned {s.tokenType})) : Runtime.NatStream (Runtime.Positioned {s.tokenType}) :=",
     s!"  fun n => input.getD n ⟨.{s.eof}, Runtime.Span.dummy⟩",
-    s!"def parse (input : List (Runtime.Positioned {s.tokenType})) (logNSteps : Nat := 40) : Option {startTy} :=",
+    s!"def parse (input : List (Runtime.Positioned {s.tokenType})) (logNSteps : Nat := 40) : Option {Builder.parenTy startTy} :=",
     "  match Runtime.parse (S := Runtime.NatStream _) (⟨0, of_decide_eq_true rfl⟩ : InitState) (toStream input) logNSteps with",
     "  | .Parsed r _ => some (r ⟨0⟩).2",
     "  | _ => none" ]
@@ -1439,7 +1439,7 @@ def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
         (match streamLexer with
          | some l => "\n\n" ++ emitStreamTransfer s.tokenType startTy execModule l
              eofIdx
-             ((Emit.eofCtor s).map (fun _ => s.eof))
+             ((Emit.eofCtor s).map (fun _ => s.eof)) (Emit.eofLastCtor s).isSome
              (s.lexer.any Emit.singleModeStay)
          | none => "")
     | none => ""
@@ -1457,7 +1457,7 @@ def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
     let parseTreeConstructors := emitParseTreeConstructors s g' augProd
     let parts : List String := [
       "module",
-      "-- Generated by LeanParserGenerator (dependent specification backend). DO NOT EDIT.",
+      s!"-- Generated by LeanParserGenerator {Emit.generatedFrom s} (dependent specification backend). DO NOT EDIT.",
       "public import LeanParserGenerator.Runtime.Interpreter",
       "public import LeanParserGenerator.Runtime.Validator.Safe",
       "public import LeanParserGenerator.Runtime.Validator.Complete",
@@ -1477,6 +1477,7 @@ def generateVerifiedFrom (s : Surface) (prepared : PreparedGrammar)
        | some m => s!"public import {m}"
        | none => ""),
       Builder.publicizeImports s.header,
+      "set_option autoImplicit false",
       -- The dependent spec is reasoned about throughout (validation/refinement
       -- proofs unfold the grammar, automaton, and semantic defs), so expose the
       -- whole module (module system, docs/DESIGN.md §16.2).

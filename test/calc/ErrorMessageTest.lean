@@ -72,6 +72,29 @@ private def classOk : (List Tok × Bool) → Bool
   | .error e => e.lookahead == 5 && e.expected.contains 0 && e.expected.contains 7
   | _ => false
 
+/-! ### The expected list keeps only terminals that can be shifted
+
+State 2 (after `1`) has a reduce action on `RPAR`. At the top level the reductions end in a
+state with no shift on `RPAR`, so it is not listed. Inside parentheses it is. -/
+
+-- Terminal indices as in `terminalName`: PLUS 0, LPAR 2, RPAR 3, NUM 5, end of input 7.
+private def expectedNames {V : Type} : Runtime.Exec.Diagnostic V → List String
+  | .error e => e.expected.map terminalName
+  | _ => []
+
+#guard expectedNames (diagnose (dummy [.NUM 1, .NUM 2]))
+  == ["PLUS", "TIMES", "DIV", "end of input"]
+#guard expectedNames (diagnose (dummy [.LPAR, .NUM 1, .NUM 2]))
+  == ["PLUS", "TIMES", "RPAR", "DIV"]
+
+-- `diagnose`, `diagnoseSpanned` and `errorMessage` agree.
+#guard (match diagnoseSpanned (dummy [.NUM 1, .NUM 2]) with
+  | (d, _) => expectedNames d) == expectedNames (diagnose (dummy [.NUM 1, .NUM 2]))
+#guard match errorMessage (dummy [.NUM 1, .NUM 2]) with
+  | some msg => containsStr msg "expected one of: PLUS, TIMES, DIV, end of input"
+      && !containsStr msg "RPAR"
+  | none => false
+
 /-! ### terminalName -/
 
 #guard terminalName 5 == "NUM"
@@ -103,5 +126,40 @@ private def spannedBad : List (Positioned Tok) :=
 #guard match errorMessage spannedBad "1 1" with
   | some msg => containsStr msg "1:3" && containsStr msg "unexpected NUM"
   | none => false
+
+-- Without the source, the location is the token index, also for a token with a span.
+#guard match errorMessage spannedBad with
+  | some msg => msg.startsWith "token 1: unexpected NUM"
+  | none => false
+#guard match errorMessage (dummy [.NUM 1, .NUM 2]) with
+  | some msg => msg.startsWith "token 1: unexpected NUM"
+  | none => false
+
+/-! ### `diagnose` returns the start symbol's value -/
+
+#guard match diagnose (dummy [.NUM 1, .PLUS, .NUM 2]) with
+  | .ok v => v == 3
+  | _ => false
+#guard match diagnoseSpanned (dummy [.NUM 1, .PLUS, .NUM 2]) with
+  | (.ok v, none) => v == 3
+  | _ => false
+
+/-! ### `diagnoseStr` lexes a string and diagnoses it -/
+
+#guard match diagnoseStr "1 + 2" with
+  | .ok (.ok v) => v == 3
+  | _ => false
+
+-- A syntax error gives the same expected list as `diagnose` on the tokens.
+#guard match diagnoseStr "1 2", CalcLexer.tokenize "1 2" with
+  | .ok (.error e), .ok ts => match diagnose ts with
+    | .error e' => e.expected == e'.expected && e.lookahead == e'.lookahead
+    | _ => false
+  | _, _ => false
+
+-- A lex error is the outer `Except` and `format` locates it.
+#guard match diagnoseStr "1 + ?" with
+  | .error e => e.format "1 + ?" == "1:5: lex error: unexpected character '?'"
+  | _ => false
 
 #eval IO.println "All error-message tests passed."

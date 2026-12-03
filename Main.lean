@@ -139,26 +139,38 @@ private def fail (msg : String) : IO UInt32 := do
   IO.eprintln s!"error: {msg}"
   return 1
 
-private def conflictExitCode (ligPath : String) (tables : Tables) : IO UInt32 := do
-  unless tables.conflicts.isEmpty do
-    IO.eprintln s!"warning: [{ligPath}] {tables.conflicts.length} Pager LR(1) conflict(s):"
-    for conflict in tables.conflicts do
-      IO.eprintln s!"    {conflict}"
-  return if tables.conflicts.isEmpty then 0 else 2
+/-- `file:line:col` for a span of the `.lig`, or `file` for the placeholder span. -/
+private def placeSpan (ligPath input : String) (sp : Span) : String :=
+  if sp.startPos.byteIdx == 0 && sp.endPos.byteIdx == 0 then ligPath
+  else
+    let (line, col) := byteToLineCol input sp.startPos.byteIdx
+    s!"{ligPath}:{line + 1}:{col + 1}"
 
-/-- Format a `.lig` parse error as `file:line:col: message` when the scanner
-    embedded a byte offset (`… at byte N`), dropping that suffix. Otherwise the
+/-- Report the LR(1) conflicts, one warning per conflict at the `.lig` position of the
+    production that the written tables do not use, and return the exit code. -/
+private def conflictExitCode (ligPath input : String) (surface : Surface) (prepared : PreparedGrammar) :
+    IO UInt32 := do
+  let conflicts := prepared.tables.conflicts
+  unless conflicts.isEmpty do
+    IO.eprintln s!"warning: {ligPath}: {conflicts.length} LR(1) conflict(s). The written tables keep the shift of a shift/reduce conflict and the first production of a reduce/reduce conflict, and the specification module (`<Base>Verified`) does not build, because `completenessValidation` fails, until every conflict is removed:"
+    for conflict in conflicts do
+      let (sp, msg) := Emit.conflictReport surface prepared conflict
+      IO.eprintln s!"warning: {placeSpan ligPath input sp}: {msg}"
+  return if conflicts.isEmpty then 0 else 2
+
+/-- Format a `.lig` error as `file:line:col: <kind>: message` when the message
+    embeds a byte offset (`… at byte N`), dropping that suffix. Otherwise the
     message is only prefixed with the file name. Lines and columns start at 1. -/
-private def locateParseError (ligPath input msg : String) : String :=
+private def locateParseError (ligPath input msg : String) (kind : String := "parse error") : String :=
   match extractByteOffset msg with
-  | none => s!"{ligPath}: parse error: {msg}"
+  | none => s!"{ligPath}: {kind}: {msg}"
   | some off =>
       let (line, col) := byteToLineCol input off
       let suffix := s!" at byte {off}"
       let msg := if msg.endsWith suffix then (msg.dropEnd suffix.length).toString else msg
-      s!"{ligPath}:{line + 1}:{col + 1}: parse error: {msg}"
+      s!"{ligPath}:{line + 1}:{col + 1}: {kind}: {msg}"
 
-private def prepareFile (ligPath : String) : IO (Except String (Surface × PreparedGrammar)) := do
+private def prepareFile (ligPath : String) : IO (Except String (String × Surface × PreparedGrammar)) := do
   unless ← System.FilePath.pathExists ligPath do
     return .error s!"cannot read `{ligPath}`: no such file"
   if ← System.FilePath.isDir ligPath then
@@ -167,18 +179,24 @@ private def prepareFile (ligPath : String) : IO (Except String (Surface × Prepa
   match parseLig input with
   | .error error => return .error (locateParseError ligPath input error)
   | .ok surface0 =>
+    -- The path written into the generated modules is relative to the working
+    -- directory when the `.lig` is under it, so that the output does not depend on
+    -- where the checkout lives.
+    let shownPath ← if (System.FilePath.mk ligPath).isAbsolute then do
+        let real := (← IO.FS.realPath ligPath).toString
+        let cwd := (← IO.FS.realPath (← IO.currentDir)).toString
+        pure (if real.startsWith (cwd ++ "/") then (real.drop (cwd.length + 1)).toString else ligPath)
+      else pure ligPath
+    let surface0 := { surface0 with origin := some ⟨shownPath, input⟩ }
     match Frontend.Macros.expandMacros surface0 with
-    | .error error => return .error s!"{ligPath}: macro expansion error: {error}"
+    | .error error => return .error (locateParseError ligPath input error "macro expansion error")
     | .ok surface =>
       -- The checks that the language server runs. Errors stop the generation, and
       -- warnings are printed.
       let ds := semanticDiagnostics surface
       let place (d : LigDiagnostic) : String :=
         -- A diagnostic without a span (start and end both 0) has no position.
-        if d.startByte == 0 && d.endByte == 0 then ligPath
-        else
-          let (line, col) := byteToLineCol input d.startByte
-          s!"{ligPath}:{line + 1}:{col + 1}"
+        placeSpan ligPath input ⟨⟨d.startByte⟩, ⟨d.endByte⟩⟩
       for d in ds do
         if d.severity == .warning then
           IO.eprintln s!"warning: {place d}: {d.message}"
@@ -187,7 +205,7 @@ private def prepareFile (ligPath : String) : IO (Except String (Surface × Prepa
         return .error ("\nerror: ".intercalate (errors.toList.map fun d => s!"{place d}: {d.message}"))
       match prepareGrammar surface with
       | .error error => return .error s!"{ligPath}: {error}"
-      | .ok prepared => return .ok (surface, prepared)
+      | .ok prepared => return .ok (input, surface, prepared)
 
 /-- Write a generated file, creating its directory, and report it. -/
 private def writeOutput (path : String) (contents : String) (what : String) : IO Unit := do
@@ -195,6 +213,26 @@ private def writeOutput (path : String) (contents : String) (what : String) : IO
     unless parent.toString.isEmpty do IO.FS.createDirAll parent
   IO.FS.writeFile path contents
   IO.println s!"wrote {path} ({what})"
+
+/-- The path with `.` and empty segments dropped and each `..` removing the segment before
+    it (a leading `..` is kept). -/
+def normalizeSegments (path : String) : String :=
+  let segs := (path.splitOn "/").foldl (init := (#[] : Array String)) fun acc seg =>
+    if seg.isEmpty || seg == "." then acc
+    else if seg == ".." then
+      match acc.back? with
+      | some last => if last == ".." then acc.push seg else acc.pop
+      | none => acc.push seg
+    else acc.push seg
+  (if path.startsWith "/" then "/" else "") ++ "/".intercalate segs.toList
+
+/-- Whether Lake finds the module `module` in the file `path`: the normalized path (no `.`
+    or `..` segments) ends in the module name as a path (`J.JsonParser` is read from
+    `J/JsonParser.lean`) at a `/` boundary. -/
+def layoutMismatch (path module : String) : Bool :=
+  let path := normalizeSegments path
+  let modPath := module.replace "." "/" ++ ".lean"
+  !(path == modPath || path.endsWith ("/" ++ modPath))
 
 /-- What a generation run was asked to do. -/
 structure GenConfig where
@@ -216,7 +254,18 @@ def generate (cfg : GenConfig) : IO UInt32 := do
   let ligPath := cfg.ligPath
   match ← prepareFile ligPath with
   | .error error => fail error
-  | .ok (surface, prepared) =>
+  | .ok (input, surface, prepared) =>
+    -- Lean modules whose path does not end in their module name, as (path, module).
+    let misplaced ← IO.mkRef (#[] : Array (String × String))
+    let total ← IO.mkRef (0 : Nat)
+    let cwd := (← IO.currentDir).toString
+    let writeModule (path modName source : String) : IO Unit := do
+      total.modify (· + 1)
+      -- A relative path is resolved against the current directory, so running inside the
+      -- module directory (`cd MyP && leanparsergenerator g.lig`) is not a mismatch.
+      let full := if (System.FilePath.mk path).isAbsolute then path else s!"{cwd}/{path}"
+      if layoutMismatch full modName then misplaced.modify (·.push (path, modName))
+      writeOutput path source s!"module {modName}"
     let wants (k : OutputKind) : Bool := cfg.only.isEmpty || cfg.only.contains k
     let dir := asDirPrefix (cfg.outDir.getD (dirOfPath ligPath))
     let base := baseOfLig ligPath
@@ -252,16 +301,16 @@ def generate (cfg : GenConfig) : IO UInt32 := do
             match Emit.generateLexerFrom surface lexerModule with
             | .error e => return ← fail s!"{ligPath}: lexer generation failed: {e}"
             | .ok lexSource =>
-                writeOutput (dir ++ lexerModule ++ ".lean") lexSource s!"module {qualify prefix_ lexerModule}"
+                writeModule (dir ++ lexerModule ++ ".lean") (qualify prefix_ lexerModule) lexSource
           if wants .verified then
-            writeOutput (dir ++ verifiedModule ++ ".lean") verifiedSource s!"module {qualify prefix_ verifiedModule}"
+            writeModule (dir ++ verifiedModule ++ ".lean") (qualify prefix_ verifiedModule) verifiedSource
           if wants .parser then
-            writeOutput (dir ++ executableModule ++ ".lean") executableSource s!"module {qualify prefix_ executableModule}"
+            writeModule (dir ++ executableModule ++ ".lean") (qualify prefix_ executableModule) executableSource
     else if genLexer && wants .lexer then
       match Emit.generateLexerFrom surface lexerModule with
       | .error e => return ← fail s!"{ligPath}: lexer generation failed: {e}"
       | .ok lexSource =>
-          writeOutput (dir ++ lexerModule ++ ".lean") lexSource s!"module {qualify prefix_ lexerModule}"
+          writeModule (dir ++ lexerModule ++ ".lean") (qualify prefix_ lexerModule) lexSource
     -- Rust.
     if wants .rust then
       if let some rp := rustPath then
@@ -276,7 +325,7 @@ def generate (cfg : GenConfig) : IO UInt32 := do
         match Emit.generateRoundtripFrom surface lexerImport lexerModule rtModule with
         | .error e => return ← fail s!"{ligPath}: roundtrip generation failed: {e}"
         | .ok rtSource =>
-            writeOutput (dir ++ rtModule ++ ".lean") rtSource s!"module {qualify prefix_ rtModule}"
+            writeModule (dir ++ rtModule ++ ".lean") (qualify prefix_ rtModule) rtSource
       -- The handwritten `<Base>Unparse` module defines `unparse`; a generated lexer
       -- is needed only for `%option roundtrip_format`.
       if surface.options.roundtripParser.isSome then
@@ -286,8 +335,12 @@ def generate (cfg : GenConfig) : IO UInt32 := do
                 executableImport executableModule unparseImport prtModule with
         | .error e => return ← fail s!"{ligPath}: parser roundtrip generation failed: {e}"
         | .ok prtSource =>
-            writeOutput (dir ++ prtModule ++ ".lean") prtSource s!"module {qualify prefix_ prtModule}"
-    conflictExitCode ligPath prepared.tables
+            writeModule (dir ++ prtModule ++ ".lean") (qualify prefix_ prtModule) prtSource
+    if let some (path, modName) := (← misplaced.get)[0]? then
+      let others := (← total.get) - 1
+      let also := if others == 0 then "" else s!" The other {others} Lean file(s) of this run are in the same directory, so the same applies to them."
+      IO.eprintln s!"warning: {path} holds the module `{modName}`, but Lake reads `{modName}` from `{modName.replace "." "/"}.lean` under the package's source root.{also} Lake will not find the module until the file is at that path. To fix this, move the file, or change `--out-dir` or the module prefix (`--module-prefix`, `%option module_prefix`) so that the output directory ends in the prefix as a path. Ignore this warning when the source root is not the directory this path suggests, for example when the package sets `srcDir` or `roots`, or when the files are copied elsewhere later."
+    conflictExitCode ligPath input surface prepared
 
 /-- Print an inspectable view built from the same augmented grammar data emitted
     into the dependent specification module. The generated module's
@@ -295,22 +348,22 @@ def generate (cfg : GenConfig) : IO UInt32 := do
 def printGrammarView (format : GrammarViewFormat) (ligPath : String) : IO UInt32 := do
   match ← prepareFile ligPath with
   | .error error => fail error
-  | .ok (surface, prepared) =>
+  | .ok (input, surface, prepared) =>
       let view := buildVerifiedGrammarView surface prepared.augmented prepared.augProd
       let rendered := match format with
         | .bnf => view.renderBNF
         | .markdown => view.renderMarkdown
       IO.println rendered
-      conflictExitCode ligPath prepared.tables
+      conflictExitCode ligPath input surface prepared
 
 /-- Print the parser states that can reject a token, as a Menhir `.messages`-style template
     to fill with per-state messages for `errorMessage` (docs/ERROR_MESSAGES.md). -/
 def listErrors (ligPath : String) : IO UInt32 := do
   match ← prepareFile ligPath with
   | .error error => fail error
-  | .ok (surface, prepared) =>
+  | .ok (input, surface, prepared) =>
       IO.println (Emit.renderErrorList surface prepared)
-      conflictExitCode ligPath prepared.tables
+      conflictExitCode ligPath input surface prepared
 
 /-- Report which semantic actions the Rust backend could emit (docs/RUST_PARSER.md). The
     resolver imports the header's modules, so run this under `lake env` with those
@@ -318,7 +371,7 @@ def listErrors (ligPath : String) : IO UInt32 := do
 def rustReport (verbose : Bool) (ligPath : String) : IO UInt32 := do
   match ← prepareFile ligPath with
   | .error error => fail error
-  | .ok (surface, _) =>
+  | .ok (_, surface, _) =>
       let mods := Emit.Rust.headerImports surface.header
       let (res, note) ← match ← Emit.Rust.Resolver.ofImports mods with
         | .ok r => pure (r, s!"environment of {mods}")

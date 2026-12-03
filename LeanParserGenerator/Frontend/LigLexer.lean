@@ -126,14 +126,20 @@ def captureBalanced (c : Cursor) (o cl : Char) : Except String (String × Cursor
     let interiorStart := afterOpen.pos
     let mut cur := afterOpen
     let mut depth := 1
+    let mut prev := o
     while !cur.atEnd && depth > 0 do
       let ch := cur.peek
-      if ch == o then depth := depth + 1; cur := cur.next
-      else if ch == cl then
-        depth := depth - 1
-        if depth == 0 then break else cur := cur.next
-      else cur := cur.next
-    if depth != 0 then return .error s!"unterminated '{o}…{cl}' block"
+      match (if o == '{' then cur.skipActionAtom prev else none) with
+      | some c' => prev := ' '; cur := c'
+      | none =>
+        prev := ch
+        if ch == o then depth := depth + 1; cur := cur.next
+        else if ch == cl then
+          depth := depth - 1
+          if depth == 0 then break else cur := cur.next
+        else cur := cur.next
+    if depth != 0 then
+      return .error s!"unterminated '{o}…{cl}' block: the '{o}' here has no matching '{cl}' at byte {c.pos.byteIdx}"
     let interior := interiorStart.extract c.input cur.pos
     return .ok (interior, cur.next)
 
@@ -153,7 +159,7 @@ def scanSymbol (c : Cursor) : Except String (String × Cursor) := Id.run do
     let mut depth := 0
     let mut out := nm
     repeat
-      if cur.atEnd then return .error "unterminated `(` in parameterized symbol"
+      if cur.atEnd then return .error s!"unterminated `(` after `{nm}`: add the closing `)` at byte {c1.pos.byteIdx}"
       let ch := cur.peek
       out := out.push ch
       if ch == '(' then depth := depth + 1
@@ -168,7 +174,7 @@ def scanSymbol (c : Cursor) : Except String (String × Cursor) := Id.run do
     picks the right capture for the next chunk (directive keyword and its block,
     the rest-of-line type after `::`, an action body, or a symbol). -/
 partial def tokenize (input : String) : Except String (List LigTok) := do
-  let mut cur : Cursor := { input := input, pos := ⟨0⟩ }
+  let mut cur : Cursor := { input := input, pos := Cursor.start input }
   let mut toks : Array LigTok := #[]
   let mut phase : Phase := .directives
   repeat
@@ -178,7 +184,7 @@ partial def tokenize (input : String) : Except String (List LigTok) := do
     if phase == .afterDColon then
       -- rest-of-line type
       let (line, c1) := takeWhile cur (· != '\n')
-      toks := toks.push (.TYPELINE line.trimAscii.toString)
+      toks := toks.push (.TYPELINE (stripLineComment line).trimAscii.toString)
       cur := c1
       phase := .rules
     else if ch == '%' then
@@ -204,7 +210,7 @@ partial def tokenize (input : String) : Except String (List LigTok) := do
         | "eof" => toks := toks.push .KW_EOF; cur := c1
         | "start" => toks := toks.push .KW_START; cur := c1
         | "option" => toks := toks.push .KW_OPTION; cur := c1
-        | other => throw s!"unknown directive `%{other}`"
+        | other => throw (unknownDirectiveMessage other ++ s!" at byte {cur.pos.byteIdx}")
     else if ch == ':' && cur.next.peek == ':' then
       toks := toks.push .DCOLON; cur := cur.next.next; phase := .afterDColon
     else if ch == '|' then
@@ -213,8 +219,12 @@ partial def tokenize (input : String) : Except String (List LigTok) := do
       toks := toks.push .EQ; cur := cur.next
     else if ch == '<' then
       match captureBalanced cur '<' '>' with
-      | .error e => throw e
-      | .ok (interior, c1) => toks := toks.push (.TYVAL interior.trimAscii.toString); cur := c1
+      | .error _ =>
+        throw s!"the `<` of this `%token` has no matching `>` on its line at byte {cur.pos.byteIdx}"
+      | .ok (interior, c1) =>
+        if interior.contains '\n' then
+          throw s!"the `<` of this `%token` has no matching `>` on its line at byte {cur.pos.byteIdx}"
+        toks := toks.push (.TYVAL interior.trimAscii.toString); cur := c1
     else if ch == '{' then
       match captureBalanced cur '{' '}' with
       | .error e => throw e
@@ -294,7 +304,15 @@ def assembleSurface (directives : Array Directive) (rules : Array Rule) :
   let mut tokenType := "Tok"
   let mut lexer : Option LexerSpec := none
   let mut options : Options := {}
+  let mut seenOnce : Array String := #[]
   for d in directives do
+    let kw? : Option String := match d with
+      | .header _ => some "header" | .lexerHeader _ => some "lexerheader"
+      | .tokenType _ => some "tokentype" | .eof _ => some "eof" | .start _ => some "start"
+      | .lexer _ => some "lexer" | _ => none
+    if let some kw := kw? then
+      if seenOnce.contains kw then throw (repeatedDirectiveMessage kw 0)
+      seenOnce := seenOnce.push kw
     match d with
     | .header h => header := h
     | .lexerHeader h => lexerHeader := h
@@ -311,11 +329,16 @@ def assembleSurface (directives : Array Directive) (rules : Array Rule) :
       match (scanLexerBlockBody Span.dummy).run innerCur |>.1 with
       | .error e => throw s!"in %lexer block: {e}"
       | .ok spec => lexer := some spec
-  let some eofName := eof | throw "missing `%eof` directive"
-  let some startName := start | throw "missing `%start` directive"
+  let some eofName := eof | throw "missing `%eof` directive: add a line such as `%eof EOF`, with `EOF` declared by a `%token EOF` line"
+  let some startName := start | throw "missing `%start` directive: add a line such as `%start expr`, with a rule `expr :: T` after `%%`"
   unless tokens.any (·.name == eofName) do
     throw s!"`%eof {eofName}` names a terminal that was not declared with `%token`"
   if rules.isEmpty then throw "no grammar rules found after `%%`"
+  -- The checks of `parseLig` on the text of a type.
+  if let some t := tokens.find? (fun t => t.hasVal && t.ty.isEmpty) then
+    throw s!"`%token <>` needs a payload type between `<` and `>`; write `%token {t.name}` for a token without a value"
+  if let some r := rules.find? (·.ty.isEmpty) then
+    throw s!"rule `{r.lhs}` needs a result type after `::`, as in `{r.lhs} :: Nat` (`Unit` for a rule without a value)"
   return { header := header, lexerHeader := lexerHeader, tokenType := tokenType,
            tokens := tokens, eof := eofName, start := startName, rules := rules,
            lexer := lexer, options := options }

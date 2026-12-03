@@ -427,7 +427,7 @@ For a lexer with one mode whose rules all `stay`:
   positions `a ≤ b` of `s` (`Lexer.SpanIn`) that satisfy `SpanFacts`: for a nonempty word,
   `a` is the start of the lexeme of its first token and `b` the end of the lexeme of its
   last token; for an empty word, `a = b = pe`, the end of the token before the node);
-- with a valueless `%eof` token, the tree covers the tokens: `word_eq_of_lexes s ts h tree rest hs` (if `L.Lexes s ts` and
+- with a valueless `%eof` token that the `eof` rule of the `%lexer` block emits, the tree covers the tokens: `word_eq_of_lexes s ts h tree rest hs` (if `L.Lexes s ts` and
   `toStream ts = appList word rest` for a start tree over `word`, then `word = ts`) and
   `parseStr_sound_exact s k p accepted` (an accepted `s` has `L.tokenize s = .ok ts`,
   `L.Lexes s ts` and a tree over exactly `ts` with value `p`). They use the lexer module's
@@ -584,12 +584,15 @@ factor :: Int
   `%option parseStr` adds the stream engines (§13). Options affect only how the modules are emitted and which
   ones, never the grammar the proofs are about; an unknown name is rejected.
 - `name=symbol` binds an RHS value for the Lean semantic action.
+- `--` starts a line comment and `/- … -/` is a block comment, outside actions and
+  `%header`/`%lexerheader` blocks. `%header`, `%lexerheader`, `%tokentype`, `%eof`,
+  `%start` and `%lexer` may appear once each; `%token` and `%option` may repeat.
 - Rule and token constructors must agree with the declarations.
 - An optional `%lexer { … }` block defines a tokenizer, so one CLI invocation
   generates the parser and the lexer together (LALRPOP-style). It carries
   `let name = <lexre>` definitions and `| <lexre> [as x] => { <action> } | skip`
-  rules (with `enter`/`↓`, `leave`/`↱` mode transitions and an optional
-  `eof => { … }`), where `<lexre>` is the regex sub-syntax parsed by
+  rules (with `enter`/`↓`, `leave`/`↱` mode transitions, `rule <name> { … }` mode
+  blocks, and an optional `eof => { … }`; see `docs/LEXER.md` "Modes"), where `<lexre>` is the regex sub-syntax parsed by
   `Frontend/File.lean` into `Lexer.Regex`
   (`"str"`, `'c'`, `_`, `ε`, `[ … ]`/`[^ … ]`, `*`, `+`, `?`, concatenation,
   `|`, grouping, and `let`-name references). Actions are captured verbatim like
@@ -620,7 +623,8 @@ The built-ins are `list(X)`, `nonempty_list(X)`, `option(X)`,
 `separated_list_trailing(sep, X)`. Each distinct
 application becomes one auto-named nonterminal (`separated_list_COMMA_item`) with the
 usual alternatives and a result type derived from `X`'s declared type
-(`Array (…)` / `Option (…)`); `sep` is a terminal that carries no value. Repeated
+(`Array (…)` / `Option (…)`); `sep` is usually a terminal without a value; if it
+carries a value, the value is dropped. Repeated
 identical applications share one generated nonterminal.
 
 The list rules are left-recursive and push onto an `Array` (a `Vec` in Rust):
@@ -1426,7 +1430,7 @@ code points — so no code-point budget gate is needed.
   or before the next starts). `lexPos_ok_iff` carries the result to the byte lexer
   through `PosLexerAgrees`. Each single-mode `stay` lexer emits `FooLexer.tokenize_complete`,
   `FooLexer.Lexes`, `FooLexer.tokenize_iff_lexes`, `FooLexer.lexPos_iff_lexes` and
-  `FooLexer.lexes_unique`, and, with a valueless `%eof` token, `FooLexer.lexes_eof_last`
+  `FooLexer.lexes_unique`, and, with a valueless `%eof` token that the `eof` rule emits, `FooLexer.lexes_eof_last`
   (from `PosLexing.eof_last`, `modeAct_emit_of_agrees` and `noEofEmit`).
 
 ## 10. Build and validation
@@ -1906,8 +1910,8 @@ differs from `tokenize` followed by `parse` in three ways:
 
 - a syntax error before the first lex error is `.reject` (the list pipeline reports the
   lex error, since `tokenize` runs first);
-- a lex error is `.err "lex error at byte N"` (`lexMsg`) with `N` a byte offset, while
-  `tokenize`'s `LexError.pos` counts characters;
+- a lex error is `.err "lex error at byte N"` (`lexMsg`) with `N` a byte offset, which is
+  also what `tokenize`'s `LexError.pos` reports;
 - the parser never returns `.err` itself (`parser_ne_err`), so `.err` from `runStream`
   is always a lex error.
 
@@ -1924,8 +1928,8 @@ spans to a run with dummy spans.
 - `PosLexerAgrees` is `Lexer.PosLexerAgrees L.cbyte L.tokenize`:
   `∀ s, (lexPos L.cbyte s).toOption = (L.tokenize s).toOption`. It relates the byte
   scanner to the flat `String.Pos` scanner `tokenize` runs. It compares `toOption`
-  because the error payloads differ (`lexPos` reports a byte offset and
-  `char := none`, `tokenize` a character count and `char := some c`), so equality of
+  because the error payloads differ (`lexPos` reports `char := none`, `tokenize`
+  `char := some c`; the offsets are both byte offsets), so equality of
   the `Except` values would be false on inputs that fail to lex. The lexer module proves
   it as `L.posLexerAgrees`, one application of `Lexer.posLexerAgrees_of_byteValidAll`
   (`Lexer/ByteAgree.lean`) to the Boolean check `L.byteUnicodeValidated :
@@ -2359,8 +2363,8 @@ their own per-`native_decide` axioms, with no `sorry` and no new custom axioms.
 
 Syntax-error messages follow Menhir's model: the parser reports the LR state and the expected
 terminals, and a per-state message function can override the text. See
-[ERROR_MESSAGES](./ERROR_MESSAGES.md). A lexer error (`Lexer.LexError`) carries the character offset
-and the offending character.
+[ERROR_MESSAGES](./ERROR_MESSAGES.md). A lexer error (`Lexer.LexError`) carries the byte offset
+and the offending character; `e.format source` renders it as `line:col: lex error: ...`.
 
 ### 16.4 Universal lexer roundtrip
 

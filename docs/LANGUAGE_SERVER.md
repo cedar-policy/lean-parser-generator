@@ -28,12 +28,14 @@ function of the document text. It reports:
 | error | the `%eof` token used inside a production |
 | error | a binder name used twice in one alternative |
 | error | a lexer rule whose pattern matches no string |
-| warning | a `%token` declared more than once |
-| warning | a nonterminal given two different result types |
-| warning | a lexer rule that matches the empty string |
+| error | a `%token` declared more than once |
+| error | a nonterminal given two different result types |
+| error | a macro with the wrong number of arguments, an unknown macro, or an undeclared macro argument |
+| warning | a lexer rule that matches the empty string, or only the empty string |
 | warning | a lexer rule that can never win (shadowed by an earlier rule) |
-| warning | LR(1) (Pager) conflicts in the constructed automaton |
-| information | a nonterminal that is defined but never used |
+| warning | LR(1) (Pager) conflicts in the constructed automaton, at the production the tables do not use |
+| warning | a token or nonterminal that no production uses |
+| warning | `%option parseStr` or `roundtrip_lexer` without a `%lexer` block |
 
 Each diagnostic carries a precise source range: byte offsets from the `Surface`
 spans the frontend already threads through, converted to LSP line/character

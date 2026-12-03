@@ -347,7 +347,7 @@ pub enum LexErrorReason {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LexError {
-    /// Character offset, as in Lean's `LexError.pos`.
+    /// Character offset. Lean's `LexError.pos` equals `byte_pos`.
     pub pos: usize,
     /// Byte offset.
     pub byte_pos: usize,

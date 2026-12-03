@@ -7,7 +7,8 @@ corollaries.
 
 ## 1. Add the dependency
 
-For local development:
+For local development, with a clone of `cedar-policy/lean-parser-generator` next to the
+package:
 
 ```lean
 -- lakefile.lean
@@ -16,7 +17,7 @@ open Lake DSL
 
 package MyProject where
 
-require LeanParserGenerator from "../LeanParserGenerator"
+require LeanParserGenerator from "../lean-parser-generator"
 ```
 
 For a Git dependency, pin an immutable revision rather than relying on a moving
@@ -63,7 +64,12 @@ inductive Tok where
 ```
 
 Its constructor names and payload types must agree with the `.lig` `%token`
-declarations, and the EOF constructor must agree with `%eof`.
+declarations, and the EOF constructor must agree with `%eof`. Declare every
+constructor of the token type with `%token`, including those no production uses.
+Without a `%lexer` block the generator cannot know which constructors your lexer
+emits, so it gives no warning for a declared token that no production refers to.
+A symbol in a production that is neither a declared token nor a nonterminal is still
+an error.
 
 ## 3. Choose a lexer regime
 
@@ -112,7 +118,9 @@ atom :: Expr
 
 `%header` is copied into every generated module (parser backends and the lexer). It
 must import every type and declaration used by token payloads, nonterminal types,
-and semantic actions. `%lexerheader { … }` (optional) is copied only into the lexer
+and semantic actions. Do not define types or functions in it: generated modules are Lean `module`s,
+so a declaration in `%header` is private to each of them, and the actions fail with
+`Unknown identifier`. Put them in a separate `module` file that `%header` imports. `%lexerheader { … }` (optional) is copied only into the lexer
 module — put lexer-only helpers (keyword folding, string stripping) there. The
 `%token` declarations are the single source of truth for the token type: the
 generated `ExprLexer` module defines `inductive Tok` from them. Bindings such as
@@ -150,6 +158,18 @@ lake exe leanparsergenerator \
   --module-prefix MyProject.Generated \
   grammar/Expr.lig
 ```
+
+Lake reads the module `MyProject.Generated.ExprParser` from
+`MyProject/Generated/ExprParser.lean` under the package's source root, so the output
+directory must end in the module prefix written as a path. The generator checks the
+paths it writes. When one does not end in its module name as a path (for example
+`--out-dir . --module-prefix J` writes `./ExprParser.lean` for `J.ExprParser`), it
+prints one warning to stderr that names the path Lake expects and says how many other
+files of the run are affected. The exit code stays 0. Fix it by moving the files or by
+changing `--out-dir` or the prefix. Ignore the warning when the package sets `srcDir`
+or `roots` so that the source root is not where the written path suggests (a path such
+as `src/MyProject/Generated/ExprParser.lean` already matches), or when you copy the
+files later.
 
 This writes the same three modules into `MyProject/Generated/`. Run
 `leanparsergenerator --help` for the other flags: `--only` limits the output to some
@@ -217,7 +237,7 @@ open Lake DSL
 
 package MyProject where
 
-require LeanParserGenerator from "../LeanParserGenerator"
+require LeanParserGenerator from "../lean-parser-generator"
 
 target generatedExprParser (pkg : NPackage __name__) : Unit := do
   let some generator ← findLeanExe? `leanparsergenerator
@@ -261,6 +281,8 @@ target generatedExprParser (pkg : NPackage __name__) : Unit := do
         if output.exitCode != 0 then
           error s!"parser generation failed:\n{output.stderr}"
         IO.print output.stdout
+        -- Warnings (unused tokens, dead lexer rules, ignored options) go to stderr.
+        unless output.stderr.isEmpty do IO.eprint output.stderr
 
 @[default_target]
 lean_lib MyProject where

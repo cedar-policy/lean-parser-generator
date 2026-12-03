@@ -137,18 +137,41 @@ def regexIsEmptyLang : Lexer.Regex → Bool
   | .alt a b => regexIsEmptyLang a && regexIsEmptyLang b
   | .star _ => false
 
+/-- Does the regex match at most the empty string? -/
+def regexAtMostEmpty : Lexer.Regex → Bool
+  | .never => true
+  | .epsilon => true
+  | .cls k => classIsEmpty k
+  | .cat a b => (regexAtMostEmpty a && regexAtMostEmpty b) || regexIsEmptyLang a || regexIsEmptyLang b
+  | .alt a b => regexAtMostEmpty a && regexAtMostEmpty b
+  | .star r => regexAtMostEmpty r
+
+/-- Does the regex match the empty string and nothing else? -/
+def regexOnlyEmpty (r : Lexer.Regex) : Bool :=
+  Lexer.Regex.nullable r && regexAtMostEmpty r
+
 /-- The checks on the `%lexer` block that need no DFA:
+    * a rule that enters a mode that is not defined is an error;
     * a rule whose pattern matches nothing is an error;
+    * a rule that matches only the empty string is a warning: it never has an effect;
     * a rule that matches the empty string is a warning, because the lexer never emits
       a token for an empty match (a zero-length longest match is a lexing error). -/
 def lexerRuleDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
   let some spec := s.lexer | return #[]
   let mut ds : Array LigDiagnostic := #[]
+  let modeNames := (spec.modes.map (·.name)).toList
   for mode in spec.modes do
     for r in mode.rules do
+      if let .push m := r.trans then
+        unless modeNames.contains m do
+          ds := ds.push (LigDiagnostic.ofSpan r.span .error
+            s!"this lexer rule enters the mode `{m}`, which is not defined.{didYouMean m modeNames id} The modes are {", ".intercalate modeNames}")
       if regexIsEmptyLang r.regex then
         ds := ds.push (LigDiagnostic.ofSpan r.span .error
           "this lexer rule can never match: its pattern matches no string")
+      else if regexOnlyEmpty r.regex then
+        ds := ds.push (LigDiagnostic.ofSpan r.span .warning
+          "this lexer rule matches only the empty string, so it never has an effect: the lexer never emits a token for an empty match")
       else if Lexer.Regex.nullable r.regex then
         ds := ds.push (LigDiagnostic.ofSpan r.span .warning
           "this lexer rule matches the empty string. The lexer never emits a token for an empty match, so only the non-empty strings it matches have an effect")
@@ -171,10 +194,21 @@ def deadLexerRuleDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
       if let some k := dfa.states[i].accept then
         wins := wins.set! k true
     for h : k in [0:mode.rules.size] do
-      if !wins[k]! then
-        let r := mode.rules[k]
+      let r := mode.rules[k]
+      -- A rule that matches only the empty string is reported by `lexerRuleDiagnostics`.
+      if !wins[k]! && !regexOnlyEmpty r.regex then
+        -- The first earlier rule that shadows this one on its own, if there is one.
+        let shadow? := (List.range k).find? fun j =>
+          match Lexer.DFA.build? #[regexes[j]!, r.regex] with
+          | some d2 => (List.range d2.states.size).all fun i => i == 0 || d2.states[i]!.accept != some 1
+          | none => false
+        let which := match shadow? with
+          | some j => match s.lineOf (mode.rules[j]!).span with
+            | some l => s!"the earlier rule on line {l}"
+            | none => "an earlier rule of the same mode"
+          | none => "earlier rules of the same mode"
         ds := ds.push (LigDiagnostic.ofSpan r.span .warning
-          "this lexer rule can never win: every string it matches is also matched by an earlier rule of the same mode, so the earlier rule is used. Move this rule before the earlier one")
+          s!"this lexer rule can never win: every string it matches is also matched by {which}, which is used instead. Move this rule before it")
   return ds
 
 /-! ### Semantic checks over a parsed `Surface`
@@ -192,28 +226,65 @@ def semanticDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
 
   -- Start symbol must be a rule head.
   if (s.ntIdx s.start).isNone then
-    ds := ds.push {
-      startByte := 0, endByte := 0, severity := .error,
-      message := s!"start symbol `{s.start}` is not a rule head (no `{s.start} :: …` rule)" }
+    ds := ds.push (LigDiagnostic.ofSpan s.startSpan .error
+      s!"start symbol `{s.start}` is not a rule head (no `{s.start} :: …` rule)")
 
-  -- Duplicate `%token` declarations.
+  -- Duplicate `%token` declarations. The generated token type would get two
+  -- constructors of the same name.
   let mut seenTok : Array String := #[]
   for t in s.tokens do
     if seenTok.contains t.name then
-      ds := ds.push (LigDiagnostic.ofSpan t.span .warning
+      ds := ds.push (LigDiagnostic.ofSpan t.span .error
         s!"token `{t.name}` is declared more than once")
     else
       seenTok := seenTok.push t.name
 
-  -- Conflicting result types for the same nonterminal across its rules.
+  -- A rule head that is also a token. Every reference to the name resolves to the token,
+  -- so the rules of the nonterminal are never used.
+  let mut reportedHead : Array String := #[]
+  for r in s.rules do
+    if let some t := s.tokens.find? (·.name == r.lhs) then
+      unless reportedHead.contains r.lhs do
+        reportedHead := reportedHead.push r.lhs
+        let line := match s.lineOf t.span with
+          | some l => s!" on line {l}"
+          | none => ""
+        ds := ds.push (LigDiagnostic.ofSpan r.span .error
+          s!"`{r.lhs}` is declared as a token{line} and is also a rule head; rename one of them")
+
+  -- Conflicting result types for the same nonterminal across its rules. The parser
+  -- would wrap the alternatives in different value constructors.
   let mut ntTy : Array (String × String) := #[]
   for r in s.rules do
     match ntTy.find? (·.1 == r.lhs) with
     | some (_, ty0) =>
       if ty0 != r.ty then
-        ds := ds.push (LigDiagnostic.ofSpan r.span .warning
-          s!"nonterminal `{r.lhs}` is given two result types: `{ty0}` and `{r.ty}`")
+        ds := ds.push (LigDiagnostic.ofSpan r.span .error
+          s!"nonterminal `{r.lhs}` is given two result types: `{ty0}` and `{r.ty}`. Give every rule for `{r.lhs}` the same type")
     | none => ntTy := ntTy.push (r.lhs, r.ty)
+
+  -- Options that have no effect without a `%lexer` block.
+  if s.lexer.isNone then
+    for (nm, sp) in s.optionSpans do
+      if nm == "parseStr" || nm == "roundtrip_lexer" then
+        ds := ds.push (LigDiagnostic.ofSpan sp .warning
+          s!"`%option {nm}` has no effect without a `%lexer` block, so it is ignored")
+
+  -- Two alternatives of one rule with the same symbols. The parser gets a reduce/reduce
+  -- conflict for each lookahead, which hides the cause.
+  for r in s.rules do
+    let mut seenAlts : Array String := #[]
+    for alt in r.alts do
+      let key := " ".intercalate (alt.elems.toList.map (·.sym))
+      if seenAlts.contains key then
+        let sp := match alt.elems[0]? with
+          | some e => e.span
+          | none => if alt.actionSpan == Span.dummy then r.span else alt.actionSpan
+        let shown := if key.isEmpty then "the empty alternative" else s!"`{key}`"
+        ds := ds.push (LigDiagnostic.ofSpan sp .warning
+          s!"this alternative of `{r.lhs}` repeats an earlier one with the same symbols ({shown}). Remove one of them")
+      else
+        seenAlts := seenAlts.push key
 
   -- A binder name used twice in one alternative.
   for r in s.rules do
@@ -232,25 +303,57 @@ def semanticDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
     for alt in r.alts do
       for e in alt.elems do
         if !knownSymbol s e.sym then
-          ds := ds.push (LigDiagnostic.ofSpan e.span .error
-            s!"symbol `{e.sym}` in rule `{r.lhs}` is neither a declared token nor a nonterminal")
+          let msg := match Frontend.Macros.parseApp? e.sym with
+            | some app =>
+              s!"unknown macro `{app.name}` in `{e.sym}`.{didYouMean app.name Frontend.Macros.macroNames id} The macros are {", ".intercalate Frontend.Macros.macroNames}"
+            | none =>
+              let known := (s.tokens.map (·.name)).toList ++ (s.rules.map (·.lhs)).toList
+              s!"symbol `{e.sym}` in rule `{r.lhs}` is neither a declared token nor a nonterminal.{didYouMean e.sym known id}"
+          ds := ds.push (LigDiagnostic.ofSpan e.span .error msg)
         else if e.sym == s.eof then
           ds := ds.push (LigDiagnostic.ofSpan e.span .error
             s!"the end-of-input token `{e.sym}` must not appear inside a production")
 
-  -- Nonterminals that are defined but never referenced (and are not the start
-  -- symbol) — reported as low-severity information.
+  -- Nonterminals and tokens that no production uses (the start symbol and the
+  -- `%eof` token aside). The parser never reaches such a nonterminal, and it rejects
+  -- every input that contains such a token.
   let mut used : Array String := #[]
   for r in s.rules do
     for alt in r.alts do
       for e in alt.elems do
         unless used.contains e.sym do used := used.push e.sym
+  -- When the grammar has an error, a typo in a symbol also makes its target look unused,
+  -- so these warnings are left out until the errors are fixed.
+  let hasError := ds.any (fun d => d.severity == .error)
   for r in s.rules do
-    if r.lhs != s.start && !used.contains r.lhs then
+    if !hasError && r.lhs != s.start && !used.contains r.lhs then
       -- Only report the first defining rule of the nonterminal.
       if (s.rules.find? (·.lhs == r.lhs)).map (·.span) == some r.span then
-        ds := ds.push (LigDiagnostic.ofSpan r.span .information
-          s!"nonterminal `{r.lhs}` is never used")
+        ds := ds.push (LigDiagnostic.ofSpan r.span .warning
+          s!"nonterminal `{r.lhs}` is never used: no production refers to it and it is not the start symbol, so the parser never reaches it")
+  -- Without a `%lexer` block the lexer is hand-written, so the generator cannot know
+  -- which tokens it emits and the unused-token warning is skipped.
+  let mut reportedTok : Array String := #[]
+  for t in s.tokens do
+    if s.lexer.isSome && !hasError && t.name != s.eof && !used.contains t.name && !reportedTok.contains t.name then
+      reportedTok := reportedTok.push t.name
+      ds := ds.push (LigDiagnostic.ofSpan t.span .warning
+        s!"token `{t.name}` is never used: no production refers to it, so the parser rejects every input that contains it")
+  -- With a `%lexer` block: a token that a production uses and that no lexer action
+  -- mentions. The check is textual, so the warning can be wrong when a helper function
+  -- builds the token.
+  if let some spec := s.lexer then
+    let texts := (spec.modes.toList.flatMap (fun m => m.rules.toList.filterMap (·.emit)))
+      ++ spec.eof.toList ++ [s.lexerHeader]
+    let words := texts.flatMap (fun t =>
+      (t.split (fun ch => !(Cursor.isIdentCont ch))).toList.map (·.toString))
+    let mut reportedLex : Array String := #[]
+    for t in s.tokens do
+      if !hasError && t.name != s.eof && used.contains t.name && !words.contains t.name
+          && !reportedLex.contains t.name then
+        reportedLex := reportedLex.push t.name
+        ds := ds.push (LigDiagnostic.ofSpan t.span .warning
+          s!"token `{t.name}` is used by the grammar, but no lexer action or `%lexerheader` mentions it, so the lexer never produces it and no input can match the productions that use it")
   return ds ++ lexerRuleDiagnostics s ++ deadLexerRuleDiagnostics s
 
 /-! ### Top-level entry point -/
@@ -285,9 +388,14 @@ def collectDiagnostics (input : String) : Array LigDiagnostic :=
     -- symbols, unused nonterminals, LR conflicts) run on the same grammar the
     -- generator sees. Otherwise a `list(x)` element would be falsely reported as an
     -- undefined symbol.
+    let surface0 := { surface0 with origin := some ⟨"", input⟩ }
     let surface ← match Frontend.Macros.expandMacros surface0 with
       | .error msg =>
-          return #[{ startByte := 0, endByte := 0, severity := .error, message := s!"macro expansion error: {msg}" }]
+          let off := (extractByteOffset msg).getD 0
+          let msg := match msg.splitOn " at byte " with
+            | m :: _ :: _ => m
+            | _ => msg
+          return #[{ startByte := off, endByte := off, severity := .error, message := s!"macro expansion error: {msg}" }]
       | .ok s => pure s
     let mut ds := semanticDiagnostics surface
     -- Only attempt Pager construction when symbols resolve; otherwise
@@ -299,7 +407,8 @@ def collectDiagnostics (input : String) : Array LigDiagnostic :=
         ds := ds.push { startByte := 0, endByte := 0, severity := .error, message := msg }
       | .ok prepared =>
         for conflict in prepared.tables.conflicts do
-          ds := ds.push { startByte := 0, endByte := 0, severity := .warning, message := s!"LR(1) conflict: {conflict}" }
+          let (sp, msg) := Emit.conflictReport surface prepared conflict
+          ds := ds.push (LigDiagnostic.ofSpan sp .warning s!"LR(1) conflict: {msg}")
     return ds
 
 end Frontend

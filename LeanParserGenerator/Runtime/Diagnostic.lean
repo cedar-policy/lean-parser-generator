@@ -57,9 +57,35 @@ variable {V : Type}
 
 /-- The terminals with a non-`error` action in `state`: what the parser would
     have accepted there. This is the analog of the `[ … ]` expected-token set
-    that `menhir --list-errors` records for each error state. -/
+    that `menhir --list-errors` records for each error state. It is the static
+    superset; `diagnose` keeps only the terminals `canShiftAfter` accepts for the
+    actual stack. -/
 def expectedAt (tbl : ExecTable V) (numTerminals state : Nat) : List Nat :=
   (List.range numTerminals).filter (fun t => tbl.action state t != Act.error)
+
+/-- Can the parser, in a stack whose states are `states` (top first), take a `shift` or
+    `accept` on terminal `t` after zero or more reductions? Only the states are used:
+    each reduce pops `prodRhsLen` states and pushes the `goto` state, and no semantic
+    action runs. A missing `goto` is the accept of the augmented start production.
+    `fuel` bounds the number of reductions, and running out of it counts as `true`, so
+    a terminal is never dropped by mistake. -/
+def canShiftAfter (tbl : ExecTable V) (states : List Nat) (t : Nat) : Nat → Bool
+  | 0 => true
+  | fuel + 1 =>
+    let s := states.headD tbl.startState
+    let reduceBy (p : Nat) : Bool :=
+      let rest := states.drop (tbl.prodRhsLen p)
+      match tbl.goto (rest.headD tbl.startState) (tbl.prodLhs p) with
+      | some s' => canShiftAfter tbl (s' :: rest) t fuel
+      | none => true
+    match tbl.defaultReduce s with
+    | some p => reduceBy p
+    | none =>
+      match tbl.action s t with
+      | .shift _ => true
+      | .accept => true
+      | .reduce p => reduceBy p
+      | .error => false
 
 /-- A structured syntax error, mirroring the data Menhir exposes at an error
     state via its incremental API. -/
@@ -71,7 +97,9 @@ structure ParseError where
   /-- The number of input tokens consumed before the error (0-based index of the
       offending token; equal to the input length when the error is at EOF). -/
   position : Nat
-  /-- The terminals that would have been accepted in `state`. -/
+  /-- The terminals that can follow: those with a non-`error` action in `state` that
+      lead to a shift or accept from the actual stack after the reductions they
+      trigger (`canShiftAfter`). A subset of `expectedAt tbl numTerminals state`. -/
   expected : List Nat
   deriving Repr, Inhabited, DecidableEq
 
@@ -87,6 +115,17 @@ inductive Diagnostic (V : Type) where
   | internal : String → Diagnostic V
   deriving Repr, Inhabited
 
+/-- Map the accepted value. A value that `f` rejects (`none`) becomes `.internal`. The
+    generated `diagnose` uses this to return the start symbol's value instead of the
+    engine's value type. -/
+def Diagnostic.mapOk {W : Type} (f : V → Option W) : Diagnostic V → Diagnostic W
+  | .ok v => match f v with
+    | some w => .ok w
+    | none => .internal "the parser accepted with a value that is not of the start symbol's type"
+  | .error e => .error e
+  | .timeout => .timeout
+  | .internal e => .internal e
+
 /-! ### Position-tracking runner
 
 `Runtime.Exec.run` discards the remaining input when it stops, so it cannot say
@@ -100,22 +139,31 @@ unchanged, so the classification cannot drift (see `diagnose_run_agrees`). -/
     terminal (`.inl`) outcome the relevant remaining input is exactly `step`'s
     `input` argument. -/
 def parseFixD (tbl : ExecTable V) (stk : Stack V) (input : List (Nat × V)) :
-    Nat → (Result V × List (Nat × V)) ⊕ (Stack V × List (Nat × V))
+    Nat → (Result V × List (Nat × V) × Stack V) ⊕ (Stack V × List (Nat × V))
   | 0 =>
     match step tbl stk input with
-    | .inl r => .inl (r, input)
+    | .inl r => .inl (r, input, stk)
     | .inr x => .inr x
   | logN + 1 =>
     match parseFixD tbl stk input logN with
     | .inl r => .inl r
     | .inr (stk', input') => parseFixD tbl stk' input' logN
 
-/-- Run the parser, keeping the remaining input at the point it stopped. -/
+/-- Run the parser, keeping the remaining input and the stack handed to the last
+    `step` at the point it stopped. -/
 def runD (tbl : ExecTable V) (input : List (Nat × V)) (logNSteps : Nat := 20) :
-    Result V × List (Nat × V) :=
+    Result V × List (Nat × V) × Stack V :=
   match parseFixD tbl [] input logNSteps with
-  | .inl (r, rem) => (r, rem)
-  | .inr (_, rem) => (.timeout, rem)
+  | .inl (r, rem, stk) => (r, rem, stk)
+  | .inr (stk, rem) => (.timeout, rem, stk)
+
+/-- The expected terminals at a rejection in state `s`: `expectedAt` filtered by
+    `canShiftAfter` from the stack `stk` that was handed to the rejecting step. -/
+def expectedFrom (tbl : ExecTable V) (numTerminals : Nat) (stk : Stack V) (s : Nat) :
+    List Nat :=
+  let states := stk.map (·.1)
+  let fuel := 4 * (states.length + tbl.numStates + 1)
+  (expectedAt tbl numTerminals s).filter (canShiftAfter tbl states · fuel)
 
 /-- Diagnose a parse: on rejection, compute the offending position and the set of
     expected terminals. `numTerminals` is the width of the action table (the
@@ -125,9 +173,9 @@ def diagnose (tbl : ExecTable V) (numTerminals : Nat) (input : List (Nat × V))
   let origLen := input.length
   match runD tbl input logNSteps with
   | (.ok v, _) => .ok v
-  | (.reject s t, rem) =>
+  | (.reject s t, rem, stk) =>
     .error { state := s, lookahead := t, position := origLen - rem.length,
-             expected := expectedAt tbl numTerminals s }
+             expected := expectedFrom tbl numTerminals stk s }
   | (.timeout, _) => .timeout
   | (.err e, _) => .internal e
 
@@ -155,16 +203,17 @@ def diagnoseSpanned (tbl : ExecTable V) (numTerminals : Nat) (spanOf : V → Opt
   let origLen := input.length
   match runD tbl input logNSteps with
   | (.ok v, _) => (.ok v, none)
-  | (.reject s t, rem) =>
+  | (.reject s t, rem, stk) =>
     (.error { state := s, lookahead := t, position := origLen - rem.length,
-              expected := expectedAt tbl numTerminals s },
+              expected := expectedFrom tbl numTerminals stk s },
      offendingSpan spanOf rem)
   | (.timeout, _) => (.timeout, none)
   | (.err e, _) => (.internal e, none)
 
 /-- Render a parse error as `line:col: unexpected TOKEN; expected …`, computing
     line:col from the offending token's span against the original `source`. When
-    the error is at EOF (no span), falls back to the token index. Unverified. -/
+    the error is at EOF (no span), or `source` is empty, the location is the token
+    index (`token N`). Unverified. -/
 def ParseError.formatWithSource (e : ParseError) (span : Option Span) (source : String)
     (terminalName : Nat → String)
     (stateMessage : Nat → Option String := fun _ => none) : String :=
@@ -177,7 +226,9 @@ def ParseError.formatWithSource (e : ParseError) (span : Option Span) (source : 
       else "; expected one of: " ++ ", ".intercalate expected
     let loc :=
       match span with
-      | some sp => let (line, col) := sp.lineCol source; s!"{line}:{col}"
+      | some sp =>
+        if source.isEmpty then s!"token {e.position}"
+        else let (line, col) := sp.lineCol source; s!"{line}:{col}"
       | none => s!"token {e.position}"
     s!"{loc}: unexpected {terminalName e.lookahead}{expectedStr} (in parser state {e.state})"
 

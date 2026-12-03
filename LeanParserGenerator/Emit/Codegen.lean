@@ -100,6 +100,12 @@ def ctorFor (e : TyEnv) (ty : String) : String :=
 
 end TyEnv
 
+/-- `from <path>` for the `.lig` a module is generated from, for the header comment. -/
+def generatedFrom (s : Surface) : String :=
+  match s.sourcePath? with
+  | some p => s!"from {p}"
+  | none => "from a .lig grammar"
+
 /-- Collect the distinct semantic types from a surface (nonterminal `%type`s and
     value-carrying `%token`s). `"Unit"` uses the dedicated `unit` constructor. -/
 def collectTypes (s : Surface) : TyEnv := Id.run do
@@ -132,7 +138,9 @@ def emitValueType (e : TyEnv) : EmitM (TSyntax `command) := do
     #[← `(Lean.Parser.Command.ctor| | $unitId:ident : $unitTy → $vId)]
   for (ty, i) in e.types.zipIdx do
     let cn := mkIdent (Name.mkSimple s!"v{i}")
-    let tyLeaf ← freshLeaf ty
+    -- A function type such as `Nat → Nat` must be in parentheses, or it would add a
+    -- constructor argument.
+    let tyLeaf ← freshLeaf (parenTy ty)
     ctors := ctors.push (← `(Lean.Parser.Command.ctor| | $cn:ident : $tyLeaf → $vId))
   `(command| inductive $vId where $ctors* deriving $(mkIdent `Inhabited):ident)
 
@@ -217,7 +225,7 @@ def emitSem (s : Surface) (e : TyEnv) (augProd : Nat) :
   let valPat := fun (alt : Frontend.Alt) =>
     let cells := alt.elems.map (fun elem =>
       match elem.binder with
-      | some nm => s!".{e.ctorFor (symTy s elem.sym)} {nm}"
+      | some nm => s!".{e.ctorFor (symTy s elem.sym)} {binderName nm}"
       | none => "_")
     "[" ++ joinWith ", " cells.toList ++ "]"
   let mut arms : Array (TSyntax `Lean.Parser.Term.matchAltExpr) := #[]
@@ -230,7 +238,7 @@ def emitSem (s : Surface) (e : TyEnv) (augProd : Nat) :
       let pLit := Syntax.mkNumLit (toString p)
       let spLeaf ← freshLeaf spansPat
       let patLeaf ← freshLeaf (valPat alt)
-      let bodyLeaf ← freshLeaf s!"{lets}.{lhsCtor} ({alt.action})"
+      let bodyLeaf ← freshLeaf s!"{lets}.{lhsCtor} ({s.locComment alt.actionSpan}{alt.action})"
       arms := arms.push (← `(Lean.Parser.Term.matchAltExpr| | $pLit, $spLeaf, $patLeaf => $bodyLeaf))
       p := p + 1
   let augLit := Syntax.mkNumLit (toString augProd)
@@ -442,13 +450,18 @@ def emitStack (s : Surface) (e : TyEnv) (solid : List String) : String × String
     with one arm per production compiles to a chain of comparisons, one per earlier
     arm, so the array read is cheaper at run time. It also keeps the proofs per
     production: each `fuseOK<p>` unfolds only `fuse<p>`, and Lean elaborates them in
-    parallel. The fresh tail binder `__tail` cannot collide with a grammar binder.
+    parallel. The local names `__stk`, `__tail`, `__t<k>`, `__st` and `__top` start with `__`,
+    and the goto table is read as `_root_.<ns>.gotoData`, so that grammar binders do not
+    capture them; a binder that is a Lean keyword is written `«name»` (`binderName`).
 
     Returns `(defs, dispatch, proofs)`: `dispatch` goes before `flat`, `proofs`
     after it. -/
 def emitFuse (s : Surface) (e : TyEnv) (g' : IR.Grammar) (lead : Array Bool)
-    (startState augProd : Nat) :
+    (startState augProd : Nat) (ns : String) :
     EmitM (Array (TSyntax `command) × String × String) := do
+  -- The goto table by its full name, so that a grammar binder named `gotoData` does not
+  -- capture it.
+  let gotoRef := s!"_root_.{ns}.gotoData"
   -- Span name for element `i` (original left-to-right index), matching `emitSem`.
   let spanName := fun (elem : Frontend.Elem) (i : Nat) =>
     match elem.binder with
@@ -515,9 +528,9 @@ def emitFuse (s : Surface) (e : TyEnv) (g' : IR.Grammar) (lead : Array Bool)
           lets := lets ++ s!"let {sn} : Runtime.Span := ⟨{sn}__b, {sn}__e⟩; "
           if ctor == "unit" then
             heads := heads.push s!".{cell} _ {sn}__b {sn}__e{z}"
-            lets := lets ++ s!"let {nm} : Unit := (); "
+            lets := lets ++ s!"let {binderName nm} : Unit := (); "
           else
-            heads := heads.push s!".{cell} _ {sn}__b {sn}__e{z} {nm}"
+            heads := heads.push s!".{cell} _ {sn}__b {sn}__e{z} {binderName nm}"
         | none =>
           if ctor == "unit" then
             heads := heads.push s!".{cell} _ {sn}__b {sn}__e{z}"
@@ -530,19 +543,19 @@ def emitFuse (s : Surface) (e : TyEnv) (g' : IR.Grammar) (lead : Array Bool)
         else (cellFor lhsCtor, s!"{spB} {spE} {spZ}")
       let mk :=
         if lhsCtor == "unit" then s!"(fun __st => .{lhsCell} __st {spanArgs} __tail)"
-        else s!"(fun __st => .{lhsCell} __st {spanArgs} ({alt.action}) __tail)"
-      let failv := if alt.elems.isEmpty then "(fun _ => .fail __tail)" else "(fun _ => .fail stk)"
+        else s!"(fun __st => .{lhsCell} __st {spanArgs} ({s.locComment alt.actionSpan}{alt.action}) __tail)"
+      let failv := if alt.elems.isEmpty then "(fun _ => .fail __tail)" else "(fun _ => .fail __stk)"
       let push :=
         lets ++
-        s!"Runtime.Exec.pushGotoWith gotoData {numN} {lhs} (Stk.top {startState} __tail) " ++
+        s!"Runtime.Exec.pushGotoWith {gotoRef} {numN} {lhs} (Stk.top {startState} __tail) " ++
         s!"{mk} {failv}"
       -- An empty right-hand side reads the top state and the end of the top cell with one
       -- match (`Stk.withTop`).
       let pushEps :=
         s!"Stk.withTop {startState} __tail (fun __top __e => {lets}" ++
-        s!"Runtime.Exec.pushGotoWith gotoData {numN} {lhs} __top {mk} {failv})"
+        s!"Runtime.Exec.pushGotoWith {gotoRef} {numN} {lhs} __top {mk} {failv})"
       -- One single-constructor `match` per cell, top cell first, each declining with
-      -- `.fail stk`. Level `k` matches element `n - 1 - k` and binds its tail as
+      -- `.fail __stk`. Level `k` matches element `n - 1 - k` and binds its tail as
       -- `__t<k+1>`, the innermost as `__tail`.
       let n := alt.elems.size
       let nested := Id.run do
@@ -552,14 +565,14 @@ def emitFuse (s : Surface) (e : TyEnv) (g' : IR.Grammar) (lead : Array Bool)
           let ind := String.ofList (List.replicate (4 + 2 * k) ' ')
           let tl := if k + 1 == n then "__tail" else s!"__t{k + 1}"
           let head := heads.getD (n - 1 - k) ""
-          let inner := s!"{ind}| {head} {tl} => {arms}\n{ind}| _ => .fail stk"
+          let inner := s!"{ind}| {head} {tl} => {arms}\n{ind}| _ => .fail __stk"
           arms := if k == 0 then inner else s!"(match __t{k} with\n{inner})"
         return arms
       let body :=
         if alt.elems.isEmpty then
           s!"fun __tail => {pushEps}"
         else
-          s!"fun stk => match stk with\n{nested}"
+          s!"fun __stk => match __stk with\n{nested}"
       let name := s!"fuse{p}"
       let sigLeaf ← freshLeaf "Stk → Stk"
       let bodyLeaf ← freshLeaf body
@@ -777,27 +790,44 @@ def emitTable (g' : IR.Grammar) (tables : Tables) (startState : Nat)
     runs at `VP := Runtime.NodeSpan × V`, so `diagnoseSpanned` projects each token's span
     with `fun ((sp, _), _) => some sp`, and `errorMessage` renders `line:col` when given the
     source string. `augNumT` is the augmented terminal count (action-table width);
-    `eofIdx` is the end-of-input terminal index. -/
-def emitDiagnostics (s : Surface) (augNumT eofIdx : Nat) : String :=
+    `eofIdx` is the end-of-input terminal index. With a `%lexer` block (`lexerNs` is the
+    lexer module's namespace), `diagnoseStr` lexes a string with `tokenize` and diagnoses it. -/
+def emitDiagnostics (s : Surface) (augNumT eofIdx : Nat) (startTy startCtor : String)
+    (singleCtor : Bool) (lexerNs : Option String := none) : String :=
+  -- The start symbol's value in an accepted engine value. With one value constructor a
+  -- second arm would be redundant.
+  let startOf :=
+    if singleCtor then s!"(fun (_, .{startCtor} r) => some r)"
+    else s!"(fun | (_, .{startCtor} r) => some r | _ => none)"
   let nameArms := String.intercalate "\n" <|
     (List.range s.tokens.size).map (fun i =>
       s!"  | {i} => \"{(s.tokens[i]!).name}\"") ++
     [s!"  | {eofIdx} => \"end of input\"",
      "  | n => s!\"terminal {n}\""]
+  let diagnoseStr := match lexerNs with
+    | some l => "\n\n" ++ lines [
+        "/-- Lex `input` with the generated lexer, then diagnose the tokens. A lex error is the",
+        "    outer `Except`; `LexError.format input` renders it with `line:col`. -/",
+        "def diagnoseStr (input : String) (logNSteps : Nat := 20) :",
+        s!"    Except Lexer.LexError (Runtime.Exec.Diagnostic {parenTy startTy}) :=",
+        s!"  ({l}.tokenize input).map (diagnose · logNSteps)" ]
+    | none => ""
   lines [
     "/-- The readable name of a terminal index (EOF is \"end of input\"). -/",
     "def terminalName : Nat → String",
     nameArms,
     "",
-    "/-- Diagnose a parse: on rejection, the offending token index and expected set. -/",
+    "/-- Diagnose a parse: the start symbol's value, or on rejection the offending token",
+    "    index and the expected terminals. -/",
     s!"def diagnose (input : List (Runtime.Positioned {s.tokenType})) (logNSteps : Nat := 20) :",
-    "    Runtime.Exec.Diagnostic VP :=",
-    s!"  Runtime.Exec.diagnose table {augNumT} (input.map decode) logNSteps",
+    s!"    Runtime.Exec.Diagnostic {parenTy startTy} :=",
+    s!"  (Runtime.Exec.diagnose table {augNumT} (input.map decode) logNSteps).mapOk {startOf}",
     "",
     "/-- Diagnose, also recovering the offending token's source span for line:col. -/",
     s!"def diagnoseSpanned (input : List (Runtime.Positioned {s.tokenType})) (logNSteps : Nat := 20) :",
-    "    Runtime.Exec.Diagnostic VP × Option Runtime.Span :=",
-    s!"  Runtime.Exec.diagnoseSpanned table {augNumT} (fun ((sp, _), _) => some sp) (input.map decode) logNSteps",
+    s!"    Runtime.Exec.Diagnostic {parenTy startTy} × Option Runtime.Span :=",
+    s!"  let (d, sp) := Runtime.Exec.diagnoseSpanned table {augNumT} (fun ((sp, _), _) => some sp) (input.map decode) logNSteps",
+    s!"  (d.mapOk {startOf}, sp)",
     "",
     "/-- A human-readable syntax-error message, or `none` when the input parses.",
     "    Pass `source` to render `line:col`; `messages` overrides per-state text. -/",
@@ -805,7 +835,7 @@ def emitDiagnostics (s : Surface) (augNumT eofIdx : Nat) : String :=
     "    (messages : Nat → Option String := fun _ => none) (logNSteps : Nat := 20) : Option String :=",
     "  match diagnoseSpanned input logNSteps with",
     "  | (.error e, span) => some (e.formatWithSource span source terminalName messages)",
-    "  | _ => none" ]
+    "  | _ => none" ] ++ diagnoseStr
 
 /-- Shared untrusted construction result consumed by both emitters. -/
 structure PreparedGrammar where
@@ -822,6 +852,45 @@ def prepareGrammar (s : Surface) : Except String PreparedGrammar := do
   let (augmented, augProd, collection, tables) := Construct.pager source
   return { source, augmented, augProd, collection, tables }
 
+/-- An LR item `A ::= α . β` of the augmented grammar, with symbol names. -/
+def renderItem (g : IR.Grammar) (prod dot : Nat) : String :=
+  match g.prods[prod]? with
+  | none => s!"production {prod}"
+  | some p =>
+    let names := p.rhs.map g.symName
+    let parts := names.take dot ++ ["."] ++ names.drop dot
+    s!"{g.symName (.nonterm p.lhs)} ::= {" ".intercalate parts}"
+
+/-- The span of production `p` in the `.lig`: its first element, or its action when the
+    right-hand side is empty. Productions are the alternatives in source order. -/
+def prodSpan (s : Surface) (p : Nat) : Span :=
+  match (s.rules.toList.flatMap (·.alts.toList))[p]? with
+  | some alt => match alt.elems[0]? with
+    | some e => e.span
+    | none => alt.actionSpan
+  | none => Span.dummy
+
+/-- A conflict with terminal and production names and the items involved, and the
+    `.lig` span of the production that the written table does not use. -/
+def conflictReport (s : Surface) (prepared : PreparedGrammar) (c : Construct.Conflict) :
+    Span × String :=
+  let g := prepared.augmented
+  let termName :=
+    if c.term == prepared.source.numTerminals then "end of input"
+    else (s.tokens[c.term]?.map (·.name)).getD s!"terminal {c.term}"
+  let completed (p : Nat) : String :=
+    renderItem g p ((g.prods[p]?.map (·.rhs.length)).getD 0)
+  match c.kind with
+  | .shiftReduce p =>
+    let items := prepared.collection.lr1Items.getD c.state []
+    let shifts := items.filter (fun it => Construct.Item.next g ⟨it.prod, it.dot⟩ == some (.term c.term))
+      |>.map (fun it => renderItem g it.prod it.dot) |>.eraseDups
+    (prodSpan s p,
+      s!"shift/reduce conflict on {termName} in state {c.state}: shift ({"; ".intercalate shifts}) or reduce ({completed p}). The tables keep the shift")
+  | .reduceReduce kept dropped =>
+    (prodSpan s dropped,
+      s!"reduce/reduce conflict on {termName} in state {c.state}: reduce ({completed kept}) or reduce ({completed dropped}). The tables keep the first{if completed kept == completed dropped then ". The two productions are identical: one alternative of the rule is written twice" else ""}")
+
 /-- The `%option parseStr` entry points `runStream`/`parseStr` over the lexer namespace `l`,
     and their theorems relating them to `runSrc`, `run`, `parse` and `Exec.run`. -/
 def emitStreamEntry (tokenType startTy startCtor l : String) : String :=
@@ -832,7 +901,7 @@ def emitStreamEntry (tokenType startTy startCtor l : String) : String :=
     "def runStream (input : String) (logNSteps : Nat := 20) : Runtime.Exec.Result VP :=",
     s!"  Lexer.runStreamFast {args} input (2 ^ logNSteps)",
     "",
-    s!"def parseStr (input : String) (logNSteps : Nat := 20) : Option {startTy} :=",
+    s!"def parseStr (input : String) (logNSteps : Nat := 20) : Option {parenTy startTy} :=",
     "  match runStream input logNSteps with",
     s!"  | .ok (_, .{startCtor} r) => some r",
     "  | _ => none",
@@ -910,7 +979,7 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
     let decodeCmds ← emitDecoder s e g.numTerminals
     let semCmds ← emitSem s e augProd
     let lead := Construct.leadNonempty g'
-    let (fuseCmds, fuseDispatch, fuseProofs) ← emitFuse s e g' lead startState augProd
+    let (fuseCmds, fuseDispatch, fuseProofs) ← emitFuse s e g' lead startState augProd moduleName
     let (stackDefs, stackLawful) := emitStack s e (solidCtors s e g' lead)
     let (tablePrefix, dataStr, tableTail) ← emitTable g' tables startState s.eof s.options.compressTables
     let valueTypeStr ← Quote.renderCmd valueTypeCmd
@@ -930,7 +999,7 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
       | none => none
     let header := paras [
       s!"module",
-      s!"-- Generated by LeanParserGenerator from a .lig grammar. DO NOT EDIT.",
+      s!"-- Generated by LeanParserGenerator {generatedFrom s}. DO NOT EDIT.",
       s!"-- Module: {moduleName}. Backend: parser.",
       "public import LeanParserGenerator.Runtime.Exec",
       "public import LeanParserGenerator.Runtime.ExecFast",
@@ -939,6 +1008,9 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
       importLine ++ (if streamLexer.isSome then
         "\npublic import LeanParserGenerator.Lexer.StreamRun" else ""),
       Builder.publicizeImports s.header,
+      -- Without auto-bound implicits, an unknown name in a type (for example a missing
+      -- `open` in `%header`) is reported as an unknown identifier.
+      "set_option autoImplicit false",
       "-- Raised limits for the generated parse-table literals.\n"
         ++ "set_option maxRecDepth 1000000\n"
         ++ "set_option maxHeartbeats 40000000",
@@ -967,7 +1039,7 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
       "  Runtime.Exec.runFast (ops := stackOps) flat fuse termOf input logNSteps",
       "",
       s!"@[export {exportPrefix}_parse]",
-      s!"def parse (input : List (Runtime.Positioned {s.tokenType})) (logNSteps : Nat := 20) : Option {startTy} :=",
+      s!"def parse (input : List (Runtime.Positioned {s.tokenType})) (logNSteps : Nat := 20) : Option {parenTy startTy} :=",
       "  match run input logNSteps with",
       s!"  | .ok (_, .{startCtor} r) => some r",
       s!"  | _ => none" ]
@@ -977,7 +1049,8 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
     -- Menhir-style diagnostics over the positioned engine: terminalName / diagnose
     -- / diagnoseSpanned / errorMessage. EOF terminal index is `g.numTerminals`; the
     -- augmented action-table width is `g.numTerminals + 1`.
-    let diagnosticsStr := emitDiagnostics s (g.numTerminals + 1) g.numTerminals
+    let diagnosticsStr := emitDiagnostics s (g.numTerminals + 1) g.numTerminals startTy startCtor
+      e.types.isEmpty (lexerModule.map fun m => (m.splitOn ".").getLastD m)
     -- Order: data arrays and their `buildDense` prefix, then the `fuse<p>` (read
     -- `gotoData`) and their dispatch, then `flat`/`table`, then the `fuseOK<p>`
     -- proofs (mention `flat`).

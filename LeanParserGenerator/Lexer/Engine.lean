@@ -33,6 +33,7 @@ Eager and total (no `partial def`); the result is exposed as a `TokenStream`.
 public import LeanParserGenerator.Lexer.Regex
 public import LeanParserGenerator.Lexer.DFA
 public import LeanParserGenerator.Runtime.Buffer
+public import LeanParserGenerator.Runtime.Span
 
 
 @[expose] public section
@@ -67,14 +68,43 @@ structure Rule (Tok : Type) where
   /-- What to do with the matched text. -/
   act : String → Act Tok
 
-/-- An error describing why tokenization stopped. -/
+/-- An error describing why tokenization stopped.
+
+    Every lexer that generated code calls (`tokenize`, `tokenizeBare`, `tokenizeByte`,
+    `lexPos` and so `parseStr`) reports `pos` as a byte offset. The list-based
+    specification `Lexer.tokenize` (used in proofs and tests, not by generated code)
+    still counts characters; the two agree on ASCII input. -/
 structure LexError where
-  /-- Character offset into the input where tokenization failed. -/
+  /-- Byte offset into the input where tokenization failed. -/
   pos : Nat
   /-- The offending character, if any (`none` at end of input, e.g. an
       unterminated comment). -/
   char : Option Char
   deriving Repr, DecidableEq, BEq
+
+/-- The 1-based `(line, column)` of the error in `source`, counting characters.
+    `source` must be the string that was tokenized; `pos` is read as a byte offset, as
+    in `Runtime.Span.lineCol`. -/
+def LexError.lineCol (e : LexError) (source : String) : Nat × Nat :=
+  Runtime.lineColOf source e.pos
+
+/-- The offending character: `e.char` when present, otherwise the character of `source`
+    that starts at byte `e.pos` (the byte lexers do not record it). `none` at end of
+    input. -/
+def LexError.charAt? (e : LexError) (source : String) : Option Char :=
+  match e.char with
+  | some c => some c
+  | none =>
+      if e.pos < source.utf8ByteSize then some (String.Pos.Raw.get source ⟨e.pos⟩) else none
+
+/-- A message of the form `line:col: lex error: unexpected character 'c'` (or
+    `unexpected end of input`) for an error produced by tokenizing `source`. -/
+def LexError.format (e : LexError) (source : String) : String :=
+  let (line, col) := e.lineCol source
+  let what := match e.charAt? source with
+    | some c => s!"unexpected character '{c}'"
+    | none => "unexpected end of input"
+  s!"{line}:{col}: lex error: {what}"
 
 /-- A tokenizer: an array of modes (each an ordered rule list) and the start mode
     index. Single-mode lexers use exactly one mode. -/
