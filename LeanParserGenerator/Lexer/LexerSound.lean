@@ -122,7 +122,7 @@ theorem tokenizeFlatStrPos_sound [Inhabited Tok] (cf : CompiledFlat Tok) (fa : F
   have hbare : tokenizeFlatStr cf input = .ok (ts.map (·.val)) := by
     rw [← tokenizeFlatStrPos_val, h]; rfl
   have hspec : tokenize cf.base input = .ok (ts.map (·.val)) := by
-    rw [← tokenizeFlatStr_eq_tokenize cf (by rw [hdfa]; exact hflat) (by rw [hdfa]; exact hpos)
+    rw [← tokenizeFlatStr_ok_iff cf (by rw [hdfa]; exact hflat) (by rw [hdfa]; exact hpos)
       hstay' htext' input]
     exact hbare
   exact ⟨tokenize_sound hval cf.base hdfa hstay' hspec, hspec⟩

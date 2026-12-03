@@ -54,15 +54,6 @@ theorem encodeChars_length (t : String) : (encodeChars t.toList).length = t.utf8
   rw [← toUTF8_size_eq]
   simp
 
-theorem extract_start_utf8ByteSize (s : String) (p : s.Pos) :
-    (s.extract s.startPos p).utf8ByteSize = p.offset.byteIdx := by
-  rw [← String.size_toByteArray, String.toByteArray_extract]
-  simp only [ByteArray.size_extract, String.offset_startPos, String.Pos.Raw.byteIdx_zero]
-  have := p.isValid.le_rawEndPos
-  simp only [String.Pos.Raw.le_iff, String.byteIdx_rawEndPos] at this
-  rw [String.size_toByteArray]
-  omega
-
 /-- The UTF-8 bytes from position `p` on are the encoding of the characters from `p` on. -/
 theorem encodeChars_drop_offset (s : String) (p : s.Pos) :
     (encodeChars s.toList).drop p.offset.byteIdx = encodeChars (charsFrom p) := by
@@ -346,15 +337,15 @@ variable {Tok : Type}
 theorem lexPosAux_toOption_eq (cb : CompiledByte Tok)
     (hscan : ∀ m, ScanAgree (cb.bytes.getD m default) (cb.flat.flats.getD m default))
     (s : String) :
-    ∀ (fuel : Nat) (p : s.Pos) (cpos cpos' : Nat) (stack : List Nat)
+    ∀ (fuel : Nat) (p : s.Pos) (cpos : Nat) (stack : List Nat)
       (acc : List (Runtime.Positioned Tok)),
       (lexPosAux cb s.toUTF8 fuel p.offset.byteIdx cpos stack acc).toOption =
-        (tokenizeFlatStrPosAux cb.flat s fuel p cpos' stack acc).toOption := by
+        (tokenizeFlatStrPosAux cb.flat s fuel p stack acc).toOption := by
   intro fuel
   induction fuel with
-  | zero => intro p cpos cpos' stack acc; rfl
+  | zero => intro p cpos stack acc; rfl
   | succ fuel ih =>
-    intro p cpos cpos' stack acc
+    intro p cpos stack acc
     unfold lexPosAux tokenizeFlatStrPosAux
     by_cases hend : p = s.endPos
     · have hi : p.offset.byteIdx ≥ s.toUTF8.size := by
@@ -394,8 +385,8 @@ theorem lexPosAux_toOption_eq (cb : CompiledByte Tok)
           cases (((cb.flat.base.acts.getD (stack.headD cb.flat.base.start) #[]).getD rule
               (fun _ => {})) (bif cb.flat.needsText (stack.headD cb.flat.base.start) rule then
                 s.extract p q else "")).emit with
-          | none => exact ih q _ _ _ _
-          | some tok => exact ih q _ _ _ _
+          | none => exact ih q _ _ _
+          | some tok => exact ih q _ _ _
 
 /-- `lexPos` and the positioned flat tokenizer agree, given the per-mode scan agreements. -/
 theorem posLexerAgrees_of_scanAgree (cb : CompiledByte Tok)
@@ -404,7 +395,7 @@ theorem posLexerAgrees_of_scanAgree (cb : CompiledByte Tok)
   intro s
   unfold lexPos tokenizeFlatStrPos
   have hsz : s.toUTF8.size = s.utf8ByteSize := by simp
-  have := lexPosAux_toOption_eq cb hscan s (s.toUTF8.size + 1) s.startPos 0 0
+  have := lexPosAux_toOption_eq cb hscan s (s.toUTF8.size + 1) s.startPos 0
     [cb.flat.base.start] []
   rw [hsz] at this
   simpa using this

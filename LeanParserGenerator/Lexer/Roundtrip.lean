@@ -571,7 +571,7 @@ theorem tokenizeFlatStr_render (cf : CompiledFlat Tok) (eof : Tok)
       tokenizeFlatStr cf (render renderTok (String.singleton sepCh) ts) =
         .ok (ts ++ [eof]) := by
   intro ts hall
-  rw [tokenizeFlatStr_eq_tokenize cf hval hstartm hstay htext]
+  rw [tokenizeFlatStr_ok_iff cf hval hstartm hstay htext]
   apply tokenize_render_pred renderTok (String.singleton sepCh) cf.base eof
     (RoundtrippableTok cf.base renderTok sepCh) heof
   · intro t rest acc f pos ht hrest hfuel

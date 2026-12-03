@@ -138,10 +138,10 @@ theorem lexemeAt_eq (input : String) (i j : Nat) :
 /-- `tokenizeFlatStrPosAux` with the action read from `fa` instead of `cf.base.acts`. -/
 def tokenizeFlatStrPosAuxF [Inhabited Tok] (cf : CompiledFlat Tok) (fa : FastActs Tok)
     (input : String) :
-    Nat → input.Pos → Nat → List Nat → List (Runtime.Positioned Tok) →
+    Nat → input.Pos → List Nat → List (Runtime.Positioned Tok) →
       Except LexError (List (Runtime.Positioned Tok))
-  | 0, _, cpos, _, _ => .error { pos := cpos, char := none }
-  | fuel + 1, p, cpos, stack, acc =>
+  | 0, p, _, _ => .error { pos := p.offset.byteIdx, char := none }
+  | fuel + 1, p, stack, acc =>
       if hend : p = input.endPos then
         match stack with
         | [_] =>
@@ -149,12 +149,12 @@ def tokenizeFlatStrPosAuxF [Inhabited Tok] (cf : CompiledFlat Tok) (fa : FastAct
             | some tok =>
                 .ok ({ val := tok, span := Runtime.Span.point input.endPos.offset } :: acc).reverse
             | none => .ok acc.reverse
-        | _ => .error { pos := cpos, char := none }
+        | _ => .error { pos := p.offset.byteIdx, char := none }
       else
         let mode := stack.headD cf.base.start
         let flat := cf.flats.getD mode default
         (DFA.flatScanStrR flat p).elim (fun rule len endPos =>
-            if len = 0 then .error { pos := cpos, char := some (p.get hend) }
+            if len = 0 then .error { pos := p.offset.byteIdx, char := some (p.get hend) }
             else
               let f := fa.get mode rule
               let acc := if f.emit then
@@ -165,25 +165,25 @@ def tokenizeFlatStrPosAuxF [Inhabited Tok] (cf : CompiledFlat Tok) (fa : FastAct
                 | .stay => stack
                 | .push m => m :: stack
                 | .pop => stack.tail
-              tokenizeFlatStrPosAuxF cf fa input fuel endPos (cpos + len) stack acc)
-          (.error { pos := cpos, char := some (p.get hend) })
+              tokenizeFlatStrPosAuxF cf fa input fuel endPos stack acc)
+          (.error { pos := p.offset.byteIdx, char := some (p.get hend) })
 
 /-- `tokenizeFlatStrPos` over `FastActs`. -/
 def tokenizeFlatStrPosF [Inhabited Tok] (cf : CompiledFlat Tok) (fa : FastActs Tok)
     (input : String) : Except LexError (List (Runtime.Positioned Tok)) :=
-  tokenizeFlatStrPosAuxF cf fa input (input.utf8ByteSize + 1) input.startPos 0 [cf.base.start] []
+  tokenizeFlatStrPosAuxF cf fa input (input.utf8ByteSize + 1) input.startPos [cf.base.start] []
 
 theorem tokenizeFlatStrPosAuxF_eq [Inhabited Tok] (cf : CompiledFlat Tok) (fa : FastActs Tok)
     (h : fa.Agrees cf.base.acts) (input : String) :
-    ∀ (fuel : Nat) (p : input.Pos) (cpos : Nat) (stack : List Nat)
+    ∀ (fuel : Nat) (p : input.Pos) (stack : List Nat)
       (acc : List (Runtime.Positioned Tok)),
-      tokenizeFlatStrPosAuxF cf fa input fuel p cpos stack acc =
-        tokenizeFlatStrPosAux cf input fuel p cpos stack acc := by
+      tokenizeFlatStrPosAuxF cf fa input fuel p stack acc =
+        tokenizeFlatStrPosAux cf input fuel p stack acc := by
   intro fuel
   induction fuel with
-  | zero => intro p cpos stack acc; rfl
+  | zero => intro p stack acc; rfl
   | succ fuel ih =>
-    intro p cpos stack acc
+    intro p stack acc
     unfold tokenizeFlatStrPosAuxF tokenizeFlatStrPosAux
     by_cases hend : p = input.endPos
     · simp only [hend, dite_true]; rfl
@@ -203,6 +203,6 @@ theorem tokenizeFlatStrPosAuxF_eq [Inhabited Tok] (cf : CompiledFlat Tok) (fa : 
 theorem tokenizeFlatStrPosF_eq [Inhabited Tok] (cf : CompiledFlat Tok) (fa : FastActs Tok)
     (h : fa.Agrees cf.base.acts) (input : String) :
     tokenizeFlatStrPosF cf fa input = tokenizeFlatStrPos cf input :=
-  tokenizeFlatStrPosAuxF_eq cf fa h input _ _ _ _ _
+  tokenizeFlatStrPosAuxF_eq cf fa h input _ _ _ _
 
 end Lexer

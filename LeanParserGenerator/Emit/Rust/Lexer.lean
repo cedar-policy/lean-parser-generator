@@ -496,7 +496,7 @@ def renderLexer (s : Surface) (augEof : Nat) (spec : LexerSpec) : Except String 
     "    Unrepresentable,\n    /// End of input inside a nested mode.\n    EndInMode,\n}\n\n" ++
     "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\n" ++
     "pub struct LexError {\n" ++
-    "    /// Character offset, as in Lean's `LexError.pos`.\n    pub pos: usize,\n" ++
+    "    /// Character offset. Lean's `LexError.pos` equals `byte_pos`.\n    pub pos: usize,\n" ++
     "    /// Byte offset.\n    pub byte_pos: usize,\n" ++
     "    /// The offending character; none at end of input.\n    pub ch: Option<char>,\n" ++
     "    pub reason: LexErrorReason,\n}",

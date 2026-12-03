@@ -227,21 +227,21 @@ as `tokenizeStr` but with the fast flat scanner. It is proved equal to `tokenize
 /-- Byte-index flat tokenization loop, mirroring `tokenizeStrAux` but scanning with
     `flatScanStr` (the flat tables) instead of `DFA.scanStr`. -/
 def tokenizeFlatStrAux (cf : CompiledFlat Tok) (input : String) :
-    Nat → input.Pos → Nat → List Nat → List Tok → Except LexError (List Tok)
-  | 0, _, cpos, _, _ => .error { pos := cpos, char := none }
-  | fuel + 1, p, cpos, stack, acc =>
+    Nat → input.Pos → List Nat → List Tok → Except LexError (List Tok)
+  | 0, p, _, _ => .error { pos := p.offset.byteIdx, char := none }
+  | fuel + 1, p, stack, acc =>
       if hend : p = input.endPos then
         match stack with
         | [_] =>
             match cf.base.eofToken with
             | some tok => .ok (tok :: acc).reverse
             | none => .ok acc.reverse
-        | _ => .error { pos := cpos, char := none }
+        | _ => .error { pos := p.offset.byteIdx, char := none }
       else
         let mode := stack.headD cf.base.start
         let flat := cf.flats.getD mode default
         (DFA.flatScanStrR flat p).elim (fun rule len endPos =>
-            if len = 0 then .error { pos := cpos, char := some (p.get hend) }
+            if len = 0 then .error { pos := p.offset.byteIdx, char := some (p.get hend) }
             else
               -- Skip the `String.extract` byte copy when the rule's action
               -- ignores the lexeme (docs/DESIGN.md §9.6.4 item 1). `needsText`
@@ -256,16 +256,51 @@ def tokenizeFlatStrAux (cf : CompiledFlat Tok) (input : String) :
                 | .stay => stack
                 | .push m => m :: stack
                 | .pop => stack.tail
-              tokenizeFlatStrAux cf input fuel endPos (cpos + len) stack acc)
-          (.error { pos := cpos, char := some (p.get hend) })
+              tokenizeFlatStrAux cf input fuel endPos stack acc)
+          (.error { pos := p.offset.byteIdx, char := some (p.get hend) })
 
 /-- The fast flat tokenizer entry point over `String.Pos`. -/
 def tokenizeFlatStr (cf : CompiledFlat Tok) (input : String) : Except LexError (List Tok) :=
-  tokenizeFlatStrAux cf input (input.utf8ByteSize + 1) input.startPos 0 [cf.base.start] []
+  tokenizeFlatStrAux cf input (input.utf8ByteSize + 1) input.startPos [cf.base.start] []
+
+theorem extract_start_utf8ByteSize (s : String) (p : s.Pos) :
+    (s.extract s.startPos p).utf8ByteSize = p.offset.byteIdx := by
+  rw [← String.size_toByteArray, String.toByteArray_extract]
+  simp only [ByteArray.size_extract, String.offset_startPos, String.Pos.Raw.byteIdx_zero]
+  have := p.isValid.le_rawEndPos
+  simp only [String.Pos.Raw.le_iff, String.byteIdx_rawEndPos] at this
+  rw [String.size_toByteArray]
+  omega
+
+/-- The byte offset in `s` of the character at character offset `n`: the UTF-8 size of the
+    first `n` characters. -/
+def charToBytePos (s : String) (n : Nat) : Nat :=
+  (String.ofList (s.toList.take n)).utf8ByteSize
+
+/-- A position whose remaining characters are those of `s` without the first `n` has byte
+    offset `charToBytePos s n`. -/
+theorem offset_eq_charToBytePos (s : String) (p : s.Pos) (n : Nat)
+    (h : charsFrom p = s.toList.drop n) : p.offset.byteIdx = charToBytePos s n := by
+  have hsplit := sliceFrom_copy_split s s.startPos p
+    (by simp [String.Pos.le_iff, String.Pos.Raw.le_iff])
+  have hl : s.toList = (s.extract s.startPos p).toList ++ charsFrom p := by
+    rw [← charsFrom_startPos, charsFrom, hsplit, String.toList_append]; rfl
+  have htake : s.toList.take n = (s.extract s.startPos p).toList := by
+    have h1 : s.toList.take n ++ s.toList.drop n = s.toList := List.take_append_drop n _
+    rw [← h] at h1
+    exact List.append_cancel_right (h1.trans hl)
+  rw [charToBytePos, htake, String.ofList_toList, extract_start_utf8ByteSize]
+
+/-- The error of a spec run, with its character offset converted to a byte offset of `s`. -/
+def LexError.toBytePos (s : String) (e : LexError) : LexError :=
+  { e with pos := charToBytePos s e.pos }
 
 /-- Single-mode flat `String.Pos` tokenizer loop equals `tokenizeStrAux` on stack `[m]`,
     when mode `m` is validated and actions keep the stack put. The scanners agree
-    pointwise (`flatScanStr_eq_scanStr`); the recursion stays in mode `m`. -/
+    pointwise (`flatScanStr_eq_scanStr`); the recursion stays in mode `m`. The flat loop
+    reports error positions as byte offsets and the specification as character offsets, so
+    an error of the specification is related to the flat error by `LexError.toBytePos`,
+    given that `p` is at character offset `cpos`. -/
 theorem tokenizeFlatStrAux_eq_single (cf : CompiledFlat Tok) (m : Nat)
     (hval : flatValidate (cf.flats.getD m default) (cf.base.dfas.getD m default) = true)
     (hstartm : 0 < (cf.base.dfas.getD m default).states.size)
@@ -276,14 +311,19 @@ theorem tokenizeFlatStrAux_eq_single (cf : CompiledFlat Tok) (m : Nat)
         = ((cf.base.acts.getD m #[]).getD rule (fun _ => {})) "")
     (input : String) :
     ∀ (fuel : Nat) (p : input.Pos) (cpos : Nat) (acc : List Tok),
-      tokenizeFlatStrAux cf input fuel p cpos [m] acc
-        = tokenizeStrAux cf.base input fuel p cpos [m] acc := by
+      charsFrom p = input.toList.drop cpos →
+      tokenizeFlatStrAux cf input fuel p [m] acc
+        = (tokenizeStrAux cf.base input fuel p cpos [m] acc).mapError (LexError.toBytePos input) := by
   obtain ⟨hstep, hacc, hrange⟩ := agreements_of_flatValidate _ _ hval
   intro fuel
   induction fuel with
-  | zero => intro p cpos acc; rfl
+  | zero =>
+    intro p cpos acc hp
+    simp only [tokenizeFlatStrAux, tokenizeStrAux, Except.mapError, LexError.toBytePos,
+      offset_eq_charToBytePos input p cpos hp]
   | succ fuel ih =>
-    intro p cpos acc
+    intro p cpos acc hp
+    have hoff := offset_eq_charToBytePos input p cpos hp
     unfold tokenizeFlatStrAux tokenizeStrAux
     by_cases hend : p = input.endPos
     · simp only [hend, dite_eq_left]
@@ -296,12 +336,20 @@ theorem tokenizeFlatStrAux_eq_single (cf : CompiledFlat Tok) (m : Nat)
       rw [flatScanStr_eq_scanStr (cf.flats.getD m default) (cf.base.dfas.getD m default)
         hstep hacc hrange hstartm p]
       cases hsc : DFA.scanStr (cf.base.dfas.getD m default) p with
-      | none => rfl
+      | none => simp only [Except.mapError, LexError.toBytePos, hoff]
       | some res =>
         obtain ⟨rule, len, endPos⟩ := res
         by_cases hlen : len = 0
-        · simp only [hlen, ite_eq_left]
+        · simp only [hlen, ite_true, Except.mapError, LexError.toBytePos, hoff]
         · simp only [hlen, ite_eq_right, not_false_eq_true]
+          have hposdrop : charsFrom endPos = (charsFrom p).drop len := by
+            apply scanStrGo_pos (cf.base.dfas.getD m default) (charsFrom p)
+              (input.utf8ByteSize + 1) 0 p 0 none
+              (by have := charsFrom_length_le_byteSize p; omega) rfl
+              (by intro rb lb pb hb; simp at hb) rule len endPos
+            rw [DFA.scanStr] at hsc; exact hsc
+          have hp' : charsFrom endPos = input.toList.drop (cpos + len) := by
+            rw [hposdrop, hp, List.drop_drop, Nat.add_comm]
           -- The runtime's lexeme, applied to the action, equals the spec's
           -- `input.extract`: for text-dependent rules literally; for
           -- text-independent rules the action is constant (`htext`).
@@ -317,11 +365,13 @@ theorem tokenizeFlatStrAux_eq_single (cf : CompiledFlat Tok) (m : Nat)
           rw [hmatched]
           have hstaytr := hstay (input.extract p endPos) rule
           simp only [hstaytr]
-          exact ih endPos (cpos + len) _
+          exact ih endPos (cpos + len) _ hp'
 
 /-- **The fast flat `String.Pos` tokenizer equals the spec `tokenize`** for a single
-    validated start mode with stack-preserving actions. So the emitted `tokenize` may
-    run it and inherit `tokenize_sound`, with no `toList` and byte-copy lexemes. -/
+    validated start mode with stack-preserving actions. Errors are related by
+    `LexError.toBytePos`: the flat tokenizer reports the same character and the byte
+    offset of the character offset the specification reports. So the emitted `tokenize`
+    may run it and inherit `tokenize_sound`, with no `toList` and byte-copy lexemes. -/
 theorem tokenizeFlatStr_eq_tokenize (cf : CompiledFlat Tok)
     (hval : flatValidate (cf.flats.getD cf.base.start default)
       (cf.base.dfas.getD cf.base.start default) = true)
@@ -332,10 +382,28 @@ theorem tokenizeFlatStr_eq_tokenize (cf : CompiledFlat Tok)
       ∀ (s : String), ((cf.base.acts.getD cf.base.start #[]).getD rule (fun _ => {})) s
         = ((cf.base.acts.getD cf.base.start #[]).getD rule (fun _ => {})) "")
     (input : String) :
-    tokenizeFlatStr cf input = tokenize cf.base input := by
+    tokenizeFlatStr cf input
+      = (tokenize cf.base input).mapError (LexError.toBytePos input) := by
   rw [← Lexer.tokenizeStr_eq_tokenize cf.base input]
   unfold tokenizeFlatStr tokenizeStr
   exact tokenizeFlatStrAux_eq_single cf cf.base.start hval hstartm hstay htext input _ _ _ _
+    (by rw [charsFrom_startPos]; rfl)
+
+/-- `tokenizeFlatStr_eq_tokenize` in the form the soundness and roundtrip proofs use:
+    the two tokenizers succeed with the same token list. -/
+theorem tokenizeFlatStr_ok_iff (cf : CompiledFlat Tok)
+    (hval : flatValidate (cf.flats.getD cf.base.start default)
+      (cf.base.dfas.getD cf.base.start default) = true)
+    (hstartm : 0 < (cf.base.dfas.getD cf.base.start default).states.size)
+    (hstay : ∀ (s : String) (rule : Nat),
+      (((cf.base.acts.getD cf.base.start #[]).getD rule (fun _ => {})) s).trans = Trans.stay)
+    (htext : ∀ (rule : Nat), cf.needsText cf.base.start rule = false →
+      ∀ (s : String), ((cf.base.acts.getD cf.base.start #[]).getD rule (fun _ => {})) s
+        = ((cf.base.acts.getD cf.base.start #[]).getD rule (fun _ => {})) "")
+    (input : String) (ts : List Tok) :
+    tokenizeFlatStr cf input = .ok ts ↔ tokenize cf.base input = .ok ts := by
+  rw [tokenizeFlatStr_eq_tokenize cf hval hstartm hstay htext input]
+  cases tokenize cf.base input <;> simp [Except.mapError]
 
 /-! ### Positioned flat tokenizer (spans on tokens)
 
@@ -352,10 +420,10 @@ through the bare path unchanged. -/
     Mirrors `tokenizeFlatStrAux` step for step; the accumulator holds
     `Runtime.Positioned Tok`. -/
 def tokenizeFlatStrPosAux (cf : CompiledFlat Tok) (input : String) :
-    Nat → input.Pos → Nat → List Nat → List (Runtime.Positioned Tok) →
+    Nat → input.Pos → List Nat → List (Runtime.Positioned Tok) →
       Except LexError (List (Runtime.Positioned Tok))
-  | 0, _, cpos, _, _ => .error { pos := cpos, char := none }
-  | fuel + 1, p, cpos, stack, acc =>
+  | 0, p, _, _ => .error { pos := p.offset.byteIdx, char := none }
+  | fuel + 1, p, stack, acc =>
       if hend : p = input.endPos then
         match stack with
         | [_] =>
@@ -363,12 +431,12 @@ def tokenizeFlatStrPosAux (cf : CompiledFlat Tok) (input : String) :
             | some tok =>
                 .ok ({ val := tok, span := Runtime.Span.point input.endPos.offset } :: acc).reverse
             | none => .ok acc.reverse
-        | _ => .error { pos := cpos, char := none }
+        | _ => .error { pos := p.offset.byteIdx, char := none }
       else
         let mode := stack.headD cf.base.start
         let flat := cf.flats.getD mode default
         (DFA.flatScanStrR flat p).elim (fun rule len endPos =>
-            if len = 0 then .error { pos := cpos, char := some (p.get hend) }
+            if len = 0 then .error { pos := p.offset.byteIdx, char := some (p.get hend) }
             else
               let matched := bif cf.needsText mode rule then input.extract p endPos else ""
               let act := (cf.base.acts.getD mode #[]).getD rule (fun _ => {})
@@ -380,14 +448,14 @@ def tokenizeFlatStrPosAux (cf : CompiledFlat Tok) (input : String) :
                 | .stay => stack
                 | .push m => m :: stack
                 | .pop => stack.tail
-              tokenizeFlatStrPosAux cf input fuel endPos (cpos + len) stack acc)
-          (.error { pos := cpos, char := some (p.get hend) })
+              tokenizeFlatStrPosAux cf input fuel endPos stack acc)
+          (.error { pos := p.offset.byteIdx, char := some (p.get hend) })
 
 /-- The positioned flat tokenizer entry point. Same scan as `tokenizeFlatStr`, but
     each token carries its source `Span`. -/
 def tokenizeFlatStrPos (cf : CompiledFlat Tok) (input : String) :
     Except LexError (List (Runtime.Positioned Tok)) :=
-  tokenizeFlatStrPosAux cf input (input.utf8ByteSize + 1) input.startPos 0 [cf.base.start] []
+  tokenizeFlatStrPosAux cf input (input.utf8ByteSize + 1) input.startPos [cf.base.start] []
 
 /-- **Span erasure (loop).** Mapping `·.val` over the positioned loop's accumulator
     and result recovers the bare `tokenizeFlatStrAux`. By induction on fuel: the two
@@ -395,15 +463,15 @@ def tokenizeFlatStrPos (cf : CompiledFlat Tok) (input : String) :
     the accumulator differs, by a `Positioned.mk _ span` wrapper whose `.val` is the
     bare token, and `List.map` commutes with the `::`/`reverse`/EOF-prepend. -/
 theorem tokenizeFlatStrPosAux_val (cf : CompiledFlat Tok) (input : String) :
-    ∀ (fuel : Nat) (p : input.Pos) (cpos : Nat) (stack : List Nat)
+    ∀ (fuel : Nat) (p : input.Pos) (stack : List Nat)
       (acc : List (Runtime.Positioned Tok)),
-      (tokenizeFlatStrPosAux cf input fuel p cpos stack acc).map (fun toks => toks.map (·.val))
-        = tokenizeFlatStrAux cf input fuel p cpos stack (acc.map (·.val)) := by
+      (tokenizeFlatStrPosAux cf input fuel p stack acc).map (fun toks => toks.map (·.val))
+        = tokenizeFlatStrAux cf input fuel p stack (acc.map (·.val)) := by
   intro fuel
   induction fuel with
-  | zero => intro p cpos stack acc; rfl
+  | zero => intro p stack acc; rfl
   | succ fuel ih =>
-    intro p cpos stack acc
+    intro p stack acc
     unfold tokenizeFlatStrPosAux tokenizeFlatStrAux
     by_cases hend : p = input.endPos
     · simp only [hend, dite_true]
@@ -430,9 +498,9 @@ theorem tokenizeFlatStrPosAux_val (cf : CompiledFlat Tok) (input : String) :
               (fun _ => {})) (bif cf.needsText (stack.headD cf.base.start) rule then
                 input.extract p endPos else "")).emit with
           | none =>
-              exact ih endPos (cpos + len) _ acc
+              exact ih endPos _ acc
           | some tok =>
-              have := ih endPos (cpos + len)
+              have := ih endPos
                 (match (((cf.base.acts.getD (stack.headD cf.base.start) #[]).getD rule
                     (fun _ => {})) (bif cf.needsText (stack.headD cf.base.start) rule then
                       input.extract p endPos else "")).trans with
@@ -447,7 +515,7 @@ theorem tokenizeFlatStrPos_val (cf : CompiledFlat Tok) (input : String) :
     (tokenizeFlatStrPos cf input).map (fun toks => toks.map (·.val))
       = tokenizeFlatStr cf input := by
   rw [tokenizeFlatStrPos, tokenizeFlatStr]
-  have := tokenizeFlatStrPosAux_val cf input (input.utf8ByteSize + 1) input.startPos 0
+  have := tokenizeFlatStrPosAux_val cf input (input.utf8ByteSize + 1) input.startPos
     [cf.base.start] []
   simpa using this
 

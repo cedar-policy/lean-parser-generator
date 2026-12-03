@@ -232,7 +232,7 @@ theorem tokenizeFlatStrPos_complete [Inhabited Tok] (cf : CompiledFlat Tok) (fa 
     exact htext rule hr s
   have hspec := tokenize_complete hval cf.base hdfa hstay' h
   have hbare : tokenizeFlatStr cf input = .ok (lexingTokens cf.base cf.base.start input.toList steps) := by
-    rw [tokenizeFlatStr_eq_tokenize cf (by rw [hdfa]; exact hflat) (by rw [hdfa]; exact hpos)
+    rw [tokenizeFlatStr_ok_iff cf (by rw [hdfa]; exact hflat) (by rw [hdfa]; exact hpos)
       hstay' htext' input]
     exact hspec
   rw [← tokenizeFlatStrPos_val] at hbare
@@ -476,16 +476,16 @@ include hval hflat hstartm hstay htext
 /-- **Soundness of the flat positioned loop.** A successful run from `p` in mode `m` is the
     positioned tokenization from `p`, after the accumulator. -/
 theorem posLexing_of_tokenizeFlatStrPosAux (s : String) :
-    ∀ (fuel : Nat) (p : s.Pos) (cpos : Nat) (acc ts : List (Runtime.Positioned Tok)),
-      tokenizeFlatStrPosAux cf s fuel p cpos [m] acc = .ok ts →
+    ∀ (fuel : Nat) (p : s.Pos) (acc ts : List (Runtime.Positioned Tok)),
+      tokenizeFlatStrPosAux cf s fuel p [m] acc = .ok ts →
       ∃ rest, PosLexing rules (modeAct cf.base m) cf.base.eofToken s p rest ∧
         ts = acc.reverse ++ rest := by
   obtain ⟨hstep, hacc, hrange⟩ := agreements_of_flatValidate _ _ hflat
   intro fuel
   induction fuel with
-  | zero => intro p cpos acc ts h; simp [tokenizeFlatStrPosAux] at h
+  | zero => intro p acc ts h; simp [tokenizeFlatStrPosAux] at h
   | succ fuel ih =>
-    intro p cpos acc ts h
+    intro p acc ts h
     unfold tokenizeFlatStrPosAux at h
     by_cases hend : p = s.endPos
     · subst hend
@@ -515,7 +515,7 @@ theorem posLexing_of_tokenizeFlatStrPosAux (s : String) :
           have hms : MatchStep rules (charsFrom p) rule len :=
             scan_matchStep hval hscan (Nat.pos_of_ne_zero hlen)
           have hle : len ≤ (charsFrom p).length := scan_len_le _ _ rule len hscan
-          obtain ⟨rest, hl, hts⟩ := ih q _ _ ts h
+          obtain ⟨rest, hl, hts⟩ := ih q _ ts h
           refine ⟨_, .step hms hle hpq hdrop hl, ?_⟩
           rw [hts]
           unfold emitAt
@@ -528,12 +528,12 @@ theorem posLexing_of_tokenizeFlatStrPosAux (s : String) :
 theorem tokenizeFlatStrPosAux_of_posLexing (s : String) {p : s.Pos}
     {rest : List (Runtime.Positioned Tok)}
     (hl : PosLexing rules (modeAct cf.base m) cf.base.eofToken s p rest) :
-    ∀ (fuel cpos : Nat) (acc : List (Runtime.Positioned Tok)), (charsFrom p).length < fuel →
-      tokenizeFlatStrPosAux cf s fuel p cpos [m] acc = .ok (acc.reverse ++ rest) := by
+    ∀ (fuel : Nat) (acc : List (Runtime.Positioned Tok)), (charsFrom p).length < fuel →
+      tokenizeFlatStrPosAux cf s fuel p [m] acc = .ok (acc.reverse ++ rest) := by
   obtain ⟨hstep, hacc, hrange⟩ := agreements_of_flatValidate _ _ hflat
   induction hl with
   | done =>
-      intro fuel cpos acc hf
+      intro fuel acc hf
       obtain ⟨f, rfl⟩ : ∃ f, fuel = f + 1 := ⟨fuel - 1, by omega⟩
       unfold tokenizeFlatStrPosAux
       simp only [dite_true]
@@ -541,7 +541,7 @@ theorem tokenizeFlatStrPosAux_of_posLexing (s : String) {p : s.Pos}
       | none => simp
       | some tok => simp
   | @step p q rule len rest hms hle hpq hdrop _ ih =>
-      intro fuel cpos acc hf
+      intro fuel acc hf
       obtain ⟨f, rfl⟩ : ∃ f, fuel = f + 1 := ⟨fuel - 1, by omega⟩
       have hne : p ≠ s.endPos := by
         intro he
@@ -580,7 +580,7 @@ theorem tokenizeFlatStrPosAux_of_posLexing (s : String) {p : s.Pos}
         have := hms.lenPos
         have hcf : (charsFrom p).length < f + 1 := hf
         omega
-      rw [ih f _ _ hf']
+      rw [ih f _ hf']
       unfold emitAt
       cases (modeAct cf.base m rule (s.extract p q')).emit with
       | none => simp
@@ -607,12 +607,12 @@ theorem tokenizeFlatStrPos_iff_posLexing [Inhabited Tok] (cf : CompiledFlat Tok)
   constructor
   · intro h
     obtain ⟨rest, hl, hts⟩ := posLexing_of_tokenizeFlatStrPosAux cf cf.base.start hval hflat hstartm
-      hstay htext s _ _ _ _ ts h
+      hstay htext s _ _ _ ts h
     simp only [List.reverse_nil, List.nil_append] at hts
     rw [hts]; exact hl
   · intro hl
     have := tokenizeFlatStrPosAux_of_posLexing cf cf.base.start hval hflat hstartm hstay htext s hl
-      (s.utf8ByteSize + 1) 0 [] (by have := charsFrom_length_le_byteSize s.startPos; omega)
+      (s.utf8ByteSize + 1) [] (by have := charsFrom_length_le_byteSize s.startPos; omega)
     simpa [tokenizeFlatStrPos] using this
 
 /-- `tokenizeFlatStrPos_iff_posLexing` with the hypotheses of `tokenizeFlatStrPos_sound`

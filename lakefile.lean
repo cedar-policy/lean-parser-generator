@@ -315,7 +315,7 @@ lean_lib «ParserTests» where
   srcDir := "test"
   roots := #[`calc.CalcAst, `calc.CalcLexer, `calc.CalcParser, `calc.ParserTestCalc,
     `calc.PositionTest, `calc.ErrorMessageTest, `calc.ErrorListTest,
-    `cedar.CedarAst, `cedar.CedarLexer, `cedar.CedarParser, `cedar.ParserTestCedar,
+    `cedar.CedarAst, `cedar.CedarLexer, `cedar.CedarParser, `cedar.ParserTestCedar, `cedar.LexErrorTest,
     `spanuse.SpanUseLexer, `spanuse.SpanUseParser, `spanuse.SpanUseTest,
     `edge.EdgeLexer, `edge.EdgeParser, `edge.EdgeVerified, `edge.EdgeTest,
     `imp.ImpAst, `imp.ImpParser, `imp.ParserTestImp,
