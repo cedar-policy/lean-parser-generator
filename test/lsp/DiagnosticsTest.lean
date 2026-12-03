@@ -169,6 +169,56 @@ dead :: Nat
 
 #guard hasWarning (collectDiagnostics unusedNonterminalGrammar) "never used"
 
+/-- A token that no production uses, with a `%lexer` block that emits it. -/
+def unusedTokenLexerGrammar : String :=
+"%tokentype Tok
+%token PLUS
+%token MINUS
+%token EOF
+%eof EOF
+%lexer {
+  | \"+\" => { Tok.PLUS }
+  | \"-\" => { Tok.MINUS }
+  eof => { Tok.EOF }
+}
+%start expr
+%%
+expr :: Nat
+  | PLUS { 0 }
+"
+
+#guard hasWarning (collectDiagnostics unusedTokenLexerGrammar) "token `MINUS` is never used"
+
+/-- The same grammar without `%lexer`: the lexer is hand-written, so no warning. -/
+def unusedTokenNoLexerGrammar : String :=
+"%tokentype Tok
+%token PLUS
+%token MINUS
+%token EOF
+%eof EOF
+%start expr
+%%
+expr :: Nat
+  | PLUS { 0 }
+"
+
+#guard !hasWarning (collectDiagnostics unusedTokenNoLexerGrammar) "never used"
+#guard countErrors (collectDiagnostics unusedTokenNoLexerGrammar) == 0
+
+/-- An undeclared symbol is still an error without `%lexer`. -/
+def undeclaredNoLexerGrammar : String :=
+"%tokentype Tok
+%token PLUS
+%token EOF
+%eof EOF
+%start expr
+%%
+expr :: Nat
+  | PLUS BOGUS { 0 }
+"
+
+#guard hasError (collectDiagnostics undeclaredNoLexerGrammar) "neither a declared token nor a nonterminal"
+
 /-! ### %option validation -/
 
 def unknownOptionGrammar : String :=

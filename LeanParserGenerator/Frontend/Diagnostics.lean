@@ -331,9 +331,11 @@ def semanticDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
       if (s.rules.find? (·.lhs == r.lhs)).map (·.span) == some r.span then
         ds := ds.push (LigDiagnostic.ofSpan r.span .warning
           s!"nonterminal `{r.lhs}` is never used: no production refers to it and it is not the start symbol, so the parser never reaches it")
+  -- Without a `%lexer` block the lexer is hand-written, so the generator cannot know
+  -- which tokens it emits and the unused-token warning is skipped.
   let mut reportedTok : Array String := #[]
   for t in s.tokens do
-    if !hasError && t.name != s.eof && !used.contains t.name && !reportedTok.contains t.name then
+    if s.lexer.isSome && !hasError && t.name != s.eof && !used.contains t.name && !reportedTok.contains t.name then
       reportedTok := reportedTok.push t.name
       ds := ds.push (LigDiagnostic.ofSpan t.span .warning
         s!"token `{t.name}` is never used: no production refers to it, so the parser rejects every input that contains it")

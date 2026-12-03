@@ -107,6 +107,8 @@ private def lakefileVersion : IO String := do
   | _ :: rest :: _ => return (rest.splitOn "\"").head!
   | _ => throw (IO.userError "no `version := v!\"…\"` in lakefile.lean")
 
+-- The test is one long `do` block; the elaborator needs a deeper recursion limit for it.
+set_option maxRecDepth 4096 in
 def main : IO UInt32 := do
   let some dir := (← IO.appPath).parent
     | IO.eprintln "cannot find the directory of this executable"; return 1
@@ -194,8 +196,45 @@ def main : IO UInt32 := do
   let d ← fresh [("expr.lig", lexerGrammar)]
   let r ← run d ["--out-dir", "gen/out", "--module-prefix", "Foo.Bar", "expr.lig"]
   check "--out-dir and --module-prefix" (r.code == 0 && (← has d "gen/out/ExprParser.lean") && !(← has d "ExprParser.lean")) r.err
+  check "a layout mismatch warns once, with the expected path, and keeps the exit code"
+    (contains r.err "warning: gen/out/ExprLexer.lean holds the module `Foo.Bar.ExprLexer`" &&
+      contains r.err "`Foo/Bar/ExprLexer.lean`" && contains r.err "The other 2 Lean file(s)" &&
+      contains r.err "`srcDir`" && (r.err.splitOn "warning:").length == 2) r.err
   let p ← IO.FS.readFile (d / "gen/out/ExprParser.lean")
   check "--module-prefix qualifies the lexer import" (contains p "public import Foo.Bar.ExprLexer")
+  let d ← fresh [("expr.lig", lexerGrammar)]
+  let r ← run d ["--out-dir", "MyProject/Generated", "--module-prefix", "MyProject.Generated", "expr.lig"]
+  check "a matching layout prints no warning" (r.code == 0 && r.err.isEmpty) r.err
+  let d ← fresh [("expr.lig", lexerGrammar)]
+  let r ← run d ["--out-dir", "src/MyProject/Generated", "--module-prefix", "MyProject.Generated", "expr.lig"]
+  check "a layout under a srcDir prints no warning" (r.code == 0 && r.err.isEmpty) r.err
+  let d ← fresh [("expr.lig", lexerGrammar)]
+  let r ← run d ["--out-dir", ".", "--module-prefix", "J", "expr.lig"]
+  check "--out-dir . with a prefix warns and writes the files"
+    (r.code == 0 && (← has d "ExprParser.lean") && contains r.err "warning: ./ExprLexer.lean holds the module `J.ExprLexer`") r.err
+  let d ← fresh [("Foo/expr.lig", lexerGrammar)]
+  let r ← run (d / "Foo") ["--module-prefix", "Foo", "expr.lig"]
+  check "running inside the module directory prints no layout warning"
+    (r.code == 0 && (← has d "Foo/ExprLexer.lean") && r.err.isEmpty) r.err
+  let d ← fresh [("Foo/expr.lig", lexerGrammar)]
+  let r ← run (d / "Foo") ["--module-prefix", "Foo", "./expr.lig"]
+  check "./expr.lig inside the module directory prints no layout warning"
+    (r.code == 0 && (← has d "Foo/ExprLexer.lean") && r.err.isEmpty) r.err
+  let d ← fresh [("Foo/expr.lig", lexerGrammar)]
+  let r ← run (d / "Foo") ["--module-prefix", "Foo", "--out-dir", ".", "expr.lig"]
+  check "--out-dir . inside the module directory prints no layout warning"
+    (r.code == 0 && (← has d "Foo/ExprLexer.lean") && r.err.isEmpty) r.err
+  let d ← fresh [("Foo/expr.lig", lexerGrammar)]
+  let r ← run (d / "Foo") ["--module-prefix", "Foo", "../Foo/expr.lig"]
+  check "a path through .. into the module directory prints no layout warning"
+    (r.code == 0 && (← has d "Foo/ExprLexer.lean") && r.err.isEmpty) r.err
+  let d ← fresh [("Bar/expr.lig", lexerGrammar)]
+  let r ← run (d / "Bar") ["--module-prefix", "Foo", "expr.lig"]
+  check "running inside a directory with another name warns"
+    (r.code == 0 && contains r.err "holds the module `Foo.ExprLexer`") r.err
+  let d ← fresh [("expr.lig", lexerGrammar)]
+  let r ← run d ["expr.lig"]
+  check "no prefix and no --out-dir prints no layout warning" (r.code == 0 && r.err.isEmpty) r.err
   let d ← fresh [("expr.lig", lexerGrammar)]
   let r ← run d ["--out-dir=o", "--module-prefix=Baz", "expr.lig"]
   check "--flag=value form" (r.code == 0 && (← has d "o/ExprParser.lean"))
@@ -229,6 +268,7 @@ def main : IO UInt32 := do
   let r ← run d ["expr.lig"]
   check "wrote lines give the dotted module name"
     (r.code == 0 && contains r.out "(module MyProject.ExprParser)" && contains r.out "(module MyProject.ExprLexer)") r.out
+  check "a prefix with the .lig in the current directory warns" (contains r.err "holds the module `MyProject.ExprLexer`") r.err
 
   -- Grammar inspection writes no files.
   let d ← fresh [("expr.lig", lexerGrammar)]
@@ -240,6 +280,7 @@ def main : IO UInt32 := do
   let r ← run d ["--list-errors", "expr.lig"]
   check "--list-errors prints the error states and writes nothing"
     (r.code == 0 && contains r.out "## State " && contains r.out "## expected one of:" &&
+      contains r.out "can be shorter" &&
       contains r.out "<YOUR SYNTAX ERROR MESSAGE HERE>" && !(← has d "ExprParser.lean")) r.err
 
   -- A `.lig` file name has to give valid module names.
@@ -390,8 +431,16 @@ def main : IO UInt32 := do
   check "a comment after a directive's argument" (r.code == 0 && r.err.isEmpty) r.err
 
   -- Unused declarations and options without effect are warnings.
-  checkWarning "an unused token" (withProductions "e :: Nat\n  | v=NUM { v }\n")
-    "token `PLUS` is never used" "3:8"
+  checkWarning "an unused token" (withLexerRules numRule |>.replace "%token KW\n" "%token KW\n%token PLUS\n")
+    "token `PLUS` is never used" "5:8"
+  let d ← fresh [("g.lig", withProductions "e :: Nat\n  | v=NUM { v }\n")]
+  let r ← run d ["g.lig"]
+  check "an unused token without a %lexer block is not warned about"
+    (r.code == 0 && !contains r.err "never used") r.err
+  let d ← fresh [("g.lig", withProductions "e :: Nat\n  | v=NUM PLUZ { v }\n")]
+  let r ← run d ["g.lig"]
+  check "an unknown symbol is an error without a %lexer block"
+    (r.code == 1 && contains r.err "neither a declared token nor a nonterminal") r.err
   checkWarning "an unused nonterminal" (withProductions "e :: Nat\n  | v=NUM PLUS { v }\nz :: Nat\n  | v=NUM { v }\n")
     "nonterminal `z` is never used" "10:1"
   checkWarning "%option parseStr without a %lexer block" ("%option parseStr\n" ++ noLexerGrammar)

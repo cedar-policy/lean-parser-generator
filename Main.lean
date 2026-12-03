@@ -214,6 +214,26 @@ private def writeOutput (path : String) (contents : String) (what : String) : IO
   IO.FS.writeFile path contents
   IO.println s!"wrote {path} ({what})"
 
+/-- The path with `.` and empty segments dropped and each `..` removing the segment before
+    it (a leading `..` is kept). -/
+def normalizeSegments (path : String) : String :=
+  let segs := (path.splitOn "/").foldl (init := (#[] : Array String)) fun acc seg =>
+    if seg.isEmpty || seg == "." then acc
+    else if seg == ".." then
+      match acc.back? with
+      | some last => if last == ".." then acc.push seg else acc.pop
+      | none => acc.push seg
+    else acc.push seg
+  (if path.startsWith "/" then "/" else "") ++ "/".intercalate segs.toList
+
+/-- Whether Lake finds the module `module` in the file `path`: the normalized path (no `.`
+    or `..` segments) ends in the module name as a path (`J.JsonParser` is read from
+    `J/JsonParser.lean`) at a `/` boundary. -/
+def layoutMismatch (path module : String) : Bool :=
+  let path := normalizeSegments path
+  let modPath := module.replace "." "/" ++ ".lean"
+  !(path == modPath || path.endsWith ("/" ++ modPath))
+
 /-- What a generation run was asked to do. -/
 structure GenConfig where
   ligPath : String
@@ -235,6 +255,17 @@ def generate (cfg : GenConfig) : IO UInt32 := do
   match ← prepareFile ligPath with
   | .error error => fail error
   | .ok (input, surface, prepared) =>
+    -- Lean modules whose path does not end in their module name, as (path, module).
+    let misplaced ← IO.mkRef (#[] : Array (String × String))
+    let total ← IO.mkRef (0 : Nat)
+    let cwd := (← IO.currentDir).toString
+    let writeModule (path modName source : String) : IO Unit := do
+      total.modify (· + 1)
+      -- A relative path is resolved against the current directory, so running inside the
+      -- module directory (`cd MyP && leanparsergenerator g.lig`) is not a mismatch.
+      let full := if (System.FilePath.mk path).isAbsolute then path else s!"{cwd}/{path}"
+      if layoutMismatch full modName then misplaced.modify (·.push (path, modName))
+      writeOutput path source s!"module {modName}"
     let wants (k : OutputKind) : Bool := cfg.only.isEmpty || cfg.only.contains k
     let dir := asDirPrefix (cfg.outDir.getD (dirOfPath ligPath))
     let base := baseOfLig ligPath
@@ -270,16 +301,16 @@ def generate (cfg : GenConfig) : IO UInt32 := do
             match Emit.generateLexerFrom surface lexerModule with
             | .error e => return ← fail s!"{ligPath}: lexer generation failed: {e}"
             | .ok lexSource =>
-                writeOutput (dir ++ lexerModule ++ ".lean") lexSource s!"module {qualify prefix_ lexerModule}"
+                writeModule (dir ++ lexerModule ++ ".lean") (qualify prefix_ lexerModule) lexSource
           if wants .verified then
-            writeOutput (dir ++ verifiedModule ++ ".lean") verifiedSource s!"module {qualify prefix_ verifiedModule}"
+            writeModule (dir ++ verifiedModule ++ ".lean") (qualify prefix_ verifiedModule) verifiedSource
           if wants .parser then
-            writeOutput (dir ++ executableModule ++ ".lean") executableSource s!"module {qualify prefix_ executableModule}"
+            writeModule (dir ++ executableModule ++ ".lean") (qualify prefix_ executableModule) executableSource
     else if genLexer && wants .lexer then
       match Emit.generateLexerFrom surface lexerModule with
       | .error e => return ← fail s!"{ligPath}: lexer generation failed: {e}"
       | .ok lexSource =>
-          writeOutput (dir ++ lexerModule ++ ".lean") lexSource s!"module {qualify prefix_ lexerModule}"
+          writeModule (dir ++ lexerModule ++ ".lean") (qualify prefix_ lexerModule) lexSource
     -- Rust.
     if wants .rust then
       if let some rp := rustPath then
@@ -294,7 +325,7 @@ def generate (cfg : GenConfig) : IO UInt32 := do
         match Emit.generateRoundtripFrom surface lexerImport lexerModule rtModule with
         | .error e => return ← fail s!"{ligPath}: roundtrip generation failed: {e}"
         | .ok rtSource =>
-            writeOutput (dir ++ rtModule ++ ".lean") rtSource s!"module {qualify prefix_ rtModule}"
+            writeModule (dir ++ rtModule ++ ".lean") (qualify prefix_ rtModule) rtSource
       -- The handwritten `<Base>Unparse` module defines `unparse`; a generated lexer
       -- is needed only for `%option roundtrip_format`.
       if surface.options.roundtripParser.isSome then
@@ -304,7 +335,11 @@ def generate (cfg : GenConfig) : IO UInt32 := do
                 executableImport executableModule unparseImport prtModule with
         | .error e => return ← fail s!"{ligPath}: parser roundtrip generation failed: {e}"
         | .ok prtSource =>
-            writeOutput (dir ++ prtModule ++ ".lean") prtSource s!"module {qualify prefix_ prtModule}"
+            writeModule (dir ++ prtModule ++ ".lean") (qualify prefix_ prtModule) prtSource
+    if let some (path, modName) := (← misplaced.get)[0]? then
+      let others := (← total.get) - 1
+      let also := if others == 0 then "" else s!" The other {others} Lean file(s) of this run are in the same directory, so the same applies to them."
+      IO.eprintln s!"warning: {path} holds the module `{modName}`, but Lake reads `{modName}` from `{modName.replace "." "/"}.lean` under the package's source root.{also} Lake will not find the module until the file is at that path. To fix this, move the file, or change `--out-dir` or the module prefix (`--module-prefix`, `%option module_prefix`) so that the output directory ends in the prefix as a path. Ignore this warning when the source root is not the directory this path suggests, for example when the package sets `srcDir` or `roots`, or when the files are copied elsewhere later."
     conflictExitCode ligPath input surface prepared
 
 /-- Print an inspectable view built from the same augmented grammar data emitted
