@@ -1,12 +1,13 @@
-name: Nightly toolchains
+name: Nightly
 
-# Builds the generator and runs the tests on several Lean releases. `lean-toolchain` pins
-# the supported version; the other entries show whether older releases still work. When a
-# scheduled run fails, the workflow opens an issue (or comments on the open one), and it
-# closes that issue when a later run passes. Start a run by hand with "Run workflow".
-# A manual run does not touch the issue.
+# Builds the generator and runs the tests, including the proof check of the mid-size
+# grammars (`VerifiedMid`), on the Lean releases in the matrix. `lean-toolchain` pins the
+# supported version. Older releases do not build, so the matrix has that version only; add
+# an entry to try another release. When a scheduled run fails, the workflow opens an issue
+# (or comments on the open one), and it closes that issue when a later run passes. Start a
+# run by hand with "Run workflow". A manual run does not touch the issue.
 #
-# Move the matrix by hand when Lean releases: add the new release, drop the oldest.
+# Move the matrix by hand when Lean releases.
 
 on:
   schedule:
@@ -23,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lean: [v4.34.0, v4.35.0, v4.36.0]
+        lean: [v4.36.0]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install elan
@@ -43,6 +44,8 @@ jobs:
         run: lake build LeanParserGeneratorRuntime:static
       - name: Build parser tests
         run: lake build ParserTests
+      - name: Check the proofs of the mid-size grammars
+        run: lake build VerifiedMid
       - name: Bootstrap agreement test
         run: lake exe lig-bootstrap-test
       - name: Option consistency test
