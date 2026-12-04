@@ -4,7 +4,9 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 1.0, minor
 versions may change the CLI, the `.lig` syntax, and the generated module API.
 
-## [Unreleased]
+## [0.1.0] - 2026-12-04
+
+The first release without the alpha suffix. Changes since `0.1.0-alpha.2`.
 
 ### Added
 
