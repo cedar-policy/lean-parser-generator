@@ -19,10 +19,12 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 ### Changed
 
 - Breaking: the `expected` list of a `ParseError`, and so of `errorMessage`, `diagnose`
-  and `diagnoseSpanned`, keeps only terminals that can be shifted from the actual stack
-  after the reductions they trigger. Before, it was every terminal with a non-error
-  action in the state, which listed `RPAR` for `1 2` at the top level. `--list-errors`
-  still prints the full per-state set and says so in its header.
+  and `diagnoseSpanned`, is computed from the stack right after the last consumed token.
+  It keeps the terminals that can be shifted from that stack after the reductions they
+  trigger. Before, it was every terminal with a non-error action in the state where the
+  parser rejects, which listed `RPAR` for `1 2` at the top level and, after default
+  reductions, left out `TIMES` for `1 )`. `--list-errors` still prints the full per-state
+  set and says so in its header.
 - Breaking: `LexError.pos` is a byte offset in every generated lexer. Before, `tokenize`
   and `tokenizeBare` reported a character offset, while `tokenizeByte`, `lexPos` and
   `parseStr` reported bytes, so the same error had different positions. The two differ

@@ -87,6 +87,29 @@ private def expectedNames {V : Type} : Runtime.Exec.Diagnostic V → List String
 #guard expectedNames (diagnose (dummy [.LPAR, .NUM 1, .NUM 2]))
   == ["PLUS", "TIMES", "RPAR", "DIV"]
 
+/-! ### The expected list is taken after the last shift
+
+After `1`, a `)` at the top level makes the parser reduce to `factor`, `term` and `expr`
+before it rejects the `)`. The state that rejects it accepts `PLUS` and the end of input but
+not `TIMES` or `DIV`, which could still follow the `1`. The expected list is computed from the
+stack right after the `1`, so it has all four. -/
+
+#guard expectedNames (diagnose (dummy [.NUM 1, .RPAR]))
+  == ["PLUS", "TIMES", "DIV", "end of input"]
+#guard expectedNames (diagnoseSpanned (dummy [.NUM 1, .RPAR])).1
+  == ["PLUS", "TIMES", "DIV", "end of input"]
+#guard match errorMessage (dummy [.NUM 1, .RPAR]) with
+  | some msg => containsStr msg "unexpected RPAR"
+      && containsStr msg "expected one of: PLUS, TIMES, DIV, end of input"
+  | none => false
+
+-- Inside parentheses the same position also accepts `)`.
+#guard expectedNames (diagnose (dummy [.LPAR, .NUM 1, .PLUS, .PLUS]))
+  == ["LPAR", "NUM"]
+
+-- Nothing consumed: the start state.
+#guard expectedNames (diagnose (dummy [.PLUS])) == ["LPAR", "NUM"]
+
 -- `diagnose`, `diagnoseSpanned` and `errorMessage` agree.
 #guard (match diagnoseSpanned (dummy [.NUM 1, .NUM 2]) with
   | (d, _) => expectedNames d) == expectedNames (diagnose (dummy [.NUM 1, .NUM 2]))
