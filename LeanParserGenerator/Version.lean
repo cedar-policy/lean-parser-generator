@@ -22,6 +22,6 @@ namespace LeanParserGenerator
 
 /-- The release version, printed by `leanparsergenerator --version` and reported by the
     language server. It must equal `version` in `lakefile.lean`; `cli-test` checks that. -/
-def toolVersion : String := "0.1.0-alpha.2"
+def toolVersion : String := "0.1.0"
 
 end LeanParserGenerator
