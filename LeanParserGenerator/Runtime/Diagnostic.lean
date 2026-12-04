@@ -58,8 +58,8 @@ variable {V : Type}
 /-- The terminals with a non-`error` action in `state`: what the parser would
     have accepted there. This is the analog of the `[ … ]` expected-token set
     that `menhir --list-errors` records for each error state. It is the static
-    superset; `diagnose` keeps only the terminals `canShiftAfter` accepts for the
-    actual stack. -/
+    superset of the terminals that can follow in that state; `diagnose` does not use it
+    except as a fallback (`rejectExpected`). -/
 def expectedAt (tbl : ExecTable V) (numTerminals state : Nat) : List Nat :=
   (List.range numTerminals).filter (fun t => tbl.action state t != Act.error)
 
@@ -97,9 +97,10 @@ structure ParseError where
   /-- The number of input tokens consumed before the error (0-based index of the
       offending token; equal to the input length when the error is at EOF). -/
   position : Nat
-  /-- The terminals that can follow: those with a non-`error` action in `state` that
-      lead to a shift or accept from the actual stack after the reductions they
-      trigger (`canShiftAfter`). A subset of `expectedAt tbl numTerminals state`. -/
+  /-- The terminals that can follow the last consumed token: those that lead to a shift
+      or accept from the stack right after that token's shift, after the reductions they
+      trigger (`canShiftAfter`). It can hold terminals with no action in `state`, because
+      default reductions may have run between that shift and the rejection. -/
   expected : List Nat
   deriving Repr, Inhabited, DecidableEq
 
@@ -157,13 +158,48 @@ def runD (tbl : ExecTable V) (input : List (Nat × V)) (logNSteps : Nat := 20) :
   | .inl (r, rem, stk) => (r, rem, stk)
   | .inr (stk, rem) => (.timeout, rem, stk)
 
-/-- The expected terminals at a rejection in state `s`: `expectedAt` filtered by
-    `canShiftAfter` from the stack `stk` that was handed to the rejecting step. -/
-def expectedFrom (tbl : ExecTable V) (numTerminals : Nat) (stk : Stack V) (s : Nat) :
-    List Nat :=
+/-- The stack right after the shift that consumed the `position`-th token, found by
+    running `step` again from the stack `stk` and remaining input `input`. `origLen` is
+    the length of the whole input. It is `[]` for `position = 0`. `none` when the run
+    stops first or runs out of `fuel`; the caller then falls back to the stack of the
+    rejecting step. A shift is a step that removes a token from `input`, so a shift of
+    the end marker (which `input` does not hold) is not seen. -/
+def stackAfterShifts (tbl : ExecTable V) (origLen position : Nat) :
+    Stack V → List (Nat × V) → Nat → Option (Stack V)
+  | _, _, 0 => none
+  | stk, input, fuel + 1 =>
+    match step tbl stk input with
+    | .inl _ => none
+    | .inr (stk', input') =>
+      if input'.length < input.length && origLen - input'.length == position then some stk'
+      else stackAfterShifts tbl origLen position stk' input' fuel
+
+/-- The terminals the parser accepts from the stack `stk`, whatever the stack's top state
+    holds in its action row: those `t` for which `canShiftAfter` reaches a shift or an
+    accept. -/
+def expectedFrom (tbl : ExecTable V) (numTerminals : Nat) (stk : Stack V) : List Nat :=
   let states := stk.map (·.1)
   let fuel := 4 * (states.length + tbl.numStates + 1)
-  (expectedAt tbl numTerminals s).filter (canShiftAfter tbl states · fuel)
+  (List.range numTerminals).filter (canShiftAfter tbl states · fuel)
+
+/-- The expected terminals at a rejection in state `s` after `position` tokens, when the
+    rejecting step was handed the stack `stk`. The default reductions that ran after the
+    last shift may have moved the parser to a state that accepts fewer terminals than the
+    one right after that shift (a state that shifts `TIMES` but reduces by default on
+    everything else reduces `term` to `expr` before it sees a `)`, and `expr` accepts no
+    `TIMES`). So the set is computed from the stack right after the last shift, over all
+    terminals. When that stack cannot be recovered, it is `expectedAt` for `s` filtered by
+    `canShiftAfter` from `stk`. -/
+def rejectExpected (tbl : ExecTable V) (numTerminals : Nat) (input : List (Nat × V))
+    (logNSteps position : Nat) (stk : Stack V) (s : Nat) : List Nat :=
+  if position == 0 then expectedFrom tbl numTerminals []
+  else
+    match stackAfterShifts tbl input.length position [] input (2 ^ (logNSteps + 1)) with
+    | some stk0 => expectedFrom tbl numTerminals stk0
+    | none =>
+      let states := stk.map (·.1)
+      let fuel := 4 * (states.length + tbl.numStates + 1)
+      (expectedAt tbl numTerminals s).filter (canShiftAfter tbl states · fuel)
 
 /-- Diagnose a parse: on rejection, compute the offending position and the set of
     expected terminals. `numTerminals` is the width of the action table (the
@@ -175,7 +211,8 @@ def diagnose (tbl : ExecTable V) (numTerminals : Nat) (input : List (Nat × V))
   | (.ok v, _) => .ok v
   | (.reject s t, rem, stk) =>
     .error { state := s, lookahead := t, position := origLen - rem.length,
-             expected := expectedFrom tbl numTerminals stk s }
+             expected := rejectExpected tbl numTerminals input logNSteps
+               (origLen - rem.length) stk s }
   | (.timeout, _) => .timeout
   | (.err e, _) => .internal e
 
@@ -205,7 +242,8 @@ def diagnoseSpanned (tbl : ExecTable V) (numTerminals : Nat) (spanOf : V → Opt
   | (.ok v, _) => (.ok v, none)
   | (.reject s t, rem, stk) =>
     (.error { state := s, lookahead := t, position := origLen - rem.length,
-              expected := expectedFrom tbl numTerminals stk s },
+              expected := rejectExpected tbl numTerminals input logNSteps
+                (origLen - rem.length) stk s },
      offendingSpan spanOf rem)
   | (.timeout, _) => (.timeout, none)
   | (.err e, _) => (.internal e, none)

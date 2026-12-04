@@ -31,13 +31,18 @@ lookahead. The layer built on top lives in
   tables, so no semantic action runs.
 - `ParseError { state, lookahead, position, expected }` — the structured error.
 - `diagnose` — runs the parser and, on rejection, fills in the position and the
-  expected set. `expected` keeps the terminals of `expectedAt` for which `canShiftAfter`
-  holds on the actual stack, so `errorMessage`, `diagnose` and `diagnoseSpanned` give the
-  same list. The list can omit a terminal that is valid at the error. When the parser
-  reduces on the offending lookahead before it rejects, `expectedAt` reads the row of the
-  state reached after the reduction. In the grammar `expr: expr PLUS term | term`,
-  `term: term TIMES atom | atom`, `atom: NUM | LPAR expr RPAR`, the tokens `NUM RPAR`
-  give `PLUS` and end of input but not `TIMES`. Every listed terminal is valid.
+  expected set. `expected` lists the terminals that could follow the last consumed token:
+  it takes the stack right after that token's shift and keeps every terminal for which
+  `canShiftAfter` holds. `errorMessage`, `diagnose` and `diagnoseSpanned` give the same
+  list. The set is not read from the state where the parser rejects, because default
+  reductions may have run since the last shift. In the grammar `expr: expr PLUS term | term`,
+  `term: term TIMES atom | atom`, `atom: NUM | LPAR expr RPAR`, the tokens `NUM RPAR` make
+  the parser reduce `NUM` to `atom`, `term` and `expr` before it rejects the `RPAR`, and the
+  state that rejects it has no action on `TIMES`. The list still has `PLUS`, `TIMES` and
+  end of input, as they could follow the `NUM`. The list can hold terminals that have no
+  action in the rejecting state, and can omit terminals that do. If the stack after the last
+  shift cannot be found, `diagnose` falls back to the terminals of `expectedAt` for the
+  rejecting state that pass `canShiftAfter` from the stack of the rejecting step.
 - `diagnoseSpanned spanOf` — like `diagnose`, but also recovers the offending
   token's source `Span` (via a `spanOf : V → Option Span` projection), so the
   error can be rendered as `line:col`.
@@ -160,9 +165,11 @@ For `leanparsergenerator --list-errors test/calc/calc.lig` this prints:
 <YOUR SYNTAX ERROR MESSAGE HERE>
 ```
 
-`## expected one of:` is the static set for the state. The list in a run-time message can
-be shorter, because `diagnose` drops the terminals that cannot be shifted from the actual
-stack. `--list-errors` has no stack, so it cannot filter.
+`## expected one of:` is the static set for the state. The list in a run-time message is
+computed from the stack after the last consumed token, so it can differ from the static
+set of the rejecting state: it drops terminals that cannot be shifted from that stack and
+adds terminals that default reductions hid. `--list-errors` has no stack, so it prints the
+static set.
 
 The state numbers match the generated parser, so you supply them directly:
 
