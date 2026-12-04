@@ -1,0 +1,89 @@
+name: Nightly toolchains
+
+# Builds the generator and runs the tests on several Lean releases. `lean-toolchain` pins
+# the supported version; the other entries show whether older releases still work. When a
+# scheduled run fails, the workflow opens an issue (or comments on the open one), and it
+# closes that issue when a later run passes. Start a run by hand with "Run workflow".
+# A manual run does not touch the issue.
+#
+# Move the matrix by hand when Lean releases: add the new release, drop the oldest.
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Lean ${{ matrix.lean }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lean: [v4.34.0, v4.35.0, v4.36.0]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install elan
+        shell: bash
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          bash elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      # The repository has no Lake dependencies, so changing the pin is enough.
+      - name: Select the toolchain
+        run: echo "leanprover/lean4:${{ matrix.lean }}" > lean-toolchain
+      - name: Show toolchain
+        run: lake --version
+      - name: Build default targets
+        run: lake build
+      - name: Build runtime static library
+        run: lake build LeanParserGeneratorRuntime:static
+      - name: Build parser tests
+        run: lake build ParserTests
+      - name: Bootstrap agreement test
+        run: lake exe lig-bootstrap-test
+      - name: Option consistency test
+        run: lake exe lig-option-test
+      - name: Command line test
+        run: lake exe cli-test
+      - name: Cedar entities corpus test
+        run: lake exe cedarentities-corpus-test
+
+  report:
+    name: Report
+    needs: build
+    # Only scheduled runs report, and a skipped or cancelled build reports nothing.
+    if: ${{ always() && github.event_name == 'schedule' && (needs.build.result == 'success' || needs.build.result == 'failure') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RESULT: ${{ needs.build.result }}
+    steps:
+      - name: Open, update or close the issue
+        shell: bash
+        run: |
+          set -euo pipefail
+          label="nightly-failure"
+          title="Nightly build failing"
+          gh label create "$label" --color B60205 \
+            --description "A scheduled build on a Lean toolchain failed" --force >/dev/null
+          number=$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty')
+          if [ "$RESULT" = "failure" ]; then
+            body="The nightly build failed for at least one Lean version in the matrix. See [the run]($RUN_URL) for the failing jobs."
+            if [ -n "$number" ]; then
+              gh issue comment "$number" --body "$body"
+            else
+              gh issue create --title "$title" --label "$label" --body "$body"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue comment "$number" --body "The nightly build passed on every Lean version in [this run]($RUN_URL). Closing."
+            gh issue close "$number"
+          fi
