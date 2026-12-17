@@ -78,6 +78,9 @@ structure Span where
 /-- The empty/placeholder span (byte 0..0). -/
 def Span.dummy : Span := ⟨⟨0⟩, ⟨0⟩⟩
 
+/-- Whether a span is the placeholder, which has no position. -/
+def Span.isDummy (sp : Span) : Bool := sp.startPos.byteIdx == 0 && sp.endPos.byteIdx == 0
+
 /-- A terminal declaration: its name and its semantic Lean type (`"Unit"` for a
     valueless token). -/
 structure TokenDecl where
@@ -355,10 +358,15 @@ def applyOption (o : Options) (name : String) (val : Option String) : Except Str
     | _, some v => .ok (spec.set o v)
     | _, none => .error (missingOptionValueMessage spec)
 
-/-- Where a `.lig` came from: its path, as given on the command line, and its text. -/
+/-- Where a `.lig` came from: its path, as given on the command line, and its text.
+    `offset` is the position of the file in the byte space that the spans of a grammar
+    share. A grammar of one file has offset 0. When a file extends another, the extension
+    keeps its offsets and the base is moved past its end, so the spans of both files are
+    different numbers and `Surface.originAt?` tells them apart. -/
 structure LigOrigin where
   path : String
   text : String
+  offset : Nat := 0
   deriving Inhabited
 
 instance : Repr LigOrigin where
@@ -411,6 +419,9 @@ structure Surface where
   /-- The `.lig` path and text, when known. The emitters use them to name the source
       and its lines in comments of the generated modules. -/
   origin : Option LigOrigin := none
+  /-- The files that the `%extends` chain merged into this grammar, nearest base first.
+      Their offsets are past the end of `origin`, so no span belongs to two files. -/
+  baseOrigins : Array LigOrigin := #[]
   /-- `%extends "<path>"`: the file this one extends. The path is as written, relative to
       this file. `extendSurface` clears it when it merges the base in. A file with
       this field set has an empty `eof`, and possibly an empty `start` and `tokenType`,
@@ -424,27 +435,54 @@ structure Surface where
   replacedStarts : Array String := #[]
   deriving Repr, Inhabited
 
+/-- Move a span by `n` bytes. The placeholder stays the placeholder. -/
+def Span.shift (n : Nat) (sp : Span) : Span :=
+  if sp.isDummy then sp else ⟨⟨sp.startPos.byteIdx + n⟩, ⟨sp.endPos.byteIdx + n⟩⟩
+
 namespace Surface
 
-/-- The 1-based line of a span's start in the `.lig` text, when the text is known and
+/-- The file that a byte offset of the shared span space falls in: the one with the greatest
+    offset that is not past it. -/
+def originAt? (s : Surface) (b : Nat) : Option LigOrigin :=
+  (s.origin.toArray ++ s.baseOrigins).foldl (init := none) fun best o =>
+    if o.offset ≤ b then
+      match best with
+      | some p => if p.offset ≤ o.offset then some o else best
+      | none => some o
+    else best
+
+/-- The file and the byte offset inside it of the start of a span, when the file is known
+    and the span is not the placeholder. -/
+def locate? (s : Surface) (sp : Span) : Option (LigOrigin × Nat) :=
+  if sp.isDummy then none
+  else (s.originAt? sp.startPos.byteIdx).map fun o => (o, sp.startPos.byteIdx - o.offset)
+
+/-- The 1-based line of a span's start in the text of its file, when the text is known and
     the span is not the placeholder. -/
 def lineOf (s : Surface) (sp : Span) : Option Nat :=
-  match s.origin with
-  | some o =>
-    if sp.startPos.byteIdx == 0 && sp.endPos.byteIdx == 0 then none
-    else some (lineOfByte o.text sp.startPos.byteIdx)
-  | none => none
+  (s.locate? sp).map fun (o, b) => lineOfByte o.text b
 
-/-- The `.lig` path, when it is known and not empty. -/
+/-- `line N` for a span, followed by the path when the span is in a file other than the one
+    that was given to the generator. Messages use it to point at another item. -/
+def lineRef (s : Surface) (sp : Span) : Option String :=
+  match s.locate? sp, s.lineOf sp with
+  | some (o, _), some l =>
+    match s.origin with
+    | some root => if o.path == root.path || o.path.isEmpty then some s!"line {l}" else some s!"line {l} of {o.path}"
+    | none => some s!"line {l}"
+  | _, _ => none
+
+/-- The path of the file that was given to the generator, when it is known and not empty. -/
 def sourcePath? (s : Surface) : Option String :=
   s.origin.bind fun o => if o.path.isEmpty then none else some o.path
 
-/-- A block comment `/- <path>:<line> -/ ` naming the `.lig` line of a span, or the
+/-- A block comment `/- <path>:<line> -/ ` naming the file and `.lig` line of a span, or the
     empty string when it is not known. Generated code puts it before user text (actions)
-    so that a Lean error there can be traced back to the `.lig`. -/
+    so that a Lean error there can be traced back to the `.lig`. The path is the one of the
+    file that has the span, which is a base file for an item of the base grammar. -/
 def locComment (s : Surface) (sp : Span) : String :=
-  match s.sourcePath?, s.lineOf sp with
-  | some p, some l => s!"/- {p}:{l} -/ "
+  match s.locate? sp, s.lineOf sp with
+  | some (o, _), some l => if o.path.isEmpty then "" else s!"/- {o.path}:{l} -/ "
   | _, _ => ""
 
 /-- Terminal index (declaration order) of a name, if it is a declared token. -/

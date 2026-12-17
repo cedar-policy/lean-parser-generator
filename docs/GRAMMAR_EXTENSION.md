@@ -38,9 +38,15 @@ raw_items :: String             -- a new rule: the usual syntax
 
 `leanparsergenerator --print-grammar bnf ext.lig` prints the merged grammar.
 
+## Where an item is reported
+
+A position in a merged grammar names the file that has the item. An LR(1) conflict, a diagnostic and a macro expansion error print `file:line:col` with the path of the base file for a production of the base, and the generated modules put `/- file:line -/` before each action with the file of that action. The file that was given to the generator is named as it was given, and the base files by their paths relative to the working directory when they are under it.
+
+Internally the spans of a grammar are offsets in one byte space that its files share. The extension keeps the offsets of its own text, and `extendSurface` moves the base past the end of that text. `Surface.originAt?` finds the file of an offset, and `Surface.locate?` gives the file and the offset in it.
+
 ## Limits of this version
 
-- Spans are single-file. The spans of the base are cleared and the merged grammar has the extension file as its origin. Diagnostics and `/- file:line -/` comments for base items therefore have no position. The language server checks only the syntax of a file with `%extends`.
+- The language server checks only the syntax of a file with `%extends`, because it reads one document and the symbols resolve against the base file.
 - Lean backend only. `%option gen_rust` and the Rust-only syntax of the base are not tested with `%extends`.
 - `%option roundtrip_lexer` supports one mode only, so an extension that adds modes cannot use it.
 - There is no `-I` search path. A path in `%extends` is relative to its file.

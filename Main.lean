@@ -140,23 +140,27 @@ private def fail (msg : String) : IO UInt32 := do
   IO.eprintln s!"error: {msg}"
   return 1
 
-/-- `file:line:col` for a span of the `.lig`, or `file` for the placeholder span. -/
-private def placeSpan (ligPath input : String) (sp : Span) : String :=
-  if sp.startPos.byteIdx == 0 && sp.endPos.byteIdx == 0 then ligPath
-  else
-    let (line, col) := byteToLineCol input sp.startPos.byteIdx
-    s!"{ligPath}:{line + 1}:{col + 1}"
+/-- `file:line:col` for a span of the grammar, in the file that has it (a base file for an item
+    of a base grammar), or `ligPath` for the placeholder span. -/
+private def placeSpan (surface : Surface) (ligPath : String) (sp : Span) : String :=
+  match surface.locate? sp with
+  | some (o, off) =>
+    let (line, col) := byteToLineCol o.text off
+    -- The file that was given is named as it was given.
+    let isRoot := surface.origin.any (·.offset == o.offset)
+    s!"{if isRoot || o.path.isEmpty then ligPath else o.path}:{line + 1}:{col + 1}"
+  | none => ligPath
 
 /-- Report the LR(1) conflicts, one warning per conflict at the `.lig` position of the
     production that the written tables do not use, and return the exit code. -/
-private def conflictExitCode (ligPath input : String) (surface : Surface) (prepared : PreparedGrammar) :
+private def conflictExitCode (ligPath : String) (surface : Surface) (prepared : PreparedGrammar) :
     IO UInt32 := do
   let conflicts := prepared.tables.conflicts
   unless conflicts.isEmpty do
     IO.eprintln s!"warning: {ligPath}: {conflicts.length} LR(1) conflict(s). The written tables keep the shift of a shift/reduce conflict and the first production of a reduce/reduce conflict, and the specification module (`<Base>Verified`) does not build, because `completenessValidation` fails, until every conflict is removed:"
     for conflict in conflicts do
       let (sp, msg) := Emit.conflictReport surface prepared conflict
-      IO.eprintln s!"warning: {placeSpan ligPath input sp}: {msg}"
+      IO.eprintln s!"warning: {placeSpan surface ligPath sp}: {msg}"
   return if conflicts.isEmpty then 0 else 2
 
 /-- Format a `.lig` error as `file:line:col: <kind>: message` when the message
@@ -170,6 +174,21 @@ private def locateParseError (ligPath input msg : String) (kind : String := "par
       let suffix := s!" at byte {off}"
       let msg := if msg.endsWith suffix then (msg.dropEnd suffix.length).toString else msg
       s!"{ligPath}:{line + 1}:{col + 1}: {kind}: {msg}"
+
+/-- Like `locateParseError`, for an error whose byte offset is in the span space of a grammar
+    that may have been merged from several files: the file is the one that has the offset. -/
+private def locateGrammarError (surface : Surface) (ligPath msg : String) (kind : String) : String :=
+  match extractByteOffset msg with
+  | none => s!"{ligPath}: {kind}: {msg}"
+  | some off =>
+    let suffix := s!" at byte {off}"
+    let msg' := if msg.endsWith suffix then (msg.dropEnd suffix.length).toString else msg
+    match surface.originAt? off with
+    | some o =>
+      let (line, col) := byteToLineCol o.text (off - o.offset)
+      let isRoot := surface.origin.any (·.offset == o.offset)
+      s!"{if isRoot || o.path.isEmpty then ligPath else o.path}:{line + 1}:{col + 1}: {kind}: {msg'}"
+    | none => s!"{ligPath}: {kind}: {msg'}"
 
 /-- Read and parse a `.lig`, and merge in the grammar it extends (`%extends "<path>"`, read
     relative to this file, recursively). `chain` holds the real paths of the files being
@@ -187,7 +206,7 @@ private partial def loadSurface (ligPath : String) (chain : List String := []) :
   match parseLig input with
   | .error error => return .error (locateParseError ligPath input error)
   | .ok surface0 =>
-    let surface0 := { surface0 with origin := some ⟨ligPath, input⟩ }
+    let surface0 := { surface0 with origin := some { path := ligPath, text := input } }
     let some rel := surface0.extendsPath | return .ok (input, surface0)
     let basePath := if (System.FilePath.mk rel).isAbsolute then rel else dirOfPath ligPath ++ rel
     match ← loadSurface basePath (real :: chain) with
@@ -209,16 +228,24 @@ private def prepareFile (ligPath : String) : IO (Except String (String × Surfac
         let cwd := (← IO.FS.realPath (← IO.currentDir)).toString
         pure (if real.startsWith (cwd ++ "/") then (real.drop (cwd.length + 1)).toString else ligPath)
       else pure ligPath
-    let surface0 := { surface0 with origin := some ⟨shownPath, input⟩ }
+    -- The base files get the same treatment as the file that was given.
+    let shown (p : String) : IO String := do
+      if (System.FilePath.mk p).isAbsolute then do
+        let real := (← IO.FS.realPath p).toString
+        let cwd := (← IO.FS.realPath (← IO.currentDir)).toString
+        pure (if real.startsWith (cwd ++ "/") then (real.drop (cwd.length + 1)).toString else p)
+      else pure p
+    let baseOrigins ← surface0.baseOrigins.mapM fun o => do pure { o with path := (← shown o.path) }
+    let surface0 := { surface0 with origin := some { path := shownPath, text := input }, baseOrigins }
     match Frontend.Macros.expandMacros surface0 with
-    | .error error => return .error (locateParseError ligPath input error "macro expansion error")
+    | .error error => return .error (locateGrammarError surface0 ligPath error "macro expansion error")
     | .ok surface =>
       -- The checks that the language server runs. Errors stop the generation, and
       -- warnings are printed.
       let ds := semanticDiagnostics surface
       let place (d : LigDiagnostic) : String :=
         -- A diagnostic without a span (start and end both 0) has no position.
-        placeSpan ligPath input ⟨⟨d.startByte⟩, ⟨d.endByte⟩⟩
+        placeSpan surface ligPath ⟨⟨d.startByte⟩, ⟨d.endByte⟩⟩
       for d in ds do
         if d.severity == .warning then
           IO.eprintln s!"warning: {place d}: {d.message}"
@@ -276,7 +303,7 @@ def generate (cfg : GenConfig) : IO UInt32 := do
   let ligPath := cfg.ligPath
   match ← prepareFile ligPath with
   | .error error => fail error
-  | .ok (input, surface, prepared) =>
+  | .ok (_, surface, prepared) =>
     -- Lean modules whose path does not end in their module name, as (path, module).
     let misplaced ← IO.mkRef (#[] : Array (String × String))
     let total ← IO.mkRef (0 : Nat)
@@ -362,7 +389,7 @@ def generate (cfg : GenConfig) : IO UInt32 := do
       let others := (← total.get) - 1
       let also := if others == 0 then "" else s!" The other {others} Lean file(s) of this run are in the same directory, so the same applies to them."
       IO.eprintln s!"warning: {path} holds the module `{modName}`, but Lake reads `{modName}` from `{modName.replace "." "/"}.lean` under the package's source root.{also} Lake will not find the module until the file is at that path. To fix this, move the file, or change `--out-dir` or the module prefix (`--module-prefix`, `%option module_prefix`) so that the output directory ends in the prefix as a path. Ignore this warning when the source root is not the directory this path suggests, for example when the package sets `srcDir` or `roots`, or when the files are copied elsewhere later."
-    conflictExitCode ligPath input surface prepared
+    conflictExitCode ligPath surface prepared
 
 /-- Print an inspectable view built from the same augmented grammar data emitted
     into the dependent specification module. The generated module's
@@ -370,22 +397,22 @@ def generate (cfg : GenConfig) : IO UInt32 := do
 def printGrammarView (format : GrammarViewFormat) (ligPath : String) : IO UInt32 := do
   match ← prepareFile ligPath with
   | .error error => fail error
-  | .ok (input, surface, prepared) =>
+  | .ok (_, surface, prepared) =>
       let view := buildVerifiedGrammarView surface prepared.augmented prepared.augProd
       let rendered := match format with
         | .bnf => view.renderBNF
         | .markdown => view.renderMarkdown
       IO.println rendered
-      conflictExitCode ligPath input surface prepared
+      conflictExitCode ligPath surface prepared
 
 /-- Print the parser states that can reject a token, as a Menhir `.messages`-style template
     to fill with per-state messages for `errorMessage` (docs/ERROR_MESSAGES.md). -/
 def listErrors (ligPath : String) : IO UInt32 := do
   match ← prepareFile ligPath with
   | .error error => fail error
-  | .ok (input, surface, prepared) =>
+  | .ok (_, surface, prepared) =>
       IO.println (Emit.renderErrorList surface prepared)
-      conflictExitCode ligPath input surface prepared
+      conflictExitCode ligPath surface prepared
 
 /-- Report which semantic actions the Rust backend could emit (docs/RUST_PARSER.md). The
     resolver imports the header's modules, so run this under `lake env` with those

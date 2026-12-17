@@ -677,6 +677,28 @@ def main : IO UInt32 := do
      ("ext.lig", extHead ++ "%%\n%extend expr\n  | NUM { 0 }\n")]
     "`%extends` forms a cycle"
 
+  -- Spans in several files: an item of a base grammar is located in the base file.
+  let spanBase := "%tokentype Tok\n%token A B\n%token EOF\n%eof EOF\n%start s\n%%\ns :: Nat\n  | x=t { x }\n  | x=t B { x }\nt :: Nat\n  | A { 1 }\n"
+  let spanExt := "%extends \"base.lig\"\n%%\n%extend s\n  | A B B { 2 }\n"
+  let d ← fresh [("base.lig", spanBase), ("ext.lig", spanExt)]
+  let r ← run d ["ext.lig"]
+  check "a conflict whose production is in the base is reported at the base file and line"
+    (r.code == 2 && contains r.err "base.lig:11:5: shift/reduce conflict on B") r.err
+  let p ← IO.FS.readFile (d / "ExtParser.lean")
+  check "an action of the base is commented with the base file and its line"
+    (contains p "/- base.lig:8 -/" && contains p "/- base.lig:11 -/") p
+  check "an action of the extension is commented with the extension file and its line"
+    (contains p "/- ext.lig:4 -/") p
+  -- A chain: the item of the first base is located in the first base.
+  let d ← fresh [("base.lig", spanBase), ("mid.lig", "%extends \"base.lig\"\n%%\n%extend s\n  | A B B { 2 }\n"),
+    ("top.lig", "%extends \"mid.lig\"\n%token C\n%%\n%extend s\n  | C { 3 }\n")]
+  let r ← run d ["top.lig"]
+  check "a chain locates each item in the file that has it"
+    (contains r.err "base.lig:11:5: shift/reduce conflict on B") r.err
+  let p ← IO.FS.readFile (d / "TopParser.lean")
+  check "the comments of a chain name base, middle and top files"
+    (contains p "/- base.lig:8 -/" && contains p "/- mid.lig:4 -/" && contains p "/- top.lig:5 -/") p
+
   IO.FS.removeDirAll tmp
   let n ← failed.get
   if n == 0 then

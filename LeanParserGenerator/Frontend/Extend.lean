@@ -47,8 +47,12 @@ The merge is additive:
 - `%option`: not inherited. The options of the extension file are the options of the merged
   grammar.
 
-Spans stay single-file. The spans of the base are cleared, because they are offsets in
-another file, and the origin of the merged grammar is the extension file.
+Spans: the spans of a grammar are offsets in one byte space that its files share. The
+extension keeps its offsets, from 0 to the length of its text, and `extendSurface` moves the
+base (and the files it extends) past the end of that text. `Surface.originAt?` finds the file
+of a span, so a conflict, a diagnostic or a `/- file:line -/` comment of a base item names the
+base file and the line in it. `origin` is the extension file, the one given to the generator,
+and `baseOrigins` has the others.
 -/
 
 @[expose] public section
@@ -59,18 +63,31 @@ namespace Frontend
 def atSpan (sp : Span) : String :=
   if sp.startPos.byteIdx == 0 && sp.endPos.byteIdx == 0 then "" else s!" at byte {sp.startPos.byteIdx}"
 
-def clearAlt (a : Alt) : Alt :=
-  { a with actionSpan := Span.dummy, elems := a.elems.map fun e => { e with span := Span.dummy } }
-
-def clearRule (r : Rule) : Rule :=
-  { r with span := Span.dummy, alts := r.alts.map clearAlt }
-
-/-- The lexer with every span cleared. -/
-def LexerSpec.clearSpans (l : LexerSpec) : LexerSpec :=
+/-- Move every span of a lexer block, and of its modes and rules, by `n` bytes. -/
+def LexerSpec.shiftSpans (n : Nat) (l : LexerSpec) : LexerSpec :=
   { l with
-    span := Span.dummy
+    span := l.span.shift n
     modes := l.modes.map fun m =>
-      { m with span := Span.dummy, rules := m.rules.map fun r => { r with span := Span.dummy } } }
+      { m with span := m.span.shift n, rules := m.rules.map fun r => { r with span := r.span.shift n } } }
+
+/-- Move every span of a grammar, and the offsets of its files, by `n` bytes. -/
+def Surface.shiftSpans (n : Nat) (s : Surface) : Surface :=
+  let shiftOrigin (o : LigOrigin) : LigOrigin := { o with offset := o.offset + n }
+  { s with
+    tokens := s.tokens.map fun t => { t with span := t.span.shift n }
+    rules := s.rules.map fun r =>
+      { r with
+        span := r.span.shift n
+        alts := r.alts.map fun a =>
+          { a with
+            actionSpan := a.actionSpan.shift n
+            elems := a.elems.map fun e => { e with span := e.span.shift n } } }
+    lexer := s.lexer.map (LexerSpec.shiftSpans n)
+    startSpan := s.startSpan.shift n
+    eofSpan := s.eofSpan.shift n
+    optionSpans := s.optionSpans.map fun (name, sp) => (name, sp.shift n)
+    origin := s.origin.map shiftOrigin
+    baseOrigins := s.baseOrigins.map shiftOrigin }
 
 /-- The `import` lines of a `%header` and its other lines. -/
 def splitImports (header : String) : List String × List String :=
@@ -109,7 +126,6 @@ def scanLexerExtension (base : LexerSpec) (text : String) (off : Nat) (fileText 
 def mergeLexer (base ext : LexerSpec) : Except String LexerSpec := do
   if base.eof.isSome && ext.eof.isSome then
     throw "the `%lexer extend` block has an `eof` rule, and the base lexer has one too; an extension cannot replace it"
-  let base := base.clearSpans
   let merged := base.modes.map fun m =>
     match ext.modes.find? (·.name == m.name) with
     | some e => { m with rules := e.rules ++ m.rules }
@@ -128,6 +144,8 @@ def extendSurface (base ext : Surface) : Except String Surface := do
     throw s!"`%eof {ext.eof}` in an extension: the end-of-input token is the one of the base grammar (`%eof {base.eof}`). Remove this line{atSpan ext.eofSpan}"
   if !ext.tokenType.isEmpty && ext.tokenType != base.tokenType then
     throw s!"`%tokentype {ext.tokenType}` differs from the base grammar's `%tokentype {base.tokenType}`. An extension uses the token type of its base; remove this line"
+  -- The base moves past the end of the extension's text, so that no span is in two files.
+  let base := base.shiftSpans (ext.origin.map (·.text.utf8ByteSize + 1) |>.getD 0)
   -- Tokens.
   let mut names : Array String := base.tokens.map (·.name)
   for t in ext.tokens do
@@ -135,7 +153,7 @@ def extendSurface (base ext : Surface) : Except String Surface := do
       throw s!"token `{t.name}` is already declared by the base grammar or earlier in this file. An extension can only add tokens{atSpan t.span}"
     names := names.push t.name
   -- Rules.
-  let mut rules : Array Rule := base.rules.map clearRule
+  let mut rules : Array Rule := base.rules
   let mut fresh : Array Rule := #[]
   for r in ext.rules do
     if r.extend then
@@ -150,13 +168,13 @@ def extendSurface (base ext : Surface) : Except String Surface := do
   -- Lexer.
   let lexer ← match ext.lexerExtend, base.lexer with
     | none, none => pure none
-    | none, some b => pure (some b.clearSpans)
+    | none, some b => pure (some b)
     | some _, none =>
       throw "`%lexer extend` needs the base grammar to have a `%lexer` block"
     | some (text, off), some b =>
       let spec ← scanLexerExtension b text off (ext.origin.map (·.text) |>.getD "")
       pure (some (← mergeLexer b spec))
-  let baseTokens := base.tokens.map fun t => { t with span := Span.dummy }
+  let baseTokens := base.tokens
   let start := if ext.start.isEmpty then base.start else ext.start
   return {
     header := mergeHeaders base.header ext.header
@@ -170,10 +188,11 @@ def extendSurface (base ext : Surface) : Except String Surface := do
     rules := rules ++ fresh
     lexer := lexer
     options := ext.options
-    startSpan := if ext.start.isEmpty then Span.dummy else ext.startSpan
-    eofSpan := Span.dummy
+    startSpan := if ext.start.isEmpty then base.startSpan else ext.startSpan
+    eofSpan := base.eofSpan
     optionSpans := ext.optionSpans
     origin := ext.origin
+    baseOrigins := ext.baseOrigins ++ base.origin.toArray ++ base.baseOrigins
     extendsPath := none
     lexerExtend := none
     replacedStarts :=

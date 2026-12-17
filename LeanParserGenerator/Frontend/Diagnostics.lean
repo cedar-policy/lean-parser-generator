@@ -204,8 +204,8 @@ def deadLexerRuleDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
           | some d2 => (List.range d2.states.size).all fun i => i == 0 || d2.states[i]!.accept != some 1
           | none => false
         let which := match shadow? with
-          | some j => match s.lineOf (mode.rules[j]!).span with
-            | some l => s!"the earlier rule on line {l}"
+          | some j => match s.lineRef (mode.rules[j]!).span with
+            | some l => s!"the earlier rule on {l}"
             | none => "an earlier rule of the same mode"
           | none => "earlier rules of the same mode"
         ds := ds.push (LigDiagnostic.ofSpan r.span .warning
@@ -247,8 +247,8 @@ def semanticDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
     if let some t := s.tokens.find? (·.name == r.lhs) then
       unless reportedHead.contains r.lhs do
         reportedHead := reportedHead.push r.lhs
-        let line := match s.lineOf t.span with
-          | some l => s!" on line {l}"
+        let line := match s.lineRef t.span with
+          | some l => s!" on {l}"
           | none => ""
         ds := ds.push (LigDiagnostic.ofSpan r.span .error
           s!"`{r.lhs}` is declared as a token{line} and is also a rule head; rename one of them")
@@ -403,7 +403,7 @@ def collectDiagnostics (input : String) : Array LigDiagnostic :=
     -- symbols, unused nonterminals, LR conflicts) run on the same grammar the
     -- generator sees. Otherwise a `list(x)` element would be falsely reported as an
     -- undefined symbol.
-    let surface0 := { surface0 with origin := some ⟨"", input⟩ }
+    let surface0 := { surface0 with origin := some { path := "", text := input } }
     let surface ← match Frontend.Macros.expandMacros surface0 with
       | .error msg =>
           let off := (extractByteOffset msg).getD 0
