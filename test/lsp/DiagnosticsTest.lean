@@ -364,3 +364,40 @@ e :: Nat
 
 -- A binder used twice in one alternative is an error on the second use.
 #guard hasError (collectDiagnostics dupBinderGrammar) "used more than once"
+
+/-! ### Extensions (`%extends`) -/
+
+private def extBase : String :=
+  "%tokentype Tok\n%token A B\n%token EOF\n%eof EOF\n%start s\n%%\ns :: Nat\n  | x=t { x }\n  | x=t B { x }\nt :: Nat\n  | A { 1 }\n"
+
+private def extDoc (body : String) : String := "%extends \"base.lig\"\n%%\n" ++ body
+
+private def extChain : List BaseFile := [{ path := "base.lig", text := .ok extBase }]
+
+-- Without the base, only the syntax is checked.
+#guard hasWarning (collectDiagnostics (extDoc "%extend s\n  | A { 2 }\n")) "base file was not read"
+
+-- With the base, the merged grammar is checked: this extension is fine.
+#guard countErrors (collectDiagnosticsWith (extDoc "%extend s\n  | x=t B B { x }\n") "ext.lig" extChain) == 0
+
+-- A symbol that neither file defines is an error in the document.
+#guard hasError (collectDiagnosticsWith (extDoc "%extend s\n  | x=bogus { x }\n") "ext.lig" extChain) "bogus"
+
+-- A conflict whose production is in the base is shown on the `%extends` line, with the
+-- file, line and column of the production.
+#guard
+  let ds := collectDiagnosticsWith (extDoc "%extend s\n  | A B B { 2 }\n") "ext.lig" extChain
+  ds.any fun d => d.severity == .warning && strContains d.message "base.lig:11:5: LR(1) conflict" &&
+    d.startByte == 0 && d.endByte == 19
+
+-- The same extension without an extra token in the grammar: the additive rules still apply.
+#guard hasError (collectDiagnosticsWith (extDoc "s :: Nat\n  | A { 2 }\n") "ext.lig" extChain) "already defined"
+
+-- A base that cannot be read is an error on the `%extends` line.
+#guard hasError (collectDiagnosticsWith (extDoc "%extend s\n  | A { 2 }\n") "ext.lig"
+  [{ path := "base.lig", text := .error "no such file" }]) "cannot read the base `base.lig`: no such file"
+
+-- A parse error in the base is reported in the document, naming the base.
+#guard hasError (collectDiagnosticsWith (extDoc "%extend s\n  | A { 2 }\n") "ext.lig"
+  [{ path := "base.lig", text := .ok "%%%" }]) "base.lig:"
+

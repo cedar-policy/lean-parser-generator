@@ -54,6 +54,10 @@ jobs:
         run: lake exe cli-test
       - name: Cedar entities corpus test
         run: lake exe cedarentities-corpus-test
+      - name: Dogwood extension samples
+        run: |
+          lake build cedar-dump dogwood-samples
+          lake exe dogwood-samples
 
   report:
     name: Report

@@ -87,11 +87,61 @@ def toLspDiagnostic (text : String) (d : Frontend.LigDiagnostic) : Diagnostic :=
     source? := "lig"
     message := d.message }
 
-/-- Analyze `text` and publish diagnostics for `uri`. -/
-def publishDiagnostics (out : IO.FS.Stream) (uri : DocumentUri) (text : String) : IO Unit := do
-  let diagnostics := (Frontend.collectDiagnostics text).map (toLspDiagnostic text)
+/-- The file path of a `file://` URI, if it is one. -/
+def uriPath? (uri : DocumentUri) : Option String :=
+  (System.Uri.fileUriToPath? uri).map (·.toString)
+
+/-- A path as the key that identifies a file: the real path when the file exists. -/
+def fileKey (path : String) : IO String := do
+  try pure (← IO.FS.realPath path).toString catch _ => pure path
+
+/-- The files that the document at `path` extends, nearest base first. A file that is open
+    in the editor is read from the server's copy and not from the disk, so unsaved edits of
+    a base show up. The chain ends at the first file that cannot be read, which is listed
+    with the reason, or at a file that was already seen (a cycle). -/
+partial def loadBases (docs : List (DocumentUri × String)) (path text : String)
+    (seen : List String) : IO (List Frontend.BaseFile) := do
+  let some rel := (Frontend.parseLig text).toOption.bind (·.extendsPath) | return []
+  let basePath :=
+    if (System.FilePath.mk rel).isAbsolute then rel
+    else match (System.FilePath.mk path).parent with
+      | some dir => (dir / rel).toString
+      | none => rel
+  let key ← fileKey basePath
+  if seen.contains key then
+    return [{ path := basePath, text := .error "`%extends` forms a cycle" }]
+  let mut open? : Option String := none
+  for (u, t) in docs do
+    if let some p := uriPath? u then
+      if (← fileKey p) == key then open? := some t
+  let content : Except String String ← match open? with
+    | some t => pure (.ok t)
+    | none =>
+      try pure (.ok (← IO.FS.readFile basePath))
+      catch e => pure (.error (toString e))
+  match content with
+  | .error e => return [{ path := basePath, text := .error e }]
+  | .ok t => return { path := basePath, text := .ok t } :: (← loadBases docs basePath t (key :: seen))
+
+/-- Analyze `text` and publish diagnostics for `uri`. The files that a grammar extends are
+    read, so the checks run on the merged grammar. -/
+def publishDiagnostics (out : IO.FS.Stream) (docs : List (DocumentUri × String))
+    (uri : DocumentUri) (text : String) : IO Unit := do
+  let path := (uriPath? uri).getD ""
+  let bases ← if path.isEmpty then pure [] else do
+    let own ← fileKey path
+    loadBases docs path text [own]
+  let diagnostics := (Frontend.collectDiagnosticsWith text path bases).map (toLspDiagnostic text)
   let params : PublishDiagnosticsParams := { uri, diagnostics }
   out.writeLspNotification { method := "textDocument/publishDiagnostics", param := params }
+
+/-- Publish diagnostics again for every open document, other than `except`, that has `%extends`,
+    because the edit of another document can change the file that it extends. -/
+def republishExtensions (out : IO.FS.Stream) (docs : List (DocumentUri × String))
+    (except : DocumentUri) : IO Unit := do
+  for (u, t) in docs do
+    if u != except && (t.splitOn "%extends").length > 1 then
+      publishDiagnostics out docs u t
 
 /-- Clear diagnostics for `uri` (publish an empty set). -/
 def clearDiagnostics (out : IO.FS.Stream) (uri : DocumentUri) : IO Unit := do
@@ -144,7 +194,8 @@ def handleMessage (out : IO.FS.Stream) (stRef : IO.Ref ServerState) : JsonRpc.Me
       let uri := p.textDocument.uri
       let text := p.textDocument.text
       stRef.modify (upsertDoc · uri text)
-      publishDiagnostics out uri text
+      publishDiagnostics out (← stRef.get).docs uri text
+      republishExtensions out (← stRef.get).docs uri
     | .error _ => pure ()
     return true
   | .notification "textDocument/didChange" params? => do
@@ -154,7 +205,8 @@ def handleMessage (out : IO.FS.Stream) (stRef : IO.Ref ServerState) : JsonRpc.Me
       match latestChangeText? p.contentChanges with
       | some text =>
         stRef.modify (upsertDoc · uri text)
-        publishDiagnostics out uri text
+        publishDiagnostics out (← stRef.get).docs uri text
+        republishExtensions out (← stRef.get).docs uri
       | none => pure ()
     | .error _ => pure ()
     return true
@@ -164,6 +216,7 @@ def handleMessage (out : IO.FS.Stream) (stRef : IO.Ref ServerState) : JsonRpc.Me
       let uri := p.textDocument.uri
       stRef.modify fun s => { s with docs := s.docs.filter (·.1 != uri) }
       clearDiagnostics out uri
+      republishExtensions out (← stRef.get).docs uri
     | .error _ => pure ()
     return true
   | .notification _ _ => return true

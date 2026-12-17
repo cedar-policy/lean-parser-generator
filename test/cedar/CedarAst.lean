@@ -175,6 +175,9 @@ inductive Primary where
   | expr : Expr → Primary
   | exprList : List Expr → Primary
   | record : List RecInit → Primary
+  /-- An extension block kept as raw text: `ext tag body` for `tag { body }`. The Cedar grammar
+  never produces it. A grammar that extends `cedar.lig` (`test/dogwood`) does. -/
+  | ext : String → String → Primary
   deriving Repr, BEq
 
 inductive RecInit where
@@ -233,6 +236,10 @@ structure PolicyImpl where
 /-- A successful policy CST node. Tolerant-parser error nodes are omitted. -/
 inductive Policy where
   | policy : PolicyImpl → Policy
+  /-- A top-level macro declaration of an extension: kind, name, parameter names (as written,
+  including the leading `?`) and the raw body text between the braces. The Cedar grammar never
+  produces it. A grammar that extends `cedar.lig` (`test/dogwood`) does. -/
+  | macroDef : String → Ident → List String → String → Policy
   deriving Repr, BEq
 
 structure Policies where

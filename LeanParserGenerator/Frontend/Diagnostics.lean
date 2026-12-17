@@ -40,6 +40,7 @@ The server layer converts byte ranges to LSP line/character positions with
 `byteToLineCol` below (UTF-16 code units, per the LSP specification).
 -/
 public import LeanParserGenerator.Frontend.File
+public import LeanParserGenerator.Frontend.Extend
 public import LeanParserGenerator.Emit.Codegen
 public import LeanParserGenerator.Emit.CodegenLexer
 public import LeanParserGenerator.Lexer.DFA
@@ -204,8 +205,8 @@ def deadLexerRuleDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
           | some d2 => (List.range d2.states.size).all fun i => i == 0 || d2.states[i]!.accept != some 1
           | none => false
         let which := match shadow? with
-          | some j => match s.lineOf (mode.rules[j]!).span with
-            | some l => s!"the earlier rule on line {l}"
+          | some j => match s.lineRef (mode.rules[j]!).span with
+            | some l => s!"the earlier rule on {l}"
             | none => "an earlier rule of the same mode"
           | none => "earlier rules of the same mode"
         ds := ds.push (LigDiagnostic.ofSpan r.span .warning
@@ -247,8 +248,8 @@ def semanticDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
     if let some t := s.tokens.find? (·.name == r.lhs) then
       unless reportedHead.contains r.lhs do
         reportedHead := reportedHead.push r.lhs
-        let line := match s.lineOf t.span with
-          | some l => s!" on line {l}"
+        let line := match s.lineRef t.span with
+          | some l => s!" on {l}"
           | none => ""
         ds := ds.push (LigDiagnostic.ofSpan r.span .error
           s!"`{r.lhs}` is declared as a token{line} and is also a rule head; rename one of them")
@@ -327,7 +328,7 @@ def semanticDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
   -- so these warnings are left out until the errors are fixed.
   let hasError := ds.any (fun d => d.severity == .error)
   for r in s.rules do
-    if !hasError && r.lhs != s.start && !used.contains r.lhs then
+    if !hasError && r.lhs != s.start && !s.replacedStarts.contains r.lhs && !used.contains r.lhs then
       -- Only report the first defining rule of the nonterminal.
       if (s.rules.find? (·.lhs == r.lhs)).map (·.span) == some r.span then
         ds := ds.push (LigDiagnostic.ofSpan r.span .warning
@@ -368,44 +369,51 @@ def semanticDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
 
 /-! ### Top-level entry point -/
 
-/-- Analyze a `.lig` document and return all diagnostics.
+/-- A file of the `%extends` chain of a document, as the language server found it: its path
+    and its text, or the reason it could not be read. -/
+structure BaseFile where
+  path : String
+  text : Except String String
 
-1. Run the frontend parser. A parse failure yields a single error diagnostic,
-   located at the embedded `at byte N` offset when present.
-2. On a successful parse, run the semantic checks above.
-3. If the grammar is free of symbol errors, run grammar preparation / Pager
-   construction and surface any LR(1) conflicts as warnings. -/
-def collectDiagnostics (input : String) : Array LigDiagnostic :=
-  match parseLig input with
-  | .error msg =>
-    let off := (extractByteOffset msg).getD 0
-    -- Highlight from the offset to the end of its line (byte-accurate).
-    let endByte : Nat := Id.run do
-      let mut b := 0
-      let mut endB := off
-      let mut started := false
-      for c in input.toList do
-        if b ≥ off then started := true
-        if started then
-          if c == '\n' then return endB
-          endB := endB + (String.singleton c).utf8ByteSize
-        b := b + (String.singleton c).utf8ByteSize
-      return endB
-    #[{ startByte := off, endByte := max (off + 1) (min endByte input.utf8ByteSize),
-        severity := .error, message := msg }]
-  | .ok surface0 => Id.run do
+/-- The byte range of the first line that holds `%extends`, or `(0, 0)` when there is none.
+    A problem in a base file is shown there, because the document is the only file that the
+    diagnostics belong to. -/
+def extendsLineRange (input : String) : Nat × Nat := Id.run do
+  let mut start := 0
+  for line in input.splitOn "\n" do
+    let len := line.utf8ByteSize
+    if (line.trimAscii.toString).startsWith "%extends" then return (start, start + len)
+    start := start + len + 1
+  return (0, 0)
+
+/-- Move a diagnostic that is in another file of the chain to the `%extends` line of the
+    document, and start its message with the file, line and column. -/
+def relocateDiagnostic (surface : Surface) (input : String) (d : LigDiagnostic) : LigDiagnostic :=
+  match surface.originAt? d.startByte with
+  | some o =>
+    if o.offset == 0 then d
+    else
+      let (line, col) := byteToLineCol o.text (d.startByte - o.offset)
+      let (s, e) := extendsLineRange input
+      { d with startByte := s, endByte := e, message := s!"{o.path}:{line + 1}:{col + 1}: {d.message}" }
+  | none => d
+
+/-- Run the checks on a grammar whose `origin` is set. Shared by `collectDiagnostics` and
+    `collectDiagnosticsWith`. -/
+def diagnoseSurface (input : String) (surface0 : Surface) : Array LigDiagnostic :=
+  Id.run do
     -- Expand parameterized-rule macros first, so the semantic checks (undefined
     -- symbols, unused nonterminals, LR conflicts) run on the same grammar the
     -- generator sees. Otherwise a `list(x)` element would be falsely reported as an
     -- undefined symbol.
-    let surface0 := { surface0 with origin := some ⟨"", input⟩ }
     let surface ← match Frontend.Macros.expandMacros surface0 with
       | .error msg =>
           let off := (extractByteOffset msg).getD 0
           let msg := match msg.splitOn " at byte " with
             | m :: _ :: _ => m
             | _ => msg
-          return #[{ startByte := off, endByte := off, severity := .error, message := s!"macro expansion error: {msg}" }]
+          return #[relocateDiagnostic surface0 input
+            { startByte := off, endByte := off, severity := .error, message := s!"macro expansion error: {msg}" }]
       | .ok s => pure s
     let mut ds := semanticDiagnostics surface
     -- Only attempt Pager construction when symbols resolve; otherwise
@@ -419,6 +427,91 @@ def collectDiagnostics (input : String) : Array LigDiagnostic :=
         for conflict in prepared.tables.conflicts do
           let (sp, msg) := Emit.conflictReport surface prepared conflict
           ds := ds.push (LigDiagnostic.ofSpan sp .warning s!"LR(1) conflict: {msg}")
-    return ds
+    return ds.map (relocateDiagnostic surface input)
+
+/-- A parse or merge error as a diagnostic on `input`, at the offset it carries. -/
+def errorDiagnostic (input msg : String) : LigDiagnostic :=
+  let off := (extractByteOffset msg).getD 0
+  -- Highlight from the offset to the end of its line (byte-accurate).
+  let endByte : Nat := Id.run do
+    let mut b := 0
+    let mut endB := off
+    let mut started := false
+    for c in input.toList do
+      if b ≥ off then started := true
+      if started then
+        if c == '\n' then return endB
+        endB := endB + (String.singleton c).utf8ByteSize
+      b := b + (String.singleton c).utf8ByteSize
+    return endB
+  { startByte := off, endByte := max (off + 1) (min endByte input.utf8ByteSize),
+    severity := .error, message := msg }
+
+/-- The merged grammar of a document and the files it extends. `bases` is the `%extends` chain,
+    nearest base first, as the server read it. The error is a diagnostic for the document. -/
+def mergeChain (input ownPath : String) (surface0 : Surface) (bases : List BaseFile) :
+    Except LigDiagnostic Surface := do
+  let (es, ee) := extendsLineRange input
+  let atExtends (msg : String) : LigDiagnostic :=
+    { startByte := es, endByte := ee, severity := .error, message := msg }
+  -- Parse the bases, farthest first.
+  let mut acc : Option Surface := none
+  for b in bases.reverse do
+    let text ← match b.text with
+      | .ok t => pure t
+      | .error e => throw (atExtends s!"cannot read the base `{b.path}`: {e}")
+    let parsed ← match parseLig text with
+      | .ok sf => pure { sf with origin := some { path := b.path, text } }
+      | .error e =>
+        let (line, col) := byteToLineCol text ((extractByteOffset e).getD 0)
+        throw (atExtends s!"{b.path}:{line + 1}:{col + 1}: {e}")
+    match acc with
+    | none => acc := some parsed
+    | some base =>
+      match extendSurface base parsed with
+      | .ok m => acc := some m
+      | .error e => throw (atExtends s!"{b.path}: extension error: {e}")
+  let own := { surface0 with origin := some { path := ownPath, text := input } }
+  match acc with
+  | none => throw (atExtends "the base of this grammar was not read")
+  | some base =>
+    match extendSurface base own with
+    | .ok m => return m
+    | .error e => throw (errorDiagnostic input s!"extension error: {e}")
+
+/-- Analyze a `.lig` document and return all diagnostics.
+
+1. Run the frontend parser. A parse failure yields a single error diagnostic,
+   located at the embedded `at byte N` offset when present.
+2. On a successful parse, run the semantic checks above.
+3. If the grammar is free of symbol errors, run grammar preparation / Pager
+   construction and surface any LR(1) conflicts as warnings.
+
+`bases` is the chain of files that the document extends (`%extends`), nearest base first,
+read by the caller; `ownPath` names the document in messages. The checks then run on the
+merged grammar. A diagnostic about an item of a base file is shown on the `%extends` line,
+with the base file, line and column at the start of its message. Without `bases`, a
+document with `%extends` is checked for syntax only. -/
+def collectDiagnosticsWith (input : String) (ownPath : String := "") (bases : List BaseFile := []) :
+    Array LigDiagnostic :=
+  match parseLig input with
+  | .error msg => #[errorDiagnostic input msg]
+  | .ok surface0 =>
+    if surface0.extendsPath.isSome then
+      if bases.isEmpty then
+        -- The server reads one file. An extension needs its base to resolve symbols, so
+        -- only its syntax is checked here.
+        #[LigDiagnostic.ofSpan Span.dummy .warning
+          "this grammar has `%extends`: the base file was not read, so only the syntax of this file is checked. Run `leanparsergenerator --print-grammar bnf` to check the merged grammar"]
+      else
+        match mergeChain input ownPath surface0 bases with
+        | .error d => #[d]
+        | .ok merged => diagnoseSurface input merged
+    else
+      diagnoseSurface input { surface0 with origin := some { path := "", text := input } }
+
+/-- `collectDiagnosticsWith` for a document that extends nothing, or that is checked alone. -/
+def collectDiagnostics (input : String) : Array LigDiagnostic :=
+  collectDiagnosticsWith input
 
 end Frontend

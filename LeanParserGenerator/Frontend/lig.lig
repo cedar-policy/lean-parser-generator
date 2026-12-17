@@ -3,8 +3,8 @@ import LeanParserGenerator.Frontend.LigLexer
 open Frontend
 }
 %tokentype LigTok
-%token <String> HEADER LEXERHEADER LEXER TYVAL TYPELINE ACTION IDENT
-%token KW_TOKENTYPE KW_TOKEN KW_EOF KW_START KW_OPTION
+%token <String> HEADER LEXERHEADER LEXER LEXEREXT TYVAL TYPELINE ACTION IDENT
+%token KW_TOKENTYPE KW_TOKEN KW_EOF KW_START KW_OPTION KW_EXTENDS KW_EXTEND
 %token PCTPCT DCOLON PIPE EQ
 %token EOF
 %eof EOF
@@ -27,6 +27,8 @@ directive :: Frontend.Directive
   | KW_OPTION n=IDENT v=IDENT { .option n (some v) }
   | KW_OPTION n=IDENT     { .option n none }
   | l=LEXER               { .lexer l }
+  | l=LEXEREXT            { .lexerExtend l }
+  | KW_EXTENDS p=IDENT    { .extends p }
 
 tokenbody :: Array Frontend.TokenDecl
   | ty=TYVAL ns=identlist { ns.map (fun n => { name := n, ty := ty, hasVal := true }) }
@@ -42,6 +44,7 @@ rules :: Array Frontend.Rule
 
 rule :: Frontend.Rule
   | lhs=IDENT DCOLON ty=TYPELINE alts=altlist { { lhs := lhs, ty := ty, alts := alts } }
+  | KW_EXTEND lhs=IDENT alts=altlist { { lhs := lhs, ty := "", alts := alts, extend := true } }
 
 altlist :: Array Frontend.Alt
   | as=altlist a=alt { as.push a }

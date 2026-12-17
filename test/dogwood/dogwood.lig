@@ -1,0 +1,82 @@
+-- An extension of the Cedar policy grammar in `test/cedar/cedar.lig`, which this file reads
+-- unchanged. `%extends`, `%extend` and `%lexer extend` are merged into the base grammar before
+-- generation (docs/GRAMMAR_EXTENSION.md). It adds what the Dogwood language has on top of Cedar:
+-- `temporal { … }` blocks as a primary expression and as a condition body, a `guardrails` tag
+-- before a condition body, and top-level `def` declarations whose bodies are kept as raw text.
+-- The raw text values are the extension hooks `Primary.ext` and `Policy.macroDef` of
+-- `test/cedar/CedarAst.lean`.
+%extends "../cedar/cedar.lig"
+
+-- Options are not inherited from the base grammar.
+%option compress_tables
+%option module_prefix dogwood
+%option parseStr
+
+%token <String> RAW_CHUNK
+%token TEMPORAL_OPEN GUARDRAILS_OPEN DEF_CEDAR DEF_TEMPORAL RAW_OPEN RAW_LBRACE RAW_RBRACE
+
+-- The rules of `cedar.lig` (a single unnamed mode) become the mode `main`. Rules named
+-- `main` here are placed before the base rules. The other modes are new.
+%lexer extend {
+  rule main {
+    | "temporal" ws* "{"                            => { Tok.TEMPORAL_OPEN } enter raw
+    | "guardrails" ws* "{"                          => { Tok.GUARDRAILS_OPEN }
+    | "def" ws+ "cedar" ws+                         => { Tok.DEF_CEDAR } enter defhdr
+    | "def" ws+ "temporal" ws+                      => { Tok.DEF_TEMPORAL } enter defhdr
+  }
+  -- Header of a `def`: `name(?a, ?b)`, then the raw body, then `;`.
+  rule defhdr {
+    | ws+                                           => skip
+    | "?principal"                                  => { Tok.PRINCIPAL_SLOT }
+    | "?resource"                                   => { Tok.RESOURCE_SLOT }
+    | "?" identStart identCont* as value            => { Tok.OTHER_SLOT value }
+    | identStart identCont* as value                => { keywordOrIdentifier value }
+    | "("                                           => { Tok.LPAREN }
+    | ")"                                           => { Tok.RPAREN }
+    | ","                                           => { Tok.COMMA }
+    | "{"                                           => { Tok.RAW_OPEN } enter raw
+    | ";"                                           => { Tok.SEMICOLON } leave
+  }
+  -- Raw text with balanced braces. A nested `{` pushes this mode again, `}` pops it.
+  rule raw {
+    | "{"                                           => { Tok.RAW_LBRACE } enter raw
+    | "}"                                           => { Tok.RAW_RBRACE } leave
+    | "\"" (("\\" [^ '\n']) | [^ '"' '\\'])* "\"" as value => { Tok.RAW_CHUNK value }
+    | "//" [^ '\n']* as value                       => { Tok.RAW_CHUNK value }
+    | [^ '{' '}' '"' '/']+ as value                 => { Tok.RAW_CHUNK value }
+    | "/"                                           => { Tok.RAW_CHUNK "/" }
+  }
+}
+
+%%
+
+%extend policy
+  | DEF_CEDAR name=any_ident LPAREN params=def_params RPAREN RAW_OPEN body=raw_items RAW_RBRACE SEMICOLON
+      { Policy.macroDef "cedar" name params body }
+  | DEF_TEMPORAL name=any_ident LPAREN params=def_params RPAREN RAW_OPEN body=raw_items RAW_RBRACE SEMICOLON
+      { Policy.macroDef "temporal" name params body }
+
+%extend cond
+  | kind=any_ident TEMPORAL_OPEN body=raw_items RAW_RBRACE
+      { Cond.mk kind (Expr.fromPrimary (Primary.ext "temporal" body)) }
+  | kind=any_ident GUARDRAILS_OPEN expression=expr RBRACE
+      { Cond.mk kind expression }
+
+%extend primary
+  | TEMPORAL_OPEN body=raw_items RAW_RBRACE     { Primary.ext "temporal" body }
+
+def_params :: List String
+  |                                             { [] }
+  | p=def_param rest=def_params_tail            { p :: rest }
+def_params_tail :: List String
+  |                                             { [] }
+  | COMMA p=def_param rest=def_params_tail      { p :: rest }
+def_param :: String
+  | PRINCIPAL_SLOT                              { "principal" }
+  | RESOURCE_SLOT                               { "resource" }
+  | name=OTHER_SLOT                             { name }
+
+raw_items :: String
+  |                                             { "" }
+  | chunk=RAW_CHUNK rest=raw_items              { chunk ++ rest }
+  | RAW_LBRACE inner=raw_items RAW_RBRACE rest=raw_items { "{" ++ inner ++ "}" ++ rest }
