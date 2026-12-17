@@ -601,6 +601,82 @@ def main : IO UInt32 := do
       contains r.err "reduce (s ::= A .)" && contains r.err "completenessValidation") r.err
   check "LR(1) conflicts still write the output" ((← has d "CParser.lean") && (← has d "CVerified.lean"))
 
+  -- Extensions (`%extends`, `%extend`, `%lexer extend`).
+  let extHead := "%extends \"base.lig\"\n"
+  let extMinus := "%token MINUS\n%lexer extend {\n  | \"-\" => { Tok.MINUS }\n}\n%%\n%extend expr\n  | l=expr MINUS r=NUM { l - r }\n"
+  let d ← fresh [("base.lig", lexerGrammar), ("ext.lig", extHead ++ extMinus)]
+  let r ← run d ["ext.lig"]
+  check "an extension generates from its base" (r.code == 0 && r.err.isEmpty && (← has d "ExtParser.lean") && (← has d "ExtLexer.lean") && !(← has d "BaseParser.lean")) r.err
+  let r ← run d ["--print-grammar", "bnf", "ext.lig"]
+  check "the merged grammar has the base alternatives, then the extension's, and the new token"
+    (r.code == 0 && contains r.out "MINUS" && contains r.out "PLUS" && contains r.out "expr")
+    r.out
+  let ligLexer ← IO.FS.readFile (d / "ExtLexer.lean")
+  check "the extension rule is in the generated lexer" (contains ligLexer "MINUS")
+  -- The base is found relative to the extension file, not the working directory.
+  let d ← fresh [("base.lig", lexerGrammar), ("sub/ext.lig", "%extends \"../base.lig\"\n" ++ extMinus)]
+  let r ← run d ["sub/ext.lig"]
+  check "the base path is relative to the extension file" (r.code == 0 && (← has d "sub/ExtParser.lean")) r.err
+  -- A chain: an extension of an extension.
+  let d ← fresh [("base.lig", lexerGrammar), ("mid.lig", extHead ++ extMinus),
+    ("top.lig", "%extends \"mid.lig\"\n%token STAR\n%lexer extend {\n  | \"*\" => { Tok.STAR }\n}\n%%\n%extend expr\n  | l=expr STAR r=NUM { l * r }\n")]
+  let r ← run d ["--print-grammar", "bnf", "top.lig"]
+  check "a chain of extensions merges the base first" (r.code == 0 && contains r.out "MINUS" && contains r.out "STAR") r.err
+  -- A new start symbol replaces the base's, and the base start rule is not reported as unused.
+  let d ← fresh [("base.lig", lexerGrammar),
+    ("ext.lig", extHead ++ "%start top\n%%\ntop :: Nat\n  | v=NUM { v }\n")]
+  let r ← run d ["ext.lig"]
+  check "a replaced base start symbol is not reported as unused"
+    (r.code == 0 && !contains r.err "nonterminal `expr` is never used") r.err
+  -- The options of the base are not inherited.
+  let d ← fresh [("base.lig", "%option module_prefix Foo\n" ++ lexerGrammar), ("ext.lig", extHead ++ extMinus)]
+  let r ← run d ["ext.lig"]
+  let p ← IO.FS.readFile (d / "ExtParser.lean")
+  check "%option module_prefix of the base does not apply to the extension"
+    (r.code == 0 && contains p "public import ExtLexer" && !contains p "Foo.ExtLexer") r.err
+  -- Only additive extensions.
+  let extErr (name : String) (files : List (String × String)) (msg : String) : IO Unit := do
+    let d ← fresh files
+    let r ← run d ["ext.lig"]
+    check name (r.code == 1 && contains r.err msg && r.out.isEmpty && !(← has d "ExtParser.lean"))
+      s!"code {r.code}, stderr: {r.err}"
+  extErr "an extension cannot redeclare a token"
+    [("base.lig", lexerGrammar), ("ext.lig", extHead ++ "%token PLUS\n%%\n%extend expr\n  | NUM { 0 }\n")]
+    "ext.lig:2:8: extension error: token `PLUS` is already declared"
+  extErr "an extension cannot redefine a rule without %extend"
+    [("base.lig", lexerGrammar), ("ext.lig", extHead ++ "%%\nexpr :: Nat\n  | NUM { 0 }\n")]
+    "rule `expr` is already defined by the base grammar or earlier in this file. Write `%extend expr`"
+  extErr "%extend of a rule that the base does not have"
+    [("base.lig", lexerGrammar), ("ext.lig", extHead ++ "%%\n%extend nosuch\n  | NUM { 0 }\n")]
+    "the base grammar has no rule `nosuch`"
+  extErr "an extension cannot redefine %eof"
+    [("base.lig", lexerGrammar), ("ext.lig", extHead ++ "%token DONE\n%eof DONE\n%%\n%extend expr\n  | NUM { 0 }\n")]
+    "`%eof DONE` in an extension"
+  extErr "an extension cannot change %tokentype"
+    [("base.lig", lexerGrammar), ("ext.lig", extHead ++ "%tokentype Other\n%%\n%extend expr\n  | NUM { 0 }\n")]
+    "`%tokentype Other` differs from the base grammar's"
+  extErr "%extend needs %extends"
+    [("ext.lig", noLexerGrammar ++ "%extend expr\n  | NUM { 0 }\n")]
+    "`%extend` needs `%extends"
+  extErr "%lexer extend needs a base with a lexer"
+    [("base.lig", noLexerGrammar), ("ext.lig", extHead ++ "%lexer extend {\n  | \"-\" => { Tok.PLUS }\n}\n%%\n%extend expr\n  | NUM { 0 }\n")]
+    "needs the base grammar to have a `%lexer` block"
+  extErr "a plain %lexer block next to %extends"
+    [("base.lig", lexerGrammar), ("ext.lig", extHead ++ "%lexer {\n  | \"-\" => { Tok.PLUS }\n}\n%%\n%extend expr\n  | NUM { 0 }\n")]
+    "cannot have a plain `%lexer` block"
+  extErr "a `let` of the base cannot be defined again in a lexer extension"
+    [("base.lig", lexerGrammar), ("ext.lig", extHead ++ "%lexer extend {\n  let digit = ['0'-'9']\n  | \"-\" => { Tok.PLUS }\n}\n%%\n%extend expr\n  | NUM { 0 }\n")]
+    "`digit` is already defined by the base grammar"
+  extErr "a missing base file" [("ext.lig", extHead ++ "%%\n%extend expr\n  | NUM { 0 }\n")]
+    "cannot read `base.lig`: no such file"
+  extErr "an error in the base is reported in the base file"
+    [("base.lig", badOptionGrammar), ("ext.lig", extHead ++ "%%\n%extend expr\n  | NUM { 0 }\n")]
+    "base.lig:3:"
+  extErr "a cycle of %extends"
+    [("base.lig", "%extends \"ext.lig\"\n%%\n%extend expr\n  | NUM { 0 }\n"),
+     ("ext.lig", extHead ++ "%%\n%extend expr\n  | NUM { 0 }\n")]
+    "`%extends` forms a cycle"
+
   IO.FS.removeDirAll tmp
   let n ← failed.get
   if n == 0 then
