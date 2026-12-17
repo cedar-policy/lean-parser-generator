@@ -52,6 +52,8 @@ inductive LigTok where
   /-- `%lexer { … }` — interior captured verbatim (parsed later by
       `scanLexerBlockBody`). -/
   | LEXER : String → LigTok
+  /-- `%lexer extend { … }` — interior captured verbatim. -/
+  | LEXEREXT : String → LigTok
   /-- `%tokentype` keyword. -/
   | KW_TOKENTYPE
   /-- `%token` keyword. -/
@@ -62,6 +64,10 @@ inductive LigTok where
   | KW_START
   /-- `%option` keyword. -/
   | KW_OPTION
+  /-- `%extends` keyword. -/
+  | KW_EXTENDS
+  /-- `%extend` keyword (in the rules section). -/
+  | KW_EXTEND
   /-- `%%` separator. -/
   | PCTPCT
   /-- `::` rule-head separator. -/
@@ -202,14 +208,22 @@ partial def tokenize (input : String) : Except String (List LigTok) := do
           | .error e => throw e
           | .ok (interior, c2) => toks := toks.push (.LEXERHEADER interior); cur := c2
         | "lexer" =>
-          match captureBalanced (skipWs c1) '{' '}' with
-          | .error e => throw e
-          | .ok (interior, c2) => toks := toks.push (.LEXER interior); cur := c2
+          let c1 := skipWs c1
+          if c1.startsWith "extend" && !Cursor.isIdentCont (c1.skip "extend").peek then
+            match captureBalanced (skipWs (c1.skip "extend")) '{' '}' with
+            | .error e => throw e
+            | .ok (interior, c2) => toks := toks.push (.LEXEREXT interior); cur := c2
+          else
+            match captureBalanced c1 '{' '}' with
+            | .error e => throw e
+            | .ok (interior, c2) => toks := toks.push (.LEXER interior); cur := c2
         | "tokentype" => toks := toks.push .KW_TOKENTYPE; cur := c1
         | "token" => toks := toks.push .KW_TOKEN; cur := c1
         | "eof" => toks := toks.push .KW_EOF; cur := c1
         | "start" => toks := toks.push .KW_START; cur := c1
         | "option" => toks := toks.push .KW_OPTION; cur := c1
+        | "extends" => toks := toks.push .KW_EXTENDS; cur := c1
+        | "extend" => toks := toks.push .KW_EXTEND; cur := c1
         | other => throw (unknownDirectiveMessage other ++ s!" at byte {cur.pos.byteIdx}")
     else if ch == ':' && cur.next.peek == ':' then
       toks := toks.push .DCOLON; cur := cur.next.next; phase := .afterDColon
@@ -240,6 +254,12 @@ partial def tokenize (input : String) : Except String (List LigTok) := do
             cur := c3
         else
           toks := toks.push (.ACTION interior.trimAscii.toString); cur := c1
+    else if ch == '"' && (match toks.back? with | some .KW_EXTENDS => true | _ => false) then
+      -- The path of `%extends`, in double quotes, on one line.
+      let (path, c1) := takeWhile cur.next (fun c => c != '"' && c != '\n')
+      if c1.peek != '"' || path.isEmpty then
+        throw s!"the path of `%extends` is empty or has no closing `\"` at byte {cur.pos.byteIdx}"
+      toks := toks.push (.IDENT path); cur := c1.next
     else if (match toks.toList.reverse with
         | .IDENT n :: .KW_OPTION :: _ => (findOption? n).any (·.value == .path)
         | _ => false : Bool) then
@@ -284,6 +304,8 @@ inductive Directive where
   | start : String → Directive
   | option : String → Option String → Directive
   | lexer : String → Directive
+  | lexerExtend : String → Directive
+  | extends : String → Directive
   deriving Repr, Inhabited
 
 /-- Fold parsed directives + rules into a `Surface`, applying the same defaults
@@ -303,20 +325,23 @@ def assembleSurface (directives : Array Directive) (rules : Array Rule) :
   let mut start : Option String := none
   let mut tokenType := "Tok"
   let mut lexer : Option LexerSpec := none
+  let mut sawTokenType := false
+  let mut extendsPath : Option String := none
+  let mut lexerExtend : Option (String × Nat) := none
   let mut options : Options := {}
   let mut seenOnce : Array String := #[]
   for d in directives do
     let kw? : Option String := match d with
       | .header _ => some "header" | .lexerHeader _ => some "lexerheader"
       | .tokenType _ => some "tokentype" | .eof _ => some "eof" | .start _ => some "start"
-      | .lexer _ => some "lexer" | _ => none
+      | .lexer _ | .lexerExtend _ => some "lexer" | .extends _ => some "extends" | _ => none
     if let some kw := kw? then
       if seenOnce.contains kw then throw (repeatedDirectiveMessage kw 0)
       seenOnce := seenOnce.push kw
     match d with
     | .header h => header := h
     | .lexerHeader h => lexerHeader := h
-    | .tokenType nm => tokenType := nm
+    | .tokenType nm => tokenType := nm; sawTokenType := true
     | .tokens ds => tokens := tokens ++ ds
     | .eof nm => eof := some nm
     | .start nm => start := some nm
@@ -329,19 +354,36 @@ def assembleSurface (directives : Array Directive) (rules : Array Rule) :
       match (scanLexerBlockBody Span.dummy).run innerCur |>.1 with
       | .error e => throw s!"in %lexer block: {e}"
       | .ok spec => lexer := some spec
-  let some eofName := eof | throw "missing `%eof` directive: add a line such as `%eof EOF`, with `EOF` declared by a `%token EOF` line"
-  let some startName := start | throw "missing `%start` directive: add a line such as `%start expr`, with a rule `expr :: T` after `%%`"
-  unless tokens.any (·.name == eofName) do
-    throw s!"`%eof {eofName}` names a terminal that was not declared with `%token`"
-  if rules.isEmpty then throw "no grammar rules found after `%%`"
+    | .lexerExtend interior => lexerExtend := some (interior, 0)
+    | .extends p => extendsPath := some p
+  let isExt := extendsPath.isSome
+  if let some e := checkExtensionDirectives isExt lexer.isSome lexerExtend.isSome then throw e
+  -- An extension inherits `%eof`, `%start` and `%tokentype` from its base.
+  let eofName ← match eof with
+    | some n => pure n
+    | none =>
+      if isExt then pure ""
+      else throw "missing `%eof` directive: add a line such as `%eof EOF`, with `EOF` declared by a `%token EOF` line"
+  let startName ← match start with
+    | some n => pure n
+    | none =>
+      if isExt then pure ""
+      else throw "missing `%start` directive: add a line such as `%start expr`, with a rule `expr :: T` after `%%`"
+  if !isExt then
+    unless tokens.any (·.name == eofName) do
+      throw s!"`%eof {eofName}` names a terminal that was not declared with `%token`"
+  if rules.isEmpty && !isExt then throw "no grammar rules found after `%%`"
+  if !isExt && rules.any (·.extend) then
+    throw "`%extend` needs `%extends \"<base file>\"` before `%%`"
   -- The checks of `parseLig` on the text of a type.
   if let some t := tokens.find? (fun t => t.hasVal && t.ty.isEmpty) then
     throw s!"`%token <>` needs a payload type between `<` and `>`; write `%token {t.name}` for a token without a value"
-  if let some r := rules.find? (·.ty.isEmpty) then
+  if let some r := rules.find? (fun r => !r.extend && r.ty.isEmpty) then
     throw s!"rule `{r.lhs}` needs a result type after `::`, as in `{r.lhs} :: Nat` (`Unit` for a rule without a value)"
-  return { header := header, lexerHeader := lexerHeader, tokenType := tokenType,
+  return { header := header, lexerHeader := lexerHeader,
+           tokenType := if isExt && !sawTokenType then "" else tokenType,
            tokens := tokens, eof := eofName, start := startName, rules := rules,
-           lexer := lexer, options := options }
+           lexer := lexer, options := options, extendsPath, lexerExtend }
 
 /-- Result of parsing a `.lig` file: the assembled `Surface`, or an assembly
     error. A single-token alias so it drops into the generated `Option _` result

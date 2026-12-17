@@ -117,6 +117,9 @@ structure Rule where
   span : Span := Span.dummy
   /-- The Rust type of the rule's value, from `!!rust{ … }` after the Lean type. -/
   rustTy : Option String := none
+  /-- True for `%extend N` in an extension file: `alts` are added to the rule `N` of the
+      base grammar, and `ty` is empty. `extendSurface` removes these rules. -/
+  extend : Bool := false
   deriving Repr, Inhabited
 
 /-! ### Lexer surface (the `%lexer { … }` block)
@@ -172,6 +175,9 @@ structure LexerSpec where
   /-- `rust <LeanName> => <rust::path>`: the Rust counterpart of a Lean function used in a
       lexer action. Read only by the Rust backend (docs/RUST_PARSER.md). -/
   rustFns : Array (String × String) := #[]
+  /-- The `let` definitions of the block, in order. An extension block is scanned with the
+      `let`s of its base in scope, and `extendSurface` appends its own. -/
+  lets : Array (String × Lexer.Regex) := #[]
   span : Span := Span.dummy
   deriving Repr, Inhabited
 
@@ -405,6 +411,17 @@ structure Surface where
   /-- The `.lig` path and text, when known. The emitters use them to name the source
       and its lines in comments of the generated modules. -/
   origin : Option LigOrigin := none
+  /-- `%extends "<path>"`: the file this one extends. The path is as written, relative to
+      this file. `extendSurface` clears it when it merges the base in. A file with
+      this field set has an empty `eof`, and possibly an empty `start` and `tokenType`,
+      which are inherited. -/
+  extendsPath : Option String := none
+  /-- `%lexer extend { … }`: the text of the block and the byte offset of that text in the
+      file. The text is scanned by `extendSurface`, since it can use the `let`s of the base. -/
+  lexerExtend : Option (String × Nat) := none
+  /-- The start symbols of base grammars that an extension replaced with its own `%start`.
+      They are not reported as unused nonterminals. -/
+  replacedStarts : Array String := #[]
   deriving Repr, Inhabited
 
 namespace Surface
@@ -624,6 +641,20 @@ def scanPathWord : ScanM (Except String (String × Span)) := do
   if s.isEmpty then return .error s!"expected a file path at byte {c.pos.byteIdx}"
   return .ok (s, sp)
 
+/-- Scan a path in double quotes (`%extends "base.lig"`) on one line. -/
+def scanQuotedPath : ScanM (Except String (String × Span)) := do
+  skipWs
+  let c ← get
+  if c.peek != '"' then
+    return .error s!"expected a quoted path, as in `%extends \"base.lig\"` at byte {c.pos.byteIdx}"
+  set c.next
+  let (s, sp) ← takeWhile (fun ch => ch != '\n' && ch != '"')
+  let c2 ← get
+  if c2.peek != '"' || s.isEmpty then
+    return .error s!"the path of `%extends` is empty or has no closing `\"` at byte {c.pos.byteIdx}"
+  set c2.next
+  return .ok (s, sp)
+
 /-- Peek the next non-whitespace character without consuming it. -/
 def peekTok : ScanM Char := do
   skipWs
@@ -837,6 +868,22 @@ def scanAlt : ScanM (Except String Alt) := do
                      rustAction := some rustBody.trimAscii.toString }
     return .ok { elems := elems, action := act.trimAscii.toString, actionSpan := sp }
 
+/-- Scan the `|`-alternatives that follow a rule head. -/
+def scanAlts : ScanM (Except String (Array Alt)) := do
+  let mut alts : Array Alt := #[]
+  let mut go := true
+  while go do
+    skipWs
+    let cc ← get
+    if cc.peek == '|' then
+      set cc.next
+      match ← scanAlt with
+      | .error e => return .error e
+      | .ok a => alts := alts.push a
+    else
+      go := false
+  return .ok alts
+
 /-- Scan a rule: a head `NT :: Type`, then one or more `|`-alternatives. -/
 def scanRule : ScanM (Except String Rule) := do
   match ← scanIdent with
@@ -852,21 +899,29 @@ def scanRule : ScanM (Except String Rule) := do
     let (ty, rustTy) := splitRust (stripLineComment tyStr)
     if ty.isEmpty then
       return .error s!"rule `{lhs}` needs a result type after `::`, as in `{lhs} :: Nat` (`Unit` for a rule without a value) at byte {tyPos}"
-    let mut alts : Array Alt := #[]
-    let mut go := true
-    while go do
-      skipWs
-      let cc ← get
-      if cc.peek == '|' then
-        set cc.next
-        match ← scanAlt with
-        | .error e => return .error e
-        | .ok a => alts := alts.push a
-      else
-        go := false
-    if alts.isEmpty then
-      return .error s!"rule `{lhs}` has no alternatives: write at least one `| … \{ action }` after the `::` line at byte {sp.startPos.byteIdx}"
-    return .ok { lhs := lhs, ty := ty, alts := alts, span := sp, rustTy := rustTy }
+    match ← scanAlts with
+    | .error e => return .error e
+    | .ok alts =>
+      if alts.isEmpty then
+        return .error s!"rule `{lhs}` has no alternatives: write at least one `| … \{ action }` after the `::` line at byte {sp.startPos.byteIdx}"
+      return .ok { lhs := lhs, ty := ty, alts := alts, span := sp, rustTy := rustTy }
+
+/-- Scan `%extend N` and its `|`-alternatives. The cursor is at the `%`. -/
+def scanExtendRule : ScanM (Except String Rule) := do
+  let c ← get
+  set c.next
+  match ← scanIdent with
+  | .error e => return .error e
+  | .ok _ =>
+    match ← scanIdent with
+    | .error e => return .error s!"expected the name of the nonterminal after `%extend`: {e}"
+    | .ok (lhs, sp) =>
+      match ← scanAlts with
+      | .error e => return .error e
+      | .ok alts =>
+        if alts.isEmpty then
+          return .error s!"`%extend {lhs}` has no alternatives: write at least one `| … \{ action }` after it at byte {sp.startPos.byteIdx}"
+        return .ok { lhs := lhs, ty := "", alts := alts, span := sp, extend := true }
 
 /-! ### Lexer block scanner (`%lexer { … }`)
 
@@ -1219,9 +1274,9 @@ def scanLexerModeBlock (ds : LexDefs) : ScanM (Except String LexerMode) := do
     of `| …` rules (single mode), followed by an optional `eof => { … }` clause, which
     comes last and at most once. `fileText` is the whole `.lig` text, used to name the line
     of the first `eof` rule when there are two. -/
-partial def scanLexerBlockBody (blockSpan : Span) (fileText : String := "") :
-    ScanM (Except String LexerSpec) := do
-  let mut ds : LexDefs := #[]
+partial def scanLexerBlockBody (blockSpan : Span) (fileText : String := "")
+    (baseDefs : LexDefs := #[]) : ScanM (Except String LexerSpec) := do
+  let mut ds : LexDefs := baseDefs
   let mut rustFns : Array (String × String) := #[]
   let mut letAt : Array (String × Nat) := #[]
   -- 1. `let` definitions and `rust` declarations
@@ -1249,6 +1304,9 @@ partial def scanLexerBlockBody (blockSpan : Span) (fileText : String := "") :
       match ← scanIdent with
       | .error e => return .error e
       | .ok (nm, _) =>
+        if baseDefs.any (·.1 == nm) then
+          set c
+          return .error s!"`{nm}` is already defined by the base grammar; an extension cannot define a `let` name that the base defines"
         if let some (_, first) := letAt.find? (·.1 == nm) then
           set c
           let line := if fileText.isEmpty then "" else
@@ -1328,15 +1386,26 @@ partial def scanLexerBlockBody (blockSpan : Span) (fileText : String := "") :
     return .error (if eofAt.isSome then
       "unexpected text after the `eof` rule. The `eof` rule comes last in the `%lexer` block"
       else "unexpected text in the `%lexer` block: expected a `| pattern => action` rule, a `rule <mode> { … }` block or the `eof` rule")
-  return .ok { modes := modes, eof := eof, rustFns := rustFns, span := blockSpan }
+  return .ok { modes := modes, eof := eof, rustFns := rustFns, lets := ds.extract baseDefs.size ds.size,
+               span := blockSpan }
 
 /-- The directives that may appear at most once. `%token` and `%option` may repeat. -/
-def onceDirectives : List String := ["header", "lexerheader", "tokentype", "eof", "start", "lexer"]
+def onceDirectives : List String :=
+  ["header", "lexerheader", "tokentype", "eof", "start", "lexer", "extends"]
 
 /-- The message for a second occurrence of a directive in `onceDirectives`. -/
 def repeatedDirectiveMessage (kw : String) (firstLine : Nat) : String :=
   let first := if firstLine == 0 then "" else s!" (the first is on line {firstLine})"
   s!"`%{kw}` is given more than once{first}; remove one of them"
+
+/-- The errors on how `%extends` and `%lexer` can be combined, checked by both `.lig`
+    parsers. `isExt`: the file has `%extends`; `lexer`, `lexerExtend`: which lexer blocks it has. -/
+def checkExtensionDirectives (isExt lexer lexerExtend : Bool) : Option String :=
+  if lexerExtend && !isExt then
+    some "`%lexer extend` needs `%extends \"<base file>\"`: without a base there is no lexer to extend"
+  else if lexer && isExt then
+    some "a file with `%extends` cannot have a plain `%lexer` block; write `%lexer extend { … }` to add rules to the lexer of the base"
+  else none
 
 /-- Parse the whole `.lig` text into a `Surface`. -/
 partial def parseLig (input : String) (_fileName : String := "<lig>") :
@@ -1351,7 +1420,10 @@ partial def parseLig (input : String) (_fileName : String := "<lig>") :
   let mut eof : Option String := none
   let mut start : Option String := none
   let mut tokenType := "Tok"
+  let mut sawTokenType := false
   let mut lexer : Option LexerSpec := none
+  let mut extendsPath : Option String := none
+  let mut lexerExtend : Option (String × Nat) := none
   let mut options : Options := {}
   let mut startSpan := Span.dummy
   let mut eofSpan := Span.dummy
@@ -1396,7 +1468,7 @@ partial def parseLig (input : String) (_fileName : String := "<lig>") :
           let last := (full.splitOn ".").getLastD full
           throw s!"`%tokentype` takes a name without a namespace (got `{full}`). Open the namespace in `%header` and write `%tokentype {last}` at byte {nm.2.startPos.byteIdx}"
         throw s!"`%tokentype` takes one name; remove `{t}` at byte {pos}"
-      tokenType := nm.1
+      tokenType := nm.1; sawTokenType := true
     | "token" =>
       let (ds, c3) ← run scanTokenDecls cur; cur := c3
       tokens := tokens ++ ds
@@ -1445,39 +1517,68 @@ partial def parseLig (input : String) (_fileName : String := "<lig>") :
       match applyOption options nm.1 val with
       | .ok o => options := o
       | .error e => throw (e ++ at_)
+    | "extends" =>
+      let (p, c3) ← run scanQuotedPath cur; cur := c3
+      if let some (t, pos) := trailingText cur then
+        throw s!"`%extends` takes one quoted path; remove `{t}` at byte {pos}"
+      extendsPath := some p.1
     | "lexer" =>
-      let (blk, c3) ← run (captureBalanced '{' '}') cur; cur := c3
-      let (interior, blockSpan) := blk
-      -- Parse the block interior with a fresh cursor over its text.
-      let innerCur : Cursor := { input := interior, pos := ⟨0⟩ }
-      let off := blockSpan.startPos.byteIdx
-      let (result, stop) := (scanLexerBlockBody blockSpan input).run innerCur
-      match result with
-      | .error e =>
-          -- Offsets inside the block start at 0, so the message's own `at byte N` is not
-          -- an offset in the file. Drop it and report where the scan stopped instead.
-          let e := match e.splitOn " at byte " with
-            | msg :: _ :: _ => msg
-            | _ => e
-          throw s!"in %lexer block: {e} at byte {off + stop.pos.byteIdx}"
-      | .ok spec => lexer := some (spec.shifted off)
+      let (_, c2) := skipWs.run cur
+      if c2.startsWith "extend" && !Cursor.isIdentCont (c2.skip "extend").peek then
+        let (blk, c3) ← run (captureBalanced '{' '}') (c2.skip "extend"); cur := c3
+        lexerExtend := some (blk.1, blk.2.startPos.byteIdx)
+      else
+        let (blk, c3) ← run (captureBalanced '{' '}') cur; cur := c3
+        let (interior, blockSpan) := blk
+        -- Parse the block interior with a fresh cursor over its text.
+        let innerCur : Cursor := { input := interior, pos := ⟨0⟩ }
+        let off := blockSpan.startPos.byteIdx
+        let (result, stop) := (scanLexerBlockBody blockSpan input).run innerCur
+        match result with
+        | .error e =>
+            -- Offsets inside the block start at 0, so the message's own `at byte N` is not
+            -- an offset in the file. Drop it and report where the scan stopped instead.
+            let e := match e.splitOn " at byte " with
+              | msg :: _ :: _ => msg
+              | _ => e
+            throw s!"in %lexer block: {e} at byte {off + stop.pos.byteIdx}"
+        | .ok spec => lexer := some (spec.shifted off)
     | other => throw (unknownDirectiveMessage other ++ s!" at byte {kwPos}")
   unless sawSep do throw "missing `%%` line: the directives come first, then a line with `%%`, then the rules"
-  let some eofName := eof | throw "missing `%eof` directive: add a line such as `%eof EOF`, with `EOF` declared by a `%token EOF` line"
-  let some startName := start | throw "missing `%start` directive: add a line such as `%start expr`, with a rule `expr :: T` after `%%`"
-  unless tokens.any (·.name == eofName) do
-    throw s!"`%eof {eofName}` names a terminal that was not declared with `%token` at byte {eofSpan.startPos.byteIdx}"
+  let isExt := extendsPath.isSome
+  if let some e := checkExtensionDirectives isExt lexer.isSome lexerExtend.isSome then throw e
+  -- An extension inherits `%eof`, `%start` and `%tokentype` from its base.
+  let eofName ← match eof with
+    | some n => pure n
+    | none =>
+      if isExt then pure ""
+      else throw "missing `%eof` directive: add a line such as `%eof EOF`, with `EOF` declared by a `%token EOF` line"
+  let startName ← match start with
+    | some n => pure n
+    | none =>
+      if isExt then pure ""
+      else throw "missing `%start` directive: add a line such as `%start expr`, with a rule `expr :: T` after `%%`"
+  if !isExt then
+    unless tokens.any (·.name == eofName) do
+      throw s!"`%eof {eofName}` names a terminal that was not declared with `%token` at byte {eofSpan.startPos.byteIdx}"
   let mut rules : Array Rule := #[]
   repeat
     let (_, c1) := skipWs.run cur; cur := c1
     if cur.atEnd then break
     if cur.peek == '%' then
       let word := cur.next.identAt
+      if word == "extend" then
+        if !isExt then
+          throw s!"`%extend` needs `%extends \"<base file>\"` before `%%` at byte {cur.pos.byteIdx}"
+        let (r, c2) ← run scanExtendRule cur; cur := c2
+        rules := rules.push r
+        continue
       throw s!"`%{word}` comes after `%%`: all directives go before `%%`, and only rules follow it at byte {cur.pos.byteIdx}"
     let (r, c2) ← run scanRule cur; cur := c2
     rules := rules.push r
-  if rules.isEmpty then throw "no grammar rules found after `%%`"
-  return { header := header, lexerHeader := lexerHeader, tokenType := tokenType, tokens := tokens, eof := eofName, start := startName, rules := rules, lexer := lexer, options := options,
-           startSpan, eofSpan, optionSpans }
+  if rules.isEmpty && !isExt then throw "no grammar rules found after `%%`"
+  return { header := header, lexerHeader := lexerHeader, tokenType := if isExt && !sawTokenType then "" else tokenType,
+           tokens := tokens, eof := eofName, start := startName, rules := rules, lexer := lexer, options := options,
+           startSpan, eofSpan, optionSpans, extendsPath, lexerExtend }
 
 end Frontend

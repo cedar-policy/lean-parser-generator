@@ -327,7 +327,7 @@ def semanticDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
   -- so these warnings are left out until the errors are fixed.
   let hasError := ds.any (fun d => d.severity == .error)
   for r in s.rules do
-    if !hasError && r.lhs != s.start && !used.contains r.lhs then
+    if !hasError && r.lhs != s.start && !s.replacedStarts.contains r.lhs && !used.contains r.lhs then
       -- Only report the first defining rule of the nonterminal.
       if (s.rules.find? (·.lhs == r.lhs)).map (·.span) == some r.span then
         ds := ds.push (LigDiagnostic.ofSpan r.span .warning
@@ -394,6 +394,11 @@ def collectDiagnostics (input : String) : Array LigDiagnostic :=
     #[{ startByte := off, endByte := max (off + 1) (min endByte input.utf8ByteSize),
         severity := .error, message := msg }]
   | .ok surface0 => Id.run do
+    -- The server reads one file. An extension needs its base to resolve symbols, so
+    -- only its syntax is checked here.
+    if surface0.extendsPath.isSome then
+      return #[LigDiagnostic.ofSpan Span.dummy .warning
+        "this grammar has `%extends`: the language server checks its syntax only, because the symbols resolve against the base file. Run `leanparsergenerator --print-grammar bnf` to check the merged grammar"]
     -- Expand parameterized-rule macros first, so the semantic checks (undefined
     -- symbols, unused nonterminals, LR conflicts) run on the same grammar the
     -- generator sees. Otherwise a `list(x)` element would be falsely reported as an

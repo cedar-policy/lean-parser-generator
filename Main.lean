@@ -40,6 +40,7 @@ public import LeanParserGenerator.Emit.ErrorList
 public import LeanParserGenerator.Emit.CodegenLexerRoundtrip
 public import LeanParserGenerator.Emit.CodegenParserRoundtrip
 public import LeanParserGenerator.Frontend.File
+public import LeanParserGenerator.Frontend.Extend
 public import LeanParserGenerator.Frontend.Diagnostics
 public import LeanParserGenerator.Version
 
@@ -170,15 +171,36 @@ private def locateParseError (ligPath input msg : String) (kind : String := "par
       let msg := if msg.endsWith suffix then (msg.dropEnd suffix.length).toString else msg
       s!"{ligPath}:{line + 1}:{col + 1}: {kind}: {msg}"
 
-private def prepareFile (ligPath : String) : IO (Except String (String × Surface × PreparedGrammar)) := do
+/-- Read and parse a `.lig`, and merge in the grammar it extends (`%extends "<path>"`, read
+    relative to this file, recursively). `chain` holds the real paths of the files being
+    loaded, to reject a cycle. Errors come back located in the file that has them. -/
+private partial def loadSurface (ligPath : String) (chain : List String := []) :
+    IO (Except String (String × Surface)) := do
   unless ← System.FilePath.pathExists ligPath do
     return .error s!"cannot read `{ligPath}`: no such file"
   if ← System.FilePath.isDir ligPath then
     return .error s!"cannot read `{ligPath}`: it is a directory"
+  let real := (← IO.FS.realPath ligPath).toString
+  if chain.contains real then
+    return .error s!"{ligPath}: `%extends` forms a cycle: {" -> ".intercalate (chain.reverse ++ [real])}"
   let input ← IO.FS.readFile ligPath
   match parseLig input with
   | .error error => return .error (locateParseError ligPath input error)
   | .ok surface0 =>
+    let surface0 := { surface0 with origin := some ⟨ligPath, input⟩ }
+    let some rel := surface0.extendsPath | return .ok (input, surface0)
+    let basePath := if (System.FilePath.mk rel).isAbsolute then rel else dirOfPath ligPath ++ rel
+    match ← loadSurface basePath (real :: chain) with
+    | .error error => return .error error
+    | .ok (_, base) =>
+      match extendSurface base surface0 with
+      | .error error => return .error (locateParseError ligPath input error "extension error")
+      | .ok merged => return .ok (input, merged)
+
+private def prepareFile (ligPath : String) : IO (Except String (String × Surface × PreparedGrammar)) := do
+  match ← loadSurface ligPath with
+  | .error error => return .error error
+  | .ok (input, surface0) =>
     -- The path written into the generated modules is relative to the working
     -- directory when the `.lig` is under it, so that the output does not depend on
     -- where the checkout lives.
