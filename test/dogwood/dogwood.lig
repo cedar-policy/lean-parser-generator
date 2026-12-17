@@ -1,12 +1,15 @@
--- Extension of the Cedar policy grammar in `cedar.lig`. `%extends`, `%extend` and
--- `%lexer extend` are merged into the base grammar before generation (see
--- LeanParserGenerator/Frontend/Extend.lean). `merged.lig` is the hand-written
--- concatenation of both files that the merge result is compared with.
-%extends "cedar.lig"
+-- An extension of the Cedar policy grammar in `test/cedar/cedar.lig`, which this file reads
+-- unchanged. `%extends`, `%extend` and `%lexer extend` are merged into the base grammar before
+-- generation (docs/GRAMMAR_EXTENSION.md). It adds what the Dogwood language has on top of Cedar:
+-- `temporal { … }` blocks as a primary expression and as a condition body, a `guardrails` tag
+-- before a condition body, and top-level `def` declarations whose bodies are kept as raw text.
+-- The raw text values are the extension hooks `Primary.ext` and `Policy.macroDef` of
+-- `test/cedar/CedarAst.lean`.
+%extends "../cedar/cedar.lig"
 
 -- Options are not inherited from the base grammar.
 %option compress_tables
-%option module_prefix cedarext
+%option module_prefix dogwood
 %option parseStr
 
 %token <String> RAW_CHUNK

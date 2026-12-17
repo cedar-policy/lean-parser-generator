@@ -14,15 +14,15 @@
  limitations under the License.
 -/
 
-import cedarext.MergedParser
-import cedarext.MergedLexer
+import cedar.CedarParser
+
+/-!
+Prints the syntax tree that the Cedar parser returns for a file, for `dogwood-samples` to compare
+with the tree of the extension. Exits with 1 if the file does not parse.
+-/
+
 def main (args : List String) : IO UInt32 := do
-  for f in args do
-    let s ← IO.FS.readFile f
-    match MergedLexer.tokenize s with
-    | .error _ => IO.println s!"{f}: LEXERR"
-    | .ok _ =>
-      match MergedParser.parseStr s 30 with
-      | none => IO.println s!"{f}: PARSEERR"
-      | some p => do IO.println s!"{f}: OK"; IO.FS.writeFile (f ++ ".out") (reprStr p)
-  return 0
+  let some file := args.head? | IO.eprintln "usage: cedar-dump <file>"; return 2
+  match CedarParser.parseStr (← IO.FS.readFile file) 30 with
+  | some p => IO.println (reprStr p); return 0
+  | none => return 1

@@ -2,14 +2,14 @@
 
 A `.lig` file can add to the grammar of another `.lig` file. This is the Menhir idea of splitting a grammar over files that are joined before any analysis (Menhir manual, section 5.1), with one base and additive changes only. The merge is done on the parsed `Surface`, before macro expansion. Macros, the Pager construction, the emitters and the proofs see one ordinary grammar, so the merged grammar is verified exactly like a grammar written in one file.
 
-The use case is a language that extends another one, such as `test/cedarext/ext.lig`, which extends the Cedar grammar `test/cedarext/cedar.lig` with raw-text macro definitions and a `temporal { … }` marker.
+The use case is a language that extends another one. `test/dogwood/dogwood.lig` extends the Cedar grammar `test/cedar/cedar.lig`, which it reads unchanged, with raw-text `def` declarations, `temporal { … }` blocks and a `guardrails` tag. The base AST has to leave room for the extension's values, because a Lean `inductive` cannot be extended afterwards. `test/cedar/CedarAst.lean` has two constructors for this, `Primary.ext` and `Policy.macroDef`, which the Cedar grammar never produces. `lake exe dogwood-samples` parses the samples of `test/dogwood/samples` and checks that a Cedar policy gets the same syntax tree from the extension as from the Cedar parser.
 
 ## Syntax
 
 ```
 %extends "cedar.lig"            -- the base file, relative to this file
 
-%option module_prefix cedarext  -- options are not inherited
+%option module_prefix dogwood   -- options are not inherited
 %token <String> RAW_CHUNK       -- new tokens only
 %lexer extend {                 -- same syntax as `%lexer { … }`
   rule main {                   -- rules of the mode `main` go before those of the base
@@ -44,9 +44,10 @@ A position in a merged grammar names the file that has the item. An LR(1) confli
 
 Internally the spans of a grammar are offsets in one byte space that its files share. The extension keeps the offsets of its own text, and `extendSurface` moves the base past the end of that text. `Surface.originAt?` finds the file of an offset, and `Surface.locate?` gives the file and the offset in it.
 
+The language server checks the merged grammar too (`docs/LANGUAGE_SERVER.md`). It shows a diagnostic about a base item on the `%extends` line of the open document.
+
 ## Limits of this version
 
-- The language server checks only the syntax of a file with `%extends`, because it reads one document and the symbols resolve against the base file.
 - Lean backend only. `%option gen_rust` and the Rust-only syntax of the base are not tested with `%extends`.
 - `%option roundtrip_lexer` supports one mode only, so an extension that adds modes cannot use it.
 - There is no `-I` search path. A path in `%extends` is relative to its file.

@@ -47,6 +47,9 @@ pub struct Annotation {
 #[allow(non_camel_case_types)]
 pub enum Policy {
     Policy(PolicyImpl),
+    /// A top-level macro declaration of an extension: kind, name, parameter names and the raw
+    /// body text. The Cedar grammar never produces it.
+    MacroDef(String, Ident, Vec<String>, String),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -169,6 +172,8 @@ pub enum Primary {
     Expr(Box<Expr>),
     ExprList(std::collections::VecDeque<Expr>),
     Record(std::collections::VecDeque<RecInit>),
+    /// An extension block kept as raw text: tag and body. The Cedar grammar never produces it.
+    Ext(String, String),
 }
 
 #[derive(Clone, Debug, PartialEq)]

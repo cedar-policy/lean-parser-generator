@@ -66,7 +66,7 @@ def ligFiles : List String := [
   "test/calc/calc.lig", "test/imp/imp.lig", "test/cedar/cedar.lig",
   "test/cedarschema/CedarSchema.lig", "test/cedarentities/CedarEntities.lig",
   "test/c99/c99.lig", "test/rustactions/rustactions.lig", "test/asm/asm.lig",
-  "test/spanuse/SpanUse.lig", "test/edge/Edge.lig", "test/cedarext/ext.lig",
+  "test/spanuse/SpanUse.lig", "test/edge/Edge.lig", "test/dogwood/dogwood.lig",
   "LeanParserGenerator/Frontend/lig.lig" ]
 
 /-- A grammar around one rule, for the shapes of `!!rust{…}` that the fixtures do not cover. -/
