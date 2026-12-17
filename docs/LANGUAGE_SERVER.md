@@ -41,6 +41,12 @@ Each diagnostic carries a precise source range: byte offsets from the `Surface`
 spans the frontend already threads through, converted to LSP line/character
 positions (UTF-16 code units) by `Frontend.byteToLineCol`.
 
+## Grammars that extend another
+
+A document with `%extends` is checked as the merged grammar (see `docs/GRAMMAR_EXTENSION.md`). The server reads the base file relative to the document's path, and the file it extends in turn. A base file that is open in the editor is read from the editor's copy, so unsaved edits count, and the documents that extend it are checked again when it changes. A diagnostic about an item of a base file is shown on the `%extends` line of the document, and its message starts with the base file, line and column. Diagnostics are published for the document only, so the base file has its own diagnostics when it is open. If the base cannot be read, the document gets one error on the `%extends` line and no other check. A document that is not a `file://` URI is checked as syntax only.
+
+`Frontend.collectDiagnosticsWith input path bases` is the function behind this; `bases` is the chain of files, nearest base first.
+
 ## Protocol support
 
 Document synchronization is **full** (`TextDocumentSyncKind.Full`).
@@ -50,7 +56,7 @@ Document synchronization is **full** (`TextDocumentSyncKind.Full`).
 | `initialize` | advertises full text sync + open/close, returns `serverInfo` |
 | `initialized` | ignored |
 | `textDocument/didOpen` | stores the document and publishes diagnostics |
-| `textDocument/didChange` | updates the document and re-publishes diagnostics |
+| `textDocument/didChange` | updates the document and re-publishes diagnostics, also for open documents that have `%extends` |
 | `textDocument/didClose` | drops the document and clears its diagnostics |
 | `shutdown` / `exit` | orderly shutdown (exit code 0 after a `shutdown`) |
 | any other request | replies `methodNotFound` so clients never hang |
