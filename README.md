@@ -339,7 +339,7 @@ hand.
 
 ## Status
 
-This is version 0.1.0. Before 1.0, a minor version may change a stable interface, and [`CHANGELOG.md`](CHANGELOG.md) will say so. Experimental interfaces may change or disappear in any release.
+This is version 0.1.1. Before 1.0, a minor version may change a stable interface, and [`CHANGELOG.md`](CHANGELOG.md) will say so. Experimental interfaces may change or disappear in any release.
 
 | Interface | Status |
 |---|---|
