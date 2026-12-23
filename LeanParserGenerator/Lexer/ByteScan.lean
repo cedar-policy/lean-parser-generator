@@ -303,11 +303,10 @@ def byteOfFlat (f : FlatDFA) : ByteDFA := Id.run do
   for sid in [0:nBoundary] do
     let a := f.accept.getD sid (-1)
     if a ≥ 0 then accepts := accepts.push (sid, a)
-  -- Intermediate states are interned by the future they encode: the remaining
-  -- byte-range suffix of the sequence and the eventual target. Two chains with the
-  -- same suffix+target are the same state, so continuation tails are shared across
-  -- all source states and classes — without this the Unicode catch-all class blows
-  -- the state count up per source state.
+  -- Intermediate states are interned by the source state and the byte-range prefix, so
+  -- the chains from `sid` that start with the same lead byte share their first state. A key
+  -- on the suffix and the target instead gives such chains two states, and the second edge
+  -- on the lead byte overwrites the first in `trans`.
   for sid in [0:nBoundary] do
     for ci in [0:f.nClasses] do
       let lo := f.bounds.getD ci 0
@@ -325,7 +324,7 @@ def byteOfFlat (f : FlatDFA) : ByteDFA := Id.run do
             let nextState ←
               if isLast then pure tgt
               else
-                let key := (tgt, seq.extract (j+1) m)
+                let key := (sid, seq.extract 0 (j+1))
                 match interned.get? key with
                 | some q => pure q
                 | none =>

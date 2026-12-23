@@ -87,6 +87,13 @@ private def commentParity : Bool :=
 
 example : commentParity = true := by native_decide
 
+/-- U+00A0 (white space) and the string body `[^"\\]` share the UTF-8 lead byte 0xC2. -/
+private def noBreakSpaceBytes : Bool :=
+  (CedarLexer.tokenizeByte "\"\u0080\u00bf\"\u00a0true").toOption ==
+    some [.STRINGLIT "\u0080\u00bf", .TRUE, .EOF]
+
+example : noBreakSpaceBytes = true := by native_decide
+
 private def multilineStringParity : Bool :=
   match CedarLexer.tokenize "\"line one\nline two\"" with
   | .ok tokens => tokens.map (·.val) == [.STRINGLIT "line one\nline two", .EOF]
