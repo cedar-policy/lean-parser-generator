@@ -104,6 +104,8 @@ def unparsePolicy : Policy → List Tok
       (annotations.map unparseAnnotation).flatten ++
       [eff, .LPAREN] ++ List.intercalate [Tok.COMMA] (vars.map unparseVar) ++ [.RPAREN] ++
       condToks ++ [.SEMICOLON]
+  -- Only a grammar that extends Cedar produces this constructor; it has no Cedar syntax.
+  | .macroDef .. => []
 
 /-- Token generator for a `Policies` CST (parser roundtrip, DESIGN §16.5). -/
 def unparsePolicies (p : Policies) : List Tok :=

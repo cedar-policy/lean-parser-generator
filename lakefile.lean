@@ -110,6 +110,10 @@ def genTargets : Array GenTarget := #[
       "test/cedar/CedarLexer.lean", "test/cedar/CedarLexerRoundtrip.lean",
       "test/cedar/CedarParserRoundtrip.lean", "test/cedar/rust/src/generated.rs"] },
   -- Cedar schema
+  -- An extension of the Cedar grammar. It reads `test/cedar/cedar.lig`.
+  { lig := "test/dogwood/dogwood.lig"
+    outputs := #["test/dogwood/DogwoodVerified.lean", "test/dogwood/DogwoodParser.lean",
+      "test/dogwood/DogwoodLexer.lean"] },
   { lig := "test/cedarschema/CedarSchema.lig"
     outputs := #["test/cedarschema/CedarSchemaVerified.lean",
       "test/cedarschema/CedarSchemaParser.lean", "test/cedarschema/CedarSchemaLexer.lean",
@@ -230,6 +234,8 @@ lean_lib «VerifiedMid» where
     `cedar.CedarLexerRoundtripSupport, `cedar.CedarLexerRoundtrip,
     `cedar.CedarUnparse, `cedar.CedarPrintable,
     `cedar.CedarParserRoundtrip, `cedar.CedarParserRoundtripProof,
+    -- An extension of the Cedar grammar
+    `dogwood.DogwoodLexer, `dogwood.DogwoodParser, `dogwood.DogwoodVerified,
     -- Cedar schema
     `cedarschema.CedarSchemaAst, `cedarschema.CedarSchemaLexer,
     `cedarschema.CedarSchemaParser, `cedarschema.CedarSchemaVerified,
@@ -307,6 +313,20 @@ lean_exe «lig-option-test» where
 lean_exe «cli-test» where
   srcDir := "test"
   root := `cli.CliTest
+
+/-- Runs the parser of the Cedar extension `test/dogwood/dogwood.lig` on its samples. Run from
+    the repository root. -/
+lean_exe «dogwood-samples» where
+  srcDir := "test"
+  root := `dogwood.DogwoodSamples
+  needs := #[parsers]
+
+/-- Prints the syntax tree of the Cedar parser for a file. `dogwood-samples` runs it, so build it
+    first (`lake build cedar-dump dogwood-samples`). -/
+lean_exe «cedar-dump» where
+  srcDir := "test"
+  root := `dogwood.CedarDump
+  needs := #[parsers]
 
 /-- End-to-end functional parser tests (calc, imp, cedar, spanuse, rustactions) and the error-state
     enumerator test. No verified modules; kept out of the heavy path. Builds the

@@ -55,7 +55,8 @@ def stripSpans (s : Surface) : Surface :=
     tokens := s.tokens.map stripTok,
     rules := s.rules.map stripRule,
     lexer := s.lexer.map stripLexer,
-    startSpan := Span.dummy, eofSpan := Span.dummy, optionSpans := #[] }
+    startSpan := Span.dummy, eofSpan := Span.dummy, optionSpans := #[],
+    lexerExtend := s.lexerExtend.map fun (text, _) => (text, 0) }
 
 private def norm : Except String Surface → String
   | .ok s => toString (repr (stripSpans s))
@@ -65,7 +66,7 @@ def ligFiles : List String := [
   "test/calc/calc.lig", "test/imp/imp.lig", "test/cedar/cedar.lig",
   "test/cedarschema/CedarSchema.lig", "test/cedarentities/CedarEntities.lig",
   "test/c99/c99.lig", "test/rustactions/rustactions.lig", "test/asm/asm.lig",
-  "test/spanuse/SpanUse.lig", "test/edge/Edge.lig",
+  "test/spanuse/SpanUse.lig", "test/edge/Edge.lig", "test/dogwood/dogwood.lig",
   "LeanParserGenerator/Frontend/lig.lig" ]
 
 /-- A grammar around one rule, for the shapes of `!!rust{…}` that the fixtures do not cover. -/
@@ -90,6 +91,11 @@ def edgeCases : List (String × String) := [
     withRule "s :: Nat\n  | n=N { n }\n"),
   ("Rust action on one alternative only",
     withRule "s :: Nat\n  | n=N { n } !!rust{ n }\n  | A { 0 }\n"),
+  ("an extension: %extends, %lexer extend and %extend",
+    "%extends \"base.lig\"\n%token <Nat> M\n%lexer extend {\n  let d = ['0'-'9']\n  | d+ as s => { Tok.M s.toNat! }\n}\n" ++
+    "%%\n%extend s\n  | m=M { m }\nt :: Nat\n  | m=M { m }\n"),
+  ("an extension without lexer, start or tokentype",
+    "%extends \"base.lig\"\n%%\nt :: Nat\n  | { 0 }\n"),
   ("parseStr option with a lexer",
     "%header {\n}\n%tokentype Tok\n%token A\n%token EOF\n%eof EOF\n%option parseStr\n" ++
     "%lexer {\n  | \"a\" => { Tok.A }\n  | ' '+ => skip\n  eof => { Tok.EOF }\n}\n" ++
