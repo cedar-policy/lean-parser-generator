@@ -78,7 +78,10 @@ structure GenTarget where
       Used for the bootstrap, whose outputs live in a `Generated/` directory under a
       dotted module prefix that cannot be recovered by path inference. -/
   explicitArgs : Option (Array String) := none
-
+  /-- Further input files, relative to the package directory, that the generator reads
+      (the messages file named by `%option messages`). An output older than one of them
+      is stale. -/
+  inputs : Array String := #[]
 
 /-- Committed generated outputs. Each grammar produces two backends;
     output names and modules are inferred from the `.lig` stem and its `%option`s
@@ -108,7 +111,8 @@ def genTargets : Array GenTarget := #[
   { lig := "test/cedar/cedar.lig"
     outputs := #["test/cedar/CedarVerified.lean", "test/cedar/CedarParser.lean",
       "test/cedar/CedarLexer.lean", "test/cedar/CedarLexerRoundtrip.lean",
-      "test/cedar/CedarParserRoundtrip.lean", "test/cedar/rust/src/generated.rs"] },
+      "test/cedar/CedarParserRoundtrip.lean", "test/cedar/rust/src/generated.rs"]
+    inputs := #["test/cedar/cedar.messages"] },
   -- Cedar schema
   { lig := "test/cedarschema/CedarSchema.lig"
     outputs := #["test/cedarschema/CedarSchemaVerified.lean",
@@ -147,18 +151,21 @@ def heavyGenTargets : Array GenTarget := #[
 def regenSpec (dir : System.FilePath) (exeFile : System.FilePath)
     (spec : GenTarget) : IO Unit := do
   let ligPath := dir / spec.lig
-  -- Regenerate when any expected output is missing or older than the input or the
-  -- generator executable.
+  -- Regenerate when any expected output is missing or older than the input, one of the
+  -- further inputs, or the generator executable.
   let mut regenerate := false
   let ligMtime := (← ligPath.metadata).modified
   let exeMtime := (← exeFile.metadata).modified
+  let mut inputMtimes := #[ligMtime, exeMtime]
+  for inp in spec.inputs do
+    inputMtimes := inputMtimes.push (← (dir / inp).metadata).modified
   for out in spec.outputs do
     let outPath := dir / out
     if !(← System.FilePath.pathExists outPath) then
       regenerate := true
     else
       let outMtime := (← outPath.metadata).modified
-      if outMtime < ligMtime || outMtime < exeMtime then
+      if inputMtimes.any (outMtime < ·) then
         regenerate := true
   if regenerate then
     let args := spec.explicitArgs.getD #[spec.lig]
@@ -284,6 +291,13 @@ lean_exe «cedar-bench» where
   root := `cedar.CedarBench
   needs := #[parsers]
 
+/-- Prints the syntax-error messages of the Cedar parser for the policies in
+    `test/cedar/errors`, or checks them against `messages.expected` (`--check`). -/
+lean_exe «cedar-error-demo» where
+  srcDir := "test"
+  root := `cedar.CedarErrorDemo
+  needs := #[parsers]
+
 /-- Cedar entities corpus test -/
 lean_exe «cedarentities-corpus-test» where
   srcDir := "test"
@@ -314,8 +328,9 @@ lean_exe «cli-test» where
 lean_lib «ParserTests» where
   srcDir := "test"
   roots := #[`calc.CalcAst, `calc.CalcLexer, `calc.CalcParser, `calc.ParserTestCalc,
-    `calc.PositionTest, `calc.ErrorMessageTest, `calc.ErrorListTest,
+    `calc.PositionTest, `calc.ErrorMessageTest, `calc.MessagesFileTest,
     `cedar.CedarAst, `cedar.CedarLexer, `cedar.CedarParser, `cedar.ParserTestCedar, `cedar.LexErrorTest,
+    `cedar.MessageKeyTest,
     `spanuse.SpanUseLexer, `spanuse.SpanUseParser, `spanuse.SpanUseTest,
     `edge.EdgeLexer, `edge.EdgeParser, `edge.EdgeVerified, `edge.EdgeTest,
     `imp.ImpAst, `imp.ImpParser, `imp.ParserTestImp,

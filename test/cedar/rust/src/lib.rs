@@ -53,3 +53,23 @@ impl Parser {
         generated::parse(tokens, &mut self.stack, &mut self.nodes).map_err(Error::Parse)
     }
 }
+
+/// Renders the syntax-error demonstration for the `.cedar` files of `dir`, in name order:
+/// for every file, a line `== NAME ==` followed by the text of
+/// `generated::error_message_str` on the file, or `ok` when the file parses. The Lean
+/// executable `cedar-error-demo` prints the same text.
+pub fn render_error_demo(dir: &std::path::Path) -> std::io::Result<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)?
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".cedar"))
+        .collect();
+    names.sort();
+    let mut out = String::new();
+    for name in names {
+        let src = std::fs::read_to_string(dir.join(&name))?;
+        let msg = generated::error_message_str(&src).unwrap_or_else(|| "ok".to_string());
+        out.push_str(&format!("== {name} ==\n{msg}\n"));
+    }
+    Ok(out)
+}

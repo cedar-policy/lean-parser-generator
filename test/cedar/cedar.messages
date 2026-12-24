@@ -1,0 +1,559 @@
+## 98 error state(s), 0 of them without a sentence.
+## An entry is one or more sentences (`>` and terminal names; the end of input follows
+## the last one), then the message that the generated parser shows for every syntax
+## error in the state of the sentence, the state right after its last shift. An entry
+## whose message is <YOUR SYNTAX ERROR MESSAGE HERE> gives the default message.
+## In a message, `$0`, `$1`, ... are the source text of the stack cells (`$0` is the last
+## token), `$found` is the offending token, `$expected` the expected list, `$$` is `$`.
+## A message line `$if T text` shows `text` only when the terminal `T` is expected.
+## Lines that start with `##` are rewritten by `leanparsergenerator --update-errors`.
+
+# Syntax-error messages of the Cedar policy parser generated from cedar.lig, which names
+# this file with `%option messages cedar.messages`.
+#
+# Each entry is one or more sentences (`>` and terminal names of cedar.lig; the end of
+# input follows the last one) and a message. The generator runs every sentence through the
+# parser and attaches the message to the state right after the last shift of its syntax
+# error; the parser shows the message for every syntax error in that state.
+#
+# To refresh the `##` comments and list the error states without a message:
+#   leanparsergenerator --update-errors test/cedar/cedar.lig
+# It prints the file to stdout with a template entry appended for each such state.
+# The states without an entry here give the default message, with the groups below.
+
+%name TRUE `true`
+%name FALSE `false`
+%name IF `if`
+%name PERMIT `permit`
+%name FORBID `forbid`
+%name WHEN `when`
+%name UNLESS `unless`
+%name IN `in`
+%name HAS `has`
+%name LIKE `like`
+%name IS `is`
+%name THEN `then`
+%name ELSE `else`
+%name PRINCIPAL `principal`
+%name ACTION `action`
+%name RESOURCE `resource`
+%name CONTEXT `context`
+%name OTHER_SLOT template slot
+%name IDENTIFIER identifier
+%name NUMBER integer
+%name STRINGLIT string literal
+
+# The groups are tried in this order. A group replaces its terminals in an expected list
+# when all of them are expected and no earlier group has replaced one of them. The three
+# operator groups are the sets of operators that can follow an expression: all of them;
+# without `has`, `like` and `is` after an operand of `in` or of a comparison; and without
+# the comparison operators either after the second operand of `has`, `like` or `is`. The
+# member access `.` counts as an operator. The call `(` and the index `[`, which can also
+# follow an expression, are not operators, so each group holds them too and its label
+# names them after `an operator`.
+%group expr an expression
+%group { rel_op HAS LIKE IS OR AND PLUS MINUS STAR SLASH PERCENT DOT LPAREN LBRACKET } an operator, `(`, `[`
+%group { rel_op OR AND PLUS MINUS STAR SLASH PERCENT DOT LPAREN LBRACKET } an operator, `(`, `[`
+%group { OR AND PLUS MINUS STAR SLASH PERCENT DOT LPAREN LBRACKET } an operator, `(`, `[`
+%group any_ident an identifier
+%group rel_op a comparison operator
+
+# Policy structure.
+
+> SEMICOLON
+## sample: `;`
+## state 0
+## item: S' ::= . policies $
+## stack: empty
+## expected: an identifier, `@` or end of input
+expected a policy, which starts with `permit` or `forbid` (possibly after annotations such as `@id("...")`); found $found
+
+# The parser reaches the states after `permit` and after `forbid` at the start of a
+# policy, where `(` is expected, and where it expects the keyword of a condition, where
+# `{` is expected: after a policy whose `;` is missing, it reads `forbid` as the keyword
+# of a condition of that policy. The `$if LBRACE` line shows the hint only in the second
+# context.
+> PERMIT PRINCIPAL
+## sample: `permit` `principal`
+## state 12
+## item: common_ident ::= PERMIT .
+## stack: $2 = list_policy, $1 = list_annotation, $0 = PERMIT
+## expected: `(`
+> FORBID PRINCIPAL
+## sample: `forbid` `principal`
+## state 13
+## item: common_ident ::= FORBID .
+## stack: $2 = list_policy, $1 = list_annotation, $0 = FORBID
+## expected: `(`
+unexpected $found after `$0`; expected $expected
+$if LBRACE hint: if `$0` starts a new policy, end the policy before it with `;`
+
+> PERMIT LPAREN STRINGLIT
+## sample: `permit` `(` string literal
+## state 30
+## item: policy ::= list_annotation any_ident LPAREN . variable_def_list RPAREN list_cond SEMICOLON
+## stack: $3 = list_policy, $2 = list_annotation, $1 = any_ident, $0 = LPAREN
+## expected: an identifier or `)`
+expected `principal`, `action`, `resource` or `)` in the scope of the policy; found $found
+
+> PERMIT LPAREN PRINCIPAL COMMA STRINGLIT
+## sample: `permit` `(` `principal` `,` string literal
+## state 39
+## item: variable_def_comma_tail ::= COMMA .
+## item: variable_def_comma_tail ::= COMMA . variable_def variable_def_comma_tail
+## stack: $5 = list_policy, $4 = list_annotation, $3 = any_ident, $2 = LPAREN, $1 = variable_def, $0 = COMMA
+## expected: an identifier or `)`
+expected a scope variable (`principal`, `action` or `resource`) or `)` after `,`; found $found
+
+> PERMIT LPAREN RPAREN EOF
+## sample: `permit` `(` `)` end of input
+## state 37
+## item: policy ::= list_annotation any_ident LPAREN variable_def_list RPAREN . list_cond SEMICOLON
+## stack: $5 = list_policy, $4 = list_annotation, $3 = any_ident, $2 = LPAREN, $1 = variable_def_list, $0 = RPAREN
+## expected: an identifier or `;`
+expected `;` at the end of the policy, or a condition `when { ... }` or `unless { ... }`; found $found
+
+> PERMIT LPAREN RPAREN WHEN LBRACE TRUE RBRACE EOF
+## sample: `permit` `(` `)` `when` `{` `true` `}` end of input
+## state 154
+## item: cond ::= any_ident LBRACE expr RBRACE .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = expr, $0 = RBRACE
+## expected: an identifier or `;`
+expected `;` at the end of the policy, or another condition; found $found
+
+> PERMIT LPAREN RPAREN SEMICOLON SEMICOLON
+## sample: `permit` `(` `)` `;` `;`
+## state 50
+## item: policy ::= list_annotation any_ident LPAREN variable_def_list RPAREN list_cond SEMICOLON .
+## stack: $7 = list_policy, $6 = list_annotation, $5 = any_ident, $4 = LPAREN, $3 = variable_def_list, $2 = RPAREN, $1 = list_cond, $0 = SEMICOLON
+## expected: an identifier, `@` or end of input
+expected another policy or the end of input after `;`; found $found
+
+> PERMIT LPAREN RPAREN WHEN LBRACE RBRACE
+## sample: `permit` `(` `)` `when` `{` `}`
+## state 86
+## item: cond ::= any_ident LBRACE . expr RBRACE
+## stack: $8 = list_policy, $7 = list_annotation, $6 = any_ident, $5 = LPAREN, $4 = variable_def_list, $3 = RPAREN, $2 = list_cond, $1 = any_ident, $0 = LBRACE
+## expected: an expression
+expected an expression in the body of `$1 { ... }`; found $found
+
+# Annotations.
+
+> AT LPAREN
+## sample: `@` `(`
+## state 6
+## item: annotation ::= AT . any_ident
+## item: annotation ::= AT . any_ident LPAREN str_lit RPAREN
+## stack: $2 = list_policy, $1 = list_annotation, $0 = AT
+## expected: an identifier
+expected the name of an annotation after `@`; found $found
+
+> AT IDENTIFIER LPAREN NUMBER
+## sample: `@` identifier `(` integer
+## state 31
+## item: annotation ::= AT any_ident LPAREN . str_lit RPAREN
+## stack: $4 = list_policy, $3 = list_annotation, $2 = AT, $1 = any_ident, $0 = LPAREN
+## expected: string literal
+the value of the annotation `@$1` must be a string literal, as in `@$1("...")`; found $found
+
+# Operators and `if`.
+
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT LT RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `<` `}`
+## state 56
+## item: rel_op ::= LT .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = add, $0 = LT
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT LEQ RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `<=` `}`
+## state 57
+## item: rel_op ::= LEQ .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = add, $0 = LEQ
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT GEQ RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `>=` `}`
+## state 58
+## item: rel_op ::= GEQ .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = add, $0 = GEQ
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT GT RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `>` `}`
+## state 59
+## item: rel_op ::= GT .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = add, $0 = GT
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT NEQ RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `!=` `}`
+## state 60
+## item: rel_op ::= NEQ .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = add, $0 = NEQ
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT EQ RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `==` `}`
+## state 61
+## item: rel_op ::= EQ .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = add, $0 = EQ
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT IN RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `in` `}`
+## state 62
+## item: rel_op ::= IN .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = add, $0 = IN
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT SINGLE_EQ RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `=` `}`
+## state 63
+## item: rel_op ::= SINGLE_EQ .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = add, $0 = SINGLE_EQ
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT OR RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `||` `}`
+## state 121
+## item: or_tail ::= OR . and_expr or_tail
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = and_expr, $0 = OR
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT AND RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `&&` `}`
+## state 123
+## item: and_tail ::= AND . relation and_tail
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = relation, $0 = AND
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT PLUS RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `+` `}`
+## state 93
+## item: add_op ::= PLUS .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = mult, $0 = PLUS
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT MINUS RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `-` `}`
+## state 94
+## item: add_op ::= MINUS .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = mult, $0 = MINUS
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT STAR RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `*` `}`
+## state 97
+## item: mult_op ::= STAR .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = unary, $0 = STAR
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT SLASH RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `/` `}`
+## state 98
+## item: mult_op ::= SLASH .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = unary, $0 = SLASH
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT PERCENT RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `%` `}`
+## state 99
+## item: mult_op ::= PERCENT .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = unary, $0 = PERCENT
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE BANG RBRACE
+## sample: `permit` `(` `)` `when` `{` `!` `}`
+## state 68
+## item: unary ::= BANG . member
+## item: unary ::= BANG . BANG member
+## item: unary ::= BANG . BANG BANG member
+## item: unary ::= BANG . BANG BANG BANG member
+## item: unary ::= BANG . BANG BANG BANG bang_more member
+## stack: $9 = list_policy, $8 = list_annotation, $7 = any_ident, $6 = LPAREN, $5 = variable_def_list, $4 = RPAREN, $3 = list_cond, $2 = any_ident, $1 = LBRACE, $0 = BANG
+## expected: an identifier, `?principal`, `?resource`, template slot, integer, string literal, `(`, `{`, `[` or `!`
+> PERMIT LPAREN RPAREN WHEN LBRACE MINUS RBRACE
+## sample: `permit` `(` `)` `when` `{` `-` `}`
+## state 69
+## item: unary ::= MINUS . member
+## item: unary ::= MINUS . MINUS member
+## item: unary ::= MINUS . MINUS MINUS member
+## item: unary ::= MINUS . MINUS MINUS MINUS member
+## item: unary ::= MINUS . MINUS MINUS MINUS dash_more member
+## stack: $9 = list_policy, $8 = list_annotation, $7 = any_ident, $6 = LPAREN, $5 = variable_def_list, $4 = RPAREN, $3 = list_cond, $2 = any_ident, $1 = LBRACE, $0 = MINUS
+## expected: an identifier, `?principal`, `?resource`, template slot, integer, string literal, `(`, `{`, `[` or `-`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF RBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `}`
+## state 89
+## item: expr ::= IF . expr THEN expr ELSE expr
+## item: special_ident ::= IF .
+## stack: $9 = list_policy, $8 = list_annotation, $7 = any_ident, $6 = LPAREN, $5 = variable_def_list, $4 = RPAREN, $3 = list_cond, $2 = any_ident, $1 = LBRACE, $0 = IF
+## expected: an expression or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF TRUE THEN RBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `true` `then` `}`
+## state 155
+## item: expr ::= IF expr THEN . expr ELSE expr
+## stack: $11 = list_policy, $10 = list_annotation, $9 = any_ident, $8 = LPAREN, $7 = variable_def_list, $6 = RPAREN, $5 = list_cond, $4 = any_ident, $3 = LBRACE, $2 = IF, $1 = expr, $0 = THEN
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE IF TRUE THEN TRUE ELSE RBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `true` `then` `true` `else` `}`
+## state 205
+## item: expr ::= IF expr THEN expr ELSE . expr
+## stack: $13 = list_policy, $12 = list_annotation, $11 = any_ident, $10 = LPAREN, $9 = variable_def_list, $8 = RPAREN, $7 = list_cond, $6 = any_ident, $5 = LBRACE, $4 = IF, $3 = expr, $2 = THEN, $1 = expr, $0 = ELSE
+## expected: an expression
+expected an expression after `$0`; found $found
+
+# The states after an operand: a name, a keyword read as a name, a literal, a slot, or a
+# closing `)`, `]` or `}`. They are reached in many contexts, so the entry keeps the default
+# text and only adds a hint where an `if` expression is incomplete: `then` is expected after
+# the condition of an `if`, and `else` after its `then` branch, and nowhere else.
+> PERMIT LPAREN RPAREN WHEN LBRACE IF PRINCIPAL LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `principal` `{`
+## state 8
+## item: common_ident ::= PRINCIPAL .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = PRINCIPAL
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF ACTION LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `action` `{`
+## state 9
+## item: common_ident ::= ACTION .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = ACTION
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF RESOURCE LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `resource` `{`
+## state 10
+## item: common_ident ::= RESOURCE .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = RESOURCE
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF CONTEXT LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `context` `{`
+## state 11
+## item: common_ident ::= CONTEXT .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = CONTEXT
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF WHEN LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `when` `{`
+## state 14
+## item: common_ident ::= WHEN .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = WHEN
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF UNLESS LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `unless` `{`
+## state 15
+## item: common_ident ::= UNLESS .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = UNLESS
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF IN LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `in` `{`
+## state 16
+## item: common_ident ::= IN .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = IN
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF HAS LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `has` `{`
+## state 17
+## item: common_ident ::= HAS .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = HAS
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF LIKE LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `like` `{`
+## state 18
+## item: common_ident ::= LIKE .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = LIKE
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF IS LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `is` `{`
+## state 19
+## item: common_ident ::= IS .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = IS
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF THEN LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `then` `{`
+## state 20
+## item: common_ident ::= THEN .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = THEN
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF ELSE LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `else` `{`
+## state 21
+## item: common_ident ::= ELSE .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = ELSE
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF IDENTIFIER LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` identifier `{`
+## state 22
+## item: common_ident ::= IDENTIFIER .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = IDENTIFIER
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF TRUE LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `true` `{`
+## state 81
+## item: literal ::= TRUE .
+## item: special_ident ::= TRUE .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = TRUE
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF FALSE LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `false` `{`
+## state 82
+## item: literal ::= FALSE .
+## item: special_ident ::= FALSE .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = FALSE
+## expected: an operator, `(`, `[`, `then` or `::`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF STRINGLIT LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` string literal `{`
+## state 36
+## item: str_lit ::= STRINGLIT .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = STRINGLIT
+## expected: an operator, `(`, `[` or `then`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF PRINCIPAL_SLOT LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `?principal` `{`
+## state 73
+## item: primary ::= PRINCIPAL_SLOT .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = PRINCIPAL_SLOT
+## expected: an operator, `(`, `[` or `then`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF RESOURCE_SLOT LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `?resource` `{`
+## state 74
+## item: primary ::= RESOURCE_SLOT .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = RESOURCE_SLOT
+## expected: an operator, `(`, `[` or `then`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF OTHER_SLOT LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` template slot `{`
+## state 75
+## item: primary ::= OTHER_SLOT .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = OTHER_SLOT
+## expected: an operator, `(`, `[` or `then`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF NUMBER LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` integer `{`
+## state 83
+## item: literal ::= NUMBER .
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = IF, $0 = NUMBER
+## expected: an operator, `(`, `[` or `then`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF LPAREN TRUE RPAREN LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `(` `true` `)` `{`
+## state 139
+## item: primary ::= LPAREN expr RPAREN .
+## stack: $12 = list_policy, $11 = list_annotation, $10 = any_ident, $9 = LPAREN, $8 = variable_def_list, $7 = RPAREN, $6 = list_cond, $5 = any_ident, $4 = LBRACE, $3 = IF, $2 = LPAREN, $1 = expr, $0 = RPAREN
+## expected: an operator, `(`, `[` or `then`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF LBRACKET RBRACKET LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `[` `]` `{`
+## state 140
+## item: primary ::= LBRACKET expr_list RBRACKET .
+## stack: $12 = list_policy, $11 = list_annotation, $10 = any_ident, $9 = LPAREN, $8 = variable_def_list, $7 = RPAREN, $6 = list_cond, $5 = any_ident, $4 = LBRACE, $3 = IF, $2 = LBRACKET, $1 = expr_list, $0 = RBRACKET
+## expected: an operator, `(`, `[` or `then`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF LBRACE RBRACE LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `{` `}` `{`
+## state 144
+## item: primary ::= LBRACE rec_init_list RBRACE .
+## stack: $12 = list_policy, $11 = list_annotation, $10 = any_ident, $9 = LPAREN, $8 = variable_def_list, $7 = RPAREN, $6 = list_cond, $5 = any_ident, $4 = LBRACE, $3 = IF, $2 = LBRACE, $1 = rec_init_list, $0 = RBRACE
+## expected: an operator, `(`, `[` or `then`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF TRUE LPAREN RPAREN LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `true` `(` `)` `{`
+## state 195
+## item: mem_access ::= LPAREN expr_list RPAREN .
+## stack: $14 = list_policy, $13 = list_annotation, $12 = any_ident, $11 = LPAREN, $10 = variable_def_list, $9 = RPAREN, $8 = list_cond, $7 = any_ident, $6 = LBRACE, $5 = IF, $4 = primary, $3 = list_mem_access, $2 = LPAREN, $1 = expr_list, $0 = RPAREN
+## expected: an operator, `(`, `[` or `then`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF TRUE LBRACKET TRUE RBRACKET LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` `true` `[` `true` `]` `{`
+## state 196
+## item: mem_access ::= LBRACKET expr RBRACKET .
+## stack: $14 = list_policy, $13 = list_annotation, $12 = any_ident, $11 = LPAREN, $10 = variable_def_list, $9 = RPAREN, $8 = list_cond, $7 = any_ident, $6 = LBRACE, $5 = IF, $4 = primary, $3 = list_mem_access, $2 = LBRACKET, $1 = expr, $0 = RBRACKET
+## expected: an operator, `(`, `[` or `then`
+> PERMIT LPAREN RPAREN WHEN LBRACE IF IDENTIFIER COLONCOLON LBRACE RBRACE LBRACE
+## sample: `permit` `(` `)` `when` `{` `if` identifier `::` `{` `}` `{`
+## state 200
+## item: path_tail ::= LBRACE ref_init_list RBRACE .
+## stack: $14 = list_policy, $13 = list_annotation, $12 = any_ident, $11 = LPAREN, $10 = variable_def_list, $9 = RPAREN, $8 = list_cond, $7 = any_ident, $6 = LBRACE, $5 = IF, $4 = common_ident, $3 = COLONCOLON, $2 = LBRACE, $1 = ref_init_list, $0 = RBRACE
+## expected: an operator, `(`, `[` or `then`
+unexpected $found; expected $expected
+$if THEN hint: an `if` expression is written `if CONDITION then EXPR else EXPR`
+$if ELSE hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`
+
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT IS RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `is` `}`
+## state 126
+## item: relation ::= add IS . add opt_in_add
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = add, $0 = IS
+## expected: an expression
+> PERMIT LPAREN PRINCIPAL IS RPAREN
+## sample: `permit` `(` `principal` `is` `)`
+## state 46
+## item: opt_entity_type ::= IS . add
+## stack: $6 = list_policy, $5 = list_annotation, $4 = any_ident, $3 = LPAREN, $2 = any_ident, $1 = opt_unused_type, $0 = IS
+## expected: an expression
+expected an entity type after `is`; found $found
+
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT HAS RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `has` `}`
+## state 124
+## item: relation ::= add HAS . add
+## item: relation ::= add HAS . IF list_mem_access
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = add, $0 = HAS
+## expected: an expression
+expected an attribute name after `has`, as in `$1 has name` or `$1 has "name"`; found $found
+
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT LIKE RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `like` `}`
+## state 125
+## item: relation ::= add LIKE . add
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = add, $0 = LIKE
+## expected: an expression
+expected a pattern string after `like`; found $found
+
+> PERMIT LPAREN RPAREN WHEN LBRACE CONTEXT DOT RBRACE
+## sample: `permit` `(` `)` `when` `{` `context` `.` `}`
+## state 135
+## item: mem_access ::= DOT . any_ident
+## stack: $11 = list_policy, $10 = list_annotation, $9 = any_ident, $8 = LPAREN, $7 = variable_def_list, $6 = RPAREN, $5 = list_cond, $4 = any_ident, $3 = LBRACE, $2 = primary, $1 = list_mem_access, $0 = DOT
+## expected: an identifier
+expected an attribute or method name after `.`; found $found
+
+# Set and record literals, entity references.
+
+> PERMIT LPAREN RPAREN WHEN LBRACE LBRACKET SEMICOLON
+## sample: `permit` `(` `)` `when` `{` `[` `;`
+## state 77
+## item: primary ::= LBRACKET . expr_list RBRACKET
+## stack: $9 = list_policy, $8 = list_annotation, $7 = any_ident, $6 = LPAREN, $5 = variable_def_list, $4 = RPAREN, $3 = list_cond, $2 = any_ident, $1 = LBRACE, $0 = LBRACKET
+## expected: an expression or `]`
+expected an element or `]` after `[`; found $found
+
+> PERMIT LPAREN RPAREN WHEN LBRACE LBRACKET TRUE COMMA RBRACE
+## sample: `permit` `(` `)` `when` `{` `[` `true` `,` `}`
+## state 142
+## item: expr_comma_tail ::= COMMA .
+## item: expr_comma_tail ::= COMMA . expr expr_comma_tail
+## stack: $11 = list_policy, $10 = list_annotation, $9 = any_ident, $8 = LPAREN, $7 = variable_def_list, $6 = RPAREN, $5 = list_cond, $4 = any_ident, $3 = LBRACE, $2 = LBRACKET, $1 = expr, $0 = COMMA
+## expected: an expression or `]`
+expected $expected after `,`; found $found
+
+> PERMIT LPAREN RPAREN WHEN LBRACE LBRACE SEMICOLON
+## sample: `permit` `(` `)` `when` `{` `{` `;`
+## state 78
+## item: primary ::= LBRACE . rec_init_list RBRACE
+## stack: $9 = list_policy, $8 = list_annotation, $7 = any_ident, $6 = LPAREN, $5 = variable_def_list, $4 = RPAREN, $3 = list_cond, $2 = any_ident, $1 = LBRACE, $0 = LBRACE
+## expected: an expression or `}`
+expected a record attribute or `}` after `{`; found $found
+
+> PERMIT LPAREN RPAREN WHEN LBRACE LBRACE IDENTIFIER COLON COMMA
+## sample: `permit` `(` `)` `when` `{` `{` identifier `:` `,`
+## state 147
+## item: rec_init ::= expr COLON . expr
+## stack: $11 = list_policy, $10 = list_annotation, $9 = any_ident, $8 = LPAREN, $7 = variable_def_list, $6 = RPAREN, $5 = list_cond, $4 = any_ident, $3 = LBRACE, $2 = LBRACE, $1 = expr, $0 = COLON
+## expected: an expression
+> PERMIT LPAREN RPAREN WHEN LBRACE LBRACE IF COLON COMMA
+## sample: `permit` `(` `)` `when` `{` `{` `if` `:` `,`
+## state 143
+## item: rec_init ::= IF COLON . expr
+## stack: $11 = list_policy, $10 = list_annotation, $9 = any_ident, $8 = LPAREN, $7 = variable_def_list, $6 = RPAREN, $5 = list_cond, $4 = any_ident, $3 = LBRACE, $2 = LBRACE, $1 = IF, $0 = COLON
+## expected: an expression
+expected the value of the record attribute `$1` after `:`; found $found
+
+> PERMIT LPAREN RPAREN WHEN LBRACE LBRACE IDENTIFIER COLON TRUE COMMA SEMICOLON
+## sample: `permit` `(` `)` `when` `{` `{` identifier `:` `true` `,` `;`
+## state 146
+## item: rec_init_comma_tail ::= COMMA .
+## item: rec_init_comma_tail ::= COMMA . rec_init rec_init_comma_tail
+## stack: $11 = list_policy, $10 = list_annotation, $9 = any_ident, $8 = LPAREN, $7 = variable_def_list, $6 = RPAREN, $5 = list_cond, $4 = any_ident, $3 = LBRACE, $2 = LBRACE, $1 = rec_init, $0 = COMMA
+## expected: an expression or `}`
+expected another record attribute or `}` after `,`; found $found
+
+> PERMIT LPAREN RPAREN WHEN LBRACE IDENTIFIER COLONCOLON COMMA
+## sample: `permit` `(` `)` `when` `{` identifier `::` `,`
+## state 114
+## item: primary_name_or_ref ::= common_ident COLONCOLON . path_tail
+## stack: $10 = list_policy, $9 = list_annotation, $8 = any_ident, $7 = LPAREN, $6 = variable_def_list, $5 = RPAREN, $4 = list_cond, $3 = any_ident, $2 = LBRACE, $1 = common_ident, $0 = COLONCOLON
+## expected: an identifier, string literal or `{`
+> PERMIT LPAREN RPAREN WHEN LBRACE IDENTIFIER COLONCOLON IDENTIFIER COLONCOLON COMMA
+## sample: `permit` `(` `)` `when` `{` identifier `::` identifier `::` `,`
+## state 176
+## item: path_tail ::= any_ident COLONCOLON . path_tail
+## stack: $12 = list_policy, $11 = list_annotation, $10 = any_ident, $9 = LPAREN, $8 = variable_def_list, $7 = RPAREN, $6 = list_cond, $5 = any_ident, $4 = LBRACE, $3 = common_ident, $2 = COLONCOLON, $1 = any_ident, $0 = COLONCOLON
+## expected: an identifier, string literal or `{`
+expected a name, an entity id string or `{` after `$1::`; found $found

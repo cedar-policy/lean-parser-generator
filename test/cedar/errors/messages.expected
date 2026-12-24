@@ -1,0 +1,79 @@
+== 01-missing-semicolon.cedar ==
+4:7: syntax error: unexpected `(` after `forbid`; expected `{`
+hint: if `forbid` starts a new policy, end the policy before it with `;`
+== 02-missing-semicolon-at-end.cedar ==
+2:1: syntax error: expected `;` at the end of the policy, or a condition `when { ... }` or `unless { ... }`; found end of input
+== 03-scope-missing-comma.cedar ==
+1:18: syntax error: unexpected `action`; expected a comparison operator, `is`, `,`, `:` or `)`
+== 04-scope-missing-paren.cedar ==
+2:1: syntax error: unexpected `when`; expected a comparison operator, `is`, `,`, `:` or `)`
+== 05-scope-not-a-variable.cedar ==
+1:27: syntax error: expected a scope variable (`principal`, `action` or `resource`) or `)` after `,`; found string literal `"photos"`
+== 06-empty-when.cedar ==
+2:8: syntax error: expected an expression in the body of `when { ... }`; found `}`
+== 07-unterminated-unless.cedar ==
+2:39: syntax error: unexpected `;`; expected an operator, `(`, `[` or `}`
+== 08-missing-right-operand.cedar ==
+2:24: syntax error: expected an expression after `>`; found `}`
+== 09-trailing-and.cedar ==
+5:1: syntax error: expected an expression after `&&`; found `}`
+== 10-arithmetic-no-operand.cedar ==
+2:24: syntax error: expected an expression after `+`; found `<`
+== 11-if-without-else.cedar ==
+2:37: syntax error: unexpected `}`; expected an operator, `(`, `[`, `else` or `::`
+hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`
+== 12-dot-without-attribute.cedar ==
+2:19: syntax error: expected an attribute or method name after `.`; found `==`
+== 13-has-without-attribute.cedar ==
+2:21: syntax error: expected an attribute name after `has`, as in `resource has name` or `resource has "name"`; found `}`
+== 14-unterminated-set.cedar ==
+2:51: syntax error: expected an expression or `]` after `,`; found `}`
+== 15-record-missing-value.cedar ==
+2:37: syntax error: expected the value of the record attribute `method` after `:`; found `,`
+== 16-path-without-name.cedar ==
+1:27: syntax error: expected a name, an entity id string or `{` after `User::`; found `,`
+== 17-annotation-without-name.cedar ==
+1:2: syntax error: expected the name of an annotation after `@`; found `(`
+== 18-annotation-bad-argument.cedar ==
+1:5: syntax error: the value of the annotation `@id` must be a string literal, as in `@id("...")`; found integer `42`
+== 19-single-quoted-string.cedar ==
+2:26: lex error: unexpected character '\''
+== 20-if-without-then.cedar ==
+2:27: syntax error: unexpected `{`; expected an operator, `(`, `[` or `then`
+hint: an `if` expression is written `if CONDITION then EXPR else EXPR`
+== 21-scope-without-parentheses.cedar ==
+1:8: syntax error: unexpected `principal` after `permit`; expected `(`
+== 22-and-instead-of-ampersands.cedar ==
+2:34: syntax error: unexpected identifier `and`; expected an operator, `(`, `[` or `}`
+== 23-missing-call-paren.cedar ==
+2:40: syntax error: unexpected `}`; expected an operator, `(`, `[`, `,` or `)`
+== 24-set-missing-comma.cedar ==
+1:36: syntax error: unexpected identifier `User`; expected an operator, `(`, `[`, `,` or `]`
+== 25-stray-close-paren.cedar ==
+2:38: syntax error: unexpected `)`; expected an operator, `(`, `[` or `}`
+== 26-condition-without-braces.cedar ==
+2:6: syntax error: unexpected `principal`; expected `{`
+== 27-record-equals.cedar ==
+2:44: syntax error: unexpected `}`; expected an operator, `(`, `[` or `:`
+== 28-unterminated-string.cedar ==
+1:27: lex error: unexpected character '"'
+== 29-hash-comment.cedar ==
+1:1: lex error: unexpected character '#'
+== 30-like-without-quotes.cedar ==
+2:27: syntax error: expected a pattern string after `like`; found `*`
+== 31-doubled-operator.cedar ==
+2:25: syntax error: expected an expression after `>=`; found `>=`
+== 32-condition-after-semicolon.cedar ==
+3:8: syntax error: unexpected `{`; expected `(`
+== 33-unquoted-entity-id.cedar ==
+ok
+== 34-where-instead-of-when.cedar ==
+ok
+== 35-missing-semicolon-before-annotation.cedar ==
+3:1: syntax error: expected `;` at the end of the policy, or another condition; found `@`
+== 36-method-call-without-parens.cedar ==
+2:31: syntax error: unexpected string literal `"public"`; expected an operator, `(`, `[` or `}`
+== 37-is-without-type.cedar ==
+1:20: syntax error: expected an entity type after `is`; found `,`
+== 38-action-list-missing-bracket.cedar ==
+1:51: syntax error: unexpected `::`; expected a comparison operator, `is`, `,`, `:` or `)`

@@ -2478,6 +2478,531 @@ pub fn parse_str<N: NodeSink>(
     }
 }
 
+/// The display name of each terminal in syntax-error messages, indexed by terminal.
+#[rustfmt::skip]
+static DISPLAY: [&str; 52] = [
+    "`true`", "`false`", "`if`", "`permit`", "`forbid`", "`when`", "`unless`", "`in`", "`has`",
+    "`like`", "`is`", "`then`", "`else`", "`principal`", "`action`", "`resource`", "`context`",
+    "`?principal`", "`?resource`", "template slot", "identifier", "integer", "string literal",
+    "`@`", "`.`", "`,`", "`;`", "`:`", "`::`", "`(`", "`)`", "`{`", "`}`", "`[`", "`]`", "`==`",
+    "`!=`", "`<`", "`<=`", "`>=`", "`>`", "`||`", "`&&`", "`+`", "`-`", "`*`", "`/`", "`%`", "`!`",
+    "`=`", "end of input", "end of input",
+];
+
+/// The message templates, as pairs of a state after the last shift and its template.
+#[rustfmt::skip]
+static MESSAGES: [(u16, &str); 70] = [
+    (0, "expected a policy, which starts with `permit` or `forbid` (possibly after annotations such as `@id(\"...\")`); found $found"),
+    (12, "unexpected $found after `$0`; expected $expected\n$if 31 hint: if `$0` starts a new policy, end the policy before it with `;`"),
+    (13, "unexpected $found after `$0`; expected $expected\n$if 31 hint: if `$0` starts a new policy, end the policy before it with `;`"),
+    (30, "expected `principal`, `action`, `resource` or `)` in the scope of the policy; found $found"),
+    (39, "expected a scope variable (`principal`, `action` or `resource`) or `)` after `,`; found $found"),
+    (37, "expected `;` at the end of the policy, or a condition `when { ... }` or `unless { ... }`; found $found"),
+    (154, "expected `;` at the end of the policy, or another condition; found $found"),
+    (50, "expected another policy or the end of input after `;`; found $found"),
+    (86, "expected an expression in the body of `$1 { ... }`; found $found"),
+    (6, "expected the name of an annotation after `@`; found $found"),
+    (31, "the value of the annotation `@$1` must be a string literal, as in `@$1(\"...\")`; found $found"),
+    (56, "expected an expression after `$0`; found $found"),
+    (57, "expected an expression after `$0`; found $found"),
+    (58, "expected an expression after `$0`; found $found"),
+    (59, "expected an expression after `$0`; found $found"),
+    (60, "expected an expression after `$0`; found $found"),
+    (61, "expected an expression after `$0`; found $found"),
+    (62, "expected an expression after `$0`; found $found"),
+    (63, "expected an expression after `$0`; found $found"),
+    (121, "expected an expression after `$0`; found $found"),
+    (123, "expected an expression after `$0`; found $found"),
+    (93, "expected an expression after `$0`; found $found"),
+    (94, "expected an expression after `$0`; found $found"),
+    (97, "expected an expression after `$0`; found $found"),
+    (98, "expected an expression after `$0`; found $found"),
+    (99, "expected an expression after `$0`; found $found"),
+    (68, "expected an expression after `$0`; found $found"),
+    (69, "expected an expression after `$0`; found $found"),
+    (89, "expected an expression after `$0`; found $found"),
+    (155, "expected an expression after `$0`; found $found"),
+    (205, "expected an expression after `$0`; found $found"),
+    (8, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (9, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (10, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (11, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (14, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (15, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (16, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (17, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (18, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (19, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (20, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (21, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (22, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (81, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (82, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (36, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (73, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (74, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (75, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (83, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (139, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (140, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (144, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (195, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (196, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (200, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (126, "expected an entity type after `is`; found $found"),
+    (46, "expected an entity type after `is`; found $found"),
+    (124, "expected an attribute name after `has`, as in `$1 has name` or `$1 has \"name\"`; found $found"),
+    (125, "expected a pattern string after `like`; found $found"),
+    (135, "expected an attribute or method name after `.`; found $found"),
+    (77, "expected an element or `]` after `[`; found $found"),
+    (142, "expected $expected after `,`; found $found"),
+    (78, "expected a record attribute or `}` after `{`; found $found"),
+    (147, "expected the value of the record attribute `$1` after `:`; found $found"),
+    (143, "expected the value of the record attribute `$1` after `:`; found $found"),
+    (146, "expected another record attribute or `}` after `,`; found $found"),
+    (114, "expected a name, an entity id string or `{` after `$1::`; found $found"),
+    (176, "expected a name, an entity id string or `{` after `$1::`; found $found"),
+];
+
+/// The groups of the expected list, in order of application, as pairs of a label and
+/// the terminals it replaces.
+#[rustfmt::skip]
+static GROUPS: [(&str, &[u16]); 6] = [
+    ("an expression", &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 29, 31, 33, 44, 48]),
+    ("an operator, `(`, `[`", &[7, 8, 9, 10, 24, 29, 33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 49]),
+    ("an operator, `(`, `[`", &[7, 24, 29, 33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 49]),
+    ("an operator, `(`, `[`", &[24, 29, 33, 41, 42, 43, 44, 45, 46, 47]),
+    ("an identifier", &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20]),
+    ("a comparison operator", &[7, 35, 36, 37, 38, 39, 40, 49]),
+];
+
+/// Returns the display name of terminal `t` in syntax-error messages.
+pub fn terminal_display(t: u16) -> &'static str {
+    DISPLAY[t as usize]
+}
+
+/// Returns the message template for the state `state` after the last shift, if the
+/// messages file gives one.
+pub fn message_template(state: usize) -> Option<&'static str> {
+    MESSAGES.iter().find(|m| m.0 as usize == state).map(|m| m.1)
+}
+
+/// A cell of the parse stack after the last shift: its state and the byte span of its
+/// word. A cell whose word is empty has the span `(e, e)`, where `e` is the end of the
+/// last token shifted before it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cell {
+    pub state: u16,
+    pub start: u32,
+    pub end: u32,
+}
+
+/// The data a syntax-error message is rendered from, computed by `diagnose_from` or
+/// `diagnose`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Diagnosis {
+    /// The index of the offending token, as in `ParseError`.
+    pub token: usize,
+    /// The state that rejected the offending token, as in `ParseError`.
+    pub state: usize,
+    /// The state right after the shift of the last consumed token, 0 when no token was
+    /// consumed. Message templates are looked up by this state.
+    pub shift_state: usize,
+    /// The terminal of the offending token.
+    pub term: u16,
+    /// The start of the byte span of the offending token; when the token source has no
+    /// token at `token`, the span is the point at the end of the last token.
+    pub start: u32,
+    /// The end of the byte span of the offending token.
+    pub end: u32,
+    /// The terminals that the parser accepts after the last consumed token, after the
+    /// reductions they trigger, in index order.
+    pub expected: Vec<u16>,
+    /// The cells of the stack right after the last shift, top first. The start state at
+    /// the bottom of the stack is not a cell, so the stack is empty when no token was
+    /// consumed.
+    pub stack: Vec<Cell>,
+}
+
+/// Checks whether the parser, from a stack whose states are `states` (bottom first,
+/// without the start state), shifts or accepts terminal `t` after zero or more
+/// reductions. Only the states are used. `fuel` bounds the number of reductions, and
+/// running out of it counts as `true`.
+fn can_shift_after(states: &[u16], t: u16, mut fuel: usize) -> bool {
+    let mut states = states.to_vec();
+    loop {
+        if fuel == 0 {
+            return true;
+        }
+        fuel -= 1;
+        let s = states.last().map_or(0, |&s| s as usize);
+        let dr = DEFAULT_REDUCE[s] as usize;
+        let prod = if dr != NONE {
+            dr
+        } else {
+            let a = ACTION[s * NUM_TERMINALS + t as usize] as usize;
+            if a == 0 {
+                return false;
+            }
+            if a & 1 == 1 {
+                return true;
+            }
+            (a >> 1) - 1
+        };
+        let keep = states.len().saturating_sub(RHS_LEN[prod] as usize);
+        states.truncate(keep);
+        let top = states.last().map_or(0, |&s| s as usize);
+        let g = GOTO[top * NUM_NONTERMINALS + LHS[prod] as usize] as usize;
+        if g == NONE {
+            return true;
+        }
+        states.push(g as u16);
+    }
+}
+
+/// Computes the diagnosis of the syntax error `err` of a parse by `parse_from` or
+/// `parse_values_from`. It reads `source` from its first token and runs the parser again,
+/// keeping only states and spans, until `err.token` tokens are shifted; the stack at that
+/// point gives `shift_state`, `stack` and the expected terminals, and the token at index
+/// `err.token` gives the span. `source` must be a fresh source that delivers the same
+/// tokens as the source whose parse returned `err`, at least up to and including the
+/// offending token, for example a new `Lexer` over the same text. It is read up to the
+/// offending token and not past it, so no token vector is built. Returns the error of
+/// `source` if reading it fails. The work is done only on the error path: the parse
+/// functions do not record anything for it.
+pub fn diagnose_from<T: Terminal, S: TokenSource<T>>(
+    source: &mut S,
+    err: &ParseError,
+) -> Result<Diagnosis, S::Error> {
+    // The stack without the start entry, bottom first, with the emptiness of each word.
+    let mut stack: Vec<(Cell, bool)> = Vec::new();
+    let mut shifted = 0usize;
+    // The end of the last token read from `source`.
+    let mut last_end = 0u32;
+    while shifted < err.token {
+        let state = stack.last().map_or(0, |c| c.0.state as usize);
+        let dr = DEFAULT_REDUCE[state] as usize;
+        let prod = if dr != NONE {
+            dr
+        } else {
+            let (term, start, end) = match source.peek()? {
+                Some(t) => (t.tok.term(), t.start, t.end),
+                None => break,
+            };
+            let a = ACTION[state * NUM_TERMINALS + term as usize] as usize;
+            if a == 0 {
+                break;
+            }
+            if a & 1 == 1 {
+                stack.push((Cell { state: (a >> 1) as u16, start, end }, false));
+                last_end = end;
+                source.bump();
+                shifted += 1;
+                continue;
+            }
+            (a >> 1) - 1
+        };
+        let n = RHS_LEN[prod] as usize;
+        if n > stack.len() {
+            break;
+        }
+        let base = stack.len() - n;
+        // An empty right-hand side is at the end of the cell below (byte 0 at the bottom).
+        let below_end = if base == 0 { 0 } else { stack[base - 1].0.end };
+        let kids = &stack[base..];
+        let start = match kids.iter().find(|c| !c.1) {
+            Some(c) => c.0.start,
+            None => kids.last().map_or(below_end, |c| c.0.start),
+        };
+        let end = kids.last().map_or(below_end, |c| c.0.end);
+        let empty = kids.iter().all(|c| c.1);
+        stack.truncate(base);
+        let top = stack.last().map_or(0, |c| c.0.state as usize);
+        let g = GOTO[top * NUM_NONTERMINALS + LHS[prod] as usize] as usize;
+        if g == NONE {
+            break;
+        }
+        stack.push((Cell { state: g as u16, start, end }, empty));
+    }
+    let states: Vec<u16> = stack.iter().map(|c| c.0.state).collect();
+    let fuel = 4 * (states.len() + NUM_STATES + 1);
+    let expected = (0..NUM_TERMINALS as u16)
+        .filter(|&t| can_shift_after(&states, t, fuel))
+        .collect();
+    // When the run above stopped early, skip to the offending token. Its span is the
+    // point at the end of the last token when `source` has no token at `err.token`.
+    let mut at = shifted;
+    let (start, end) = loop {
+        match source.peek()? {
+            Some(t) if at == err.token => break (t.start, t.end),
+            Some(t) => last_end = t.end,
+            None => break (last_end, last_end),
+        }
+        source.bump();
+        at += 1;
+    };
+    Ok(Diagnosis {
+        token: err.token,
+        state: err.state,
+        shift_state: states.last().map_or(0, |&s| s as usize),
+        term: err.term,
+        start,
+        end,
+        expected,
+        stack: stack.iter().rev().map(|c| c.0).collect(),
+    })
+}
+
+/// Computes the diagnosis of the syntax error `err` of a parse of `tokens`:
+/// `diagnose_from` over the slice. `tokens` must be the slice whose parse returned `err`.
+pub fn diagnose<T: Terminal>(tokens: &[Spanned<T>], err: &ParseError) -> Diagnosis {
+    match diagnose_from(&mut SliceSource::new(tokens), err) {
+        Ok(d) => d,
+        Err(x) => match x {},
+    }
+}
+
+/// Returns the 1-based line and column of the byte offset `byte` in `src`, counting
+/// columns in characters. An offset past the end gives the position after the last
+/// character.
+fn line_col(src: &str, byte: usize) -> (usize, usize) {
+    let mut line = 1;
+    let mut col = 1;
+    for (i, c) in src.char_indices() {
+        if i >= byte {
+            break;
+        }
+        if c == '\n' {
+            line += 1;
+            col = 1;
+        } else {
+            col += 1;
+        }
+    }
+    (line, col)
+}
+
+/// Returns the display name of terminal `t`, or `terminal t` when `t` has none.
+fn display_name(t: u16) -> String {
+    match DISPLAY.get(t as usize) {
+        Some(name) => (*name).to_string(),
+        None => format!("terminal {}", t),
+    }
+}
+
+/// Returns the text of `src` between the byte offsets `start` and `end`, or `""` when
+/// `src` is empty.
+fn span_text(src: &str, start: u32, end: u32) -> &str {
+    if src.is_empty() {
+        ""
+    } else {
+        src.get(start as usize..end as usize).unwrap_or("")
+    }
+}
+
+/// Returns the items of the expected list for the terminals `expected`. The groups are
+/// tried in order; a group applies when all its terminals are expected and not covered
+/// by a group applied earlier, and then covers them. The items are the labels of the
+/// applied groups in order, then the display names of the remaining terminals in index
+/// order, with `end of input` last. Duplicate items are dropped.
+fn expected_items(expected: &[u16]) -> Vec<String> {
+    let mut rest: Vec<u16> = expected.to_vec();
+    let mut labels: Vec<String> = Vec::new();
+    for (label, ts) in GROUPS.iter() {
+        if !ts.is_empty() && ts.iter().all(|t| rest.contains(t)) {
+            labels.push(label.to_string());
+            rest.retain(|t| !ts.contains(t));
+        }
+    }
+    let (eoi, others): (Vec<String>, Vec<String>) =
+        rest.iter().map(|&t| display_name(t)).partition(|n| n == "end of input");
+    let mut items: Vec<String> = Vec::new();
+    for item in labels.into_iter().chain(others).chain(eoi) {
+        if !items.contains(&item) {
+            items.push(item);
+        }
+    }
+    items
+}
+
+/// Joins `items` as `a`, `a or b`, or `a, b or c`.
+fn join_or(items: &[String]) -> String {
+    match items.len() {
+        0 => String::new(),
+        1 => items[0].clone(),
+        n => format!("{} or {}", items[..n - 1].join(", "), items[n - 1]),
+    }
+}
+
+/// Returns the description of the offending token: its display name, followed by its
+/// source text in backquotes when that text is not empty and the display name is not
+/// already that text in backquotes.
+fn found_text(src: &str, d: &Diagnosis) -> String {
+    let name = display_name(d.term);
+    let text = span_text(src, d.start, d.end);
+    if text.is_empty() || name == format!("`{}`", text) {
+        name
+    } else {
+        format!("{} `{}`", name, text)
+    }
+}
+
+/// Expands the placeholders of a message template. `$0`, `$1`, … are the source text of
+/// the cells of `d.stack`, counted from the top (empty for a cell beyond the stack, or
+/// when `src` is empty); `$found` is the description of the offending token; `$expected`
+/// is the expected list; `$$` is `$`. A `$` that is not followed by a letter, a digit or
+/// `$`, and a `$name` with any other name, are copied unchanged.
+fn expand_template(src: &str, d: &Diagnosis, template: &str) -> String {
+    let cs: Vec<char> = template.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < cs.len() {
+        if cs[i] != '$' || i + 1 >= cs.len() {
+            out.push(cs[i]);
+            i += 1;
+            continue;
+        }
+        let c = cs[i + 1];
+        if c == '$' {
+            out.push('$');
+            i += 2;
+        } else if c.is_ascii_digit() {
+            let mut j = i + 1;
+            while j < cs.len() && cs[j].is_ascii_digit() {
+                j += 1;
+            }
+            let digits: String = cs[i + 1..j].iter().collect();
+            if let Some(cell) = digits.parse::<usize>().ok().and_then(|k| d.stack.get(k)) {
+                out.push_str(span_text(src, cell.start, cell.end));
+            }
+            i = j;
+        } else if c.is_ascii_alphabetic() {
+            let mut j = i + 1;
+            while j < cs.len() && (cs[j].is_ascii_alphanumeric() || cs[j] == '_') {
+                j += 1;
+            }
+            let name: String = cs[i + 1..j].iter().collect();
+            match name.as_str() {
+                "found" => out.push_str(&found_text(src, d)),
+                "expected" => out.push_str(&join_or(&expected_items(&d.expected))),
+                _ => {
+                    out.push('$');
+                    out.push_str(&name);
+                }
+            }
+            i = j;
+        } else {
+            out.push('$');
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Selects the lines of the message template `template` for `d`. A line `$if T text`,
+/// where `T` is a terminal index in decimal, is replaced by `text` when `T` is one of
+/// the expected terminals of `d`, and is dropped otherwise. Every other line is kept.
+fn select_lines(d: &Diagnosis, template: &str) -> String {
+    let mut lines: Vec<&str> = Vec::new();
+    for line in template.split('\n') {
+        if let Some(rest) = line.strip_prefix("$if ") {
+            let n = rest.bytes().take_while(|b| b.is_ascii_digit()).count();
+            let after = &rest[n..];
+            if n > 0 && after.starts_with(' ') {
+                if rest[..n].parse::<u16>().map_or(false, |t| d.expected.contains(&t)) {
+                    lines.push(&after[1..]);
+                }
+                continue;
+            }
+        }
+        lines.push(line);
+    }
+    lines.join("\n")
+}
+
+/// Renders the syntax error `d` of a parse of `src`. When `message_template` gives a
+/// template for `d.shift_state`, the text is `LOC: syntax error: MESSAGE`, where MESSAGE
+/// is the template with its lines selected by `select_lines` and its placeholders
+/// expanded; otherwise it is
+/// `LOC: syntax error: unexpected FOUND; expected LIST`, without `; expected LIST` when
+/// nothing is expected. LOC is the 1-based `line:col` of the offending token (columns in
+/// characters), or `token N` when `src` is empty.
+pub fn render_error(src: &str, d: &Diagnosis) -> String {
+    let loc = if src.is_empty() {
+        format!("token {}", d.token)
+    } else {
+        let (line, col) = line_col(src, d.start as usize);
+        format!("{}:{}", line, col)
+    };
+    match message_template(d.shift_state) {
+        Some(m) => format!("{}: syntax error: {}", loc, expand_template(src, d, &select_lines(d, m))),
+        None => {
+            let items = expected_items(&d.expected);
+            let found = found_text(src, d);
+            if items.is_empty() {
+                format!("{}: syntax error: unexpected {}", loc, found)
+            } else {
+                format!("{}: syntax error: unexpected {}; expected {}", loc, found, join_or(&items))
+            }
+        }
+    }
+}
+
+/// Returns the message of the syntax error `err` of a parse of `tokens`, the tokens of
+/// `src`: `render_error` of `diagnose`.
+pub fn error_message<T: Terminal>(src: &str, tokens: &[Spanned<T>], err: &ParseError) -> String {
+    render_error(src, &diagnose(tokens, err))
+}
+
+/// Returns the text of the character `c` between single quotes in a message: `\'`,
+/// `\\`, `\n`, `\r` and `\t` for the single quote, the backslash, the line feed, the
+/// carriage return and the tab; `\u{X}`, with `X` the code point in lowercase
+/// hexadecimal, for the other characters below U+0020 and for U+007F to U+009F; and `c`
+/// itself otherwise.
+fn escape_char(c: char) -> String {
+    match c {
+        '\'' => "\\'".to_string(),
+        '\\' => "\\\\".to_string(),
+        '\n' => "\\n".to_string(),
+        '\r' => "\\r".to_string(),
+        '\t' => "\\t".to_string(),
+        c if (c as u32) < 0x20 || (0x7f..=0x9f).contains(&(c as u32)) => {
+            format!("\\u{{{:x}}}", c as u32)
+        }
+        c => c.to_string(),
+    }
+}
+
+/// Renders the lex error `e` of `src` as `LINE:COL: lex error: unexpected character 'c'`,
+/// with `c` written by `escape_char`, or `LINE:COL: lex error: unexpected end of input`
+/// when the error is at the end.
+pub fn format_lex_error(src: &str, e: &LexError) -> String {
+    let (line, col) = line_col(src, e.byte_pos);
+    match e.ch {
+        Some(c) => format!("{}:{}: lex error: unexpected character '{}'", line, col, escape_char(c)),
+        None => format!("{}:{}: lex error: unexpected end of input", line, col),
+    }
+}
+
+/// Returns the error message of `src`, or `None` when it parses. `src` is tokenized
+/// first, so a lex error anywhere in `src` is reported (by `format_lex_error`) over a
+/// syntax error; a syntax error is rendered by `error_message`.
+pub fn error_message_str(src: &str) -> Option<String> {
+    let mut tokens = Vec::new();
+    if let Err(e) = tokenize(src, &mut tokens) {
+        return Some(format_lex_error(src, &e));
+    }
+    let mut stack = Vec::new();
+    let mut nodes = Vec::new();
+    match parse(&tokens, &mut stack, &mut nodes) {
+        Ok(()) => None,
+        Err(err) if err.term == u16::MAX => {
+            Some(format!("internal parser error: inconsistent tables in state {}", err.state))
+        }
+        Err(err) => Some(error_message(src, &tokens, &err)),
+    }
+}
+
 
 /// A byte range of the source: the extent of a symbol, as `x_span` in an action.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

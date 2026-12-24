@@ -4497,7 +4497,143 @@ theorem parseStr_total (input : String) (k : Nat) :
     · left; rw [h]
     · right; rw [h]
 
-/-- The readable name of a terminal index (EOF is "end of input"). -/
+/-- The data that renders the syntax errors of this grammar: the display name of each
+    terminal, the message templates keyed by the state after the last shift, and the
+    groups of the expected list. -/
+def errorFormat : Runtime.Exec.ErrorFormat where
+  display := #[
+    "`true`",
+    "`false`",
+    "`if`",
+    "`permit`",
+    "`forbid`",
+    "`when`",
+    "`unless`",
+    "`in`",
+    "`has`",
+    "`like`",
+    "`is`",
+    "`then`",
+    "`else`",
+    "`principal`",
+    "`action`",
+    "`resource`",
+    "`context`",
+    "`?principal`",
+    "`?resource`",
+    "template slot",
+    "identifier",
+    "integer",
+    "string literal",
+    "`@`",
+    "`.`",
+    "`,`",
+    "`;`",
+    "`:`",
+    "`::`",
+    "`(`",
+    "`)`",
+    "`{`",
+    "`}`",
+    "`[`",
+    "`]`",
+    "`==`",
+    "`!=`",
+    "`<`",
+    "`<=`",
+    "`>=`",
+    "`>`",
+    "`||`",
+    "`&&`",
+    "`+`",
+    "`-`",
+    "`*`",
+    "`/`",
+    "`%`",
+    "`!`",
+    "`=`",
+    "end of input",
+    "end of input"]
+  messages := #[
+    (0, "expected a policy, which starts with `permit` or `forbid` (possibly after annotations such as `@id(\"...\")`); found $found"),
+    (12, "unexpected $found after `$0`; expected $expected\n$if 31 hint: if `$0` starts a new policy, end the policy before it with `;`"),
+    (13, "unexpected $found after `$0`; expected $expected\n$if 31 hint: if `$0` starts a new policy, end the policy before it with `;`"),
+    (30, "expected `principal`, `action`, `resource` or `)` in the scope of the policy; found $found"),
+    (39, "expected a scope variable (`principal`, `action` or `resource`) or `)` after `,`; found $found"),
+    (37, "expected `;` at the end of the policy, or a condition `when { ... }` or `unless { ... }`; found $found"),
+    (154, "expected `;` at the end of the policy, or another condition; found $found"),
+    (50, "expected another policy or the end of input after `;`; found $found"),
+    (86, "expected an expression in the body of `$1 { ... }`; found $found"),
+    (6, "expected the name of an annotation after `@`; found $found"),
+    (31, "the value of the annotation `@$1` must be a string literal, as in `@$1(\"...\")`; found $found"),
+    (56, "expected an expression after `$0`; found $found"),
+    (57, "expected an expression after `$0`; found $found"),
+    (58, "expected an expression after `$0`; found $found"),
+    (59, "expected an expression after `$0`; found $found"),
+    (60, "expected an expression after `$0`; found $found"),
+    (61, "expected an expression after `$0`; found $found"),
+    (62, "expected an expression after `$0`; found $found"),
+    (63, "expected an expression after `$0`; found $found"),
+    (121, "expected an expression after `$0`; found $found"),
+    (123, "expected an expression after `$0`; found $found"),
+    (93, "expected an expression after `$0`; found $found"),
+    (94, "expected an expression after `$0`; found $found"),
+    (97, "expected an expression after `$0`; found $found"),
+    (98, "expected an expression after `$0`; found $found"),
+    (99, "expected an expression after `$0`; found $found"),
+    (68, "expected an expression after `$0`; found $found"),
+    (69, "expected an expression after `$0`; found $found"),
+    (89, "expected an expression after `$0`; found $found"),
+    (155, "expected an expression after `$0`; found $found"),
+    (205, "expected an expression after `$0`; found $found"),
+    (8, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (9, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (10, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (11, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (14, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (15, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (16, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (17, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (18, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (19, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (20, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (21, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (22, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (81, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (82, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (36, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (73, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (74, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (75, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (83, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (139, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (140, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (144, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (195, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (196, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (200, "unexpected $found; expected $expected\n$if 11 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`\n$if 12 hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EXPR`"),
+    (126, "expected an entity type after `is`; found $found"),
+    (46, "expected an entity type after `is`; found $found"),
+    (124, "expected an attribute name after `has`, as in `$1 has name` or `$1 has \"name\"`; found $found"),
+    (125, "expected a pattern string after `like`; found $found"),
+    (135, "expected an attribute or method name after `.`; found $found"),
+    (77, "expected an element or `]` after `[`; found $found"),
+    (142, "expected $expected after `,`; found $found"),
+    (78, "expected a record attribute or `}` after `{`; found $found"),
+    (147, "expected the value of the record attribute `$1` after `:`; found $found"),
+    (143, "expected the value of the record attribute `$1` after `:`; found $found"),
+    (146, "expected another record attribute or `}` after `,`; found $found"),
+    (114, "expected a name, an entity id string or `{` after `$1::`; found $found"),
+    (176, "expected a name, an entity id string or `{` after `$1::`; found $found")]
+  groups := #[
+    ("an expression", #[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 29, 31, 33, 44, 48]),
+    ("an operator, `(`, `[`", #[7, 8, 9, 10, 24, 29, 33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 49]),
+    ("an operator, `(`, `[`", #[7, 24, 29, 33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 49]),
+    ("an operator, `(`, `[`", #[24, 29, 33, 41, 42, 43, 44, 45, 46, 47]),
+    ("an identifier", #[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20]),
+    ("a comparison operator", #[7, 35, 36, 37, 38, 39, 40, 49])]
+
+/-- The declared name of a terminal index (EOF is "end of input"). -/
 def terminalName : Nat → String
   | 0 => "TRUE"
   | 1 => "FALSE"
@@ -4554,23 +4690,26 @@ def terminalName : Nat → String
   | n => s!"terminal {n}"
 
 /-- Diagnose a parse: the start symbol's value, or on rejection the offending token
-    index and the expected terminals. -/
+    index and span, the expected terminals and the stack after the last shift. -/
 def diagnose (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) :
     Runtime.Exec.Diagnostic Policies :=
-  (Runtime.Exec.diagnose table 52 (input.map decode) logNSteps).mapOk (fun | (_, .v0 r) => some r | _ => none)
+  (Runtime.Exec.diagnose table 52 (input.map decode) logNSteps
+    (fun ((sp, _), _) => some sp)).mapOk (fun | (_, .v0 r) => some r | _ => none)
 
-/-- Diagnose, also recovering the offending token's source span for line:col. -/
+/-- Diagnose, also returning the offending token's source span for line:col. -/
 def diagnoseSpanned (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) :
     Runtime.Exec.Diagnostic Policies × Option Runtime.Span :=
   let (d, sp) := Runtime.Exec.diagnoseSpanned table 52 (fun ((sp, _), _) => some sp) (input.map decode) logNSteps
   (d.mapOk (fun | (_, .v0 r) => some r | _ => none), sp)
 
 /-- A human-readable syntax-error message, or `none` when the input parses.
-    Pass `source` to render `line:col`; `messages` overrides per-state text. -/
+    Pass `source` to render `line:col`; `messages` gives the template for the state
+    after the last shift. -/
 def errorMessage (input : List (Runtime.Positioned Tok)) (source : String := "")
-    (messages : Nat → Option String := fun _ => none) (logNSteps : Nat := 20) : Option String :=
-  match diagnoseSpanned input logNSteps with
-  | (.error e, span) => some (e.formatWithSource span source terminalName messages)
+    (messages : Nat → Option String := errorFormat.message) (logNSteps : Nat := 20) :
+    Option String :=
+  match diagnose input logNSteps with
+  | .error e => some (e.render errorFormat source messages)
   | _ => none
 
 /-- Lex `input` with the generated lexer, then diagnose the tokens. A lex error is the
@@ -4578,6 +4717,17 @@ def errorMessage (input : List (Runtime.Positioned Tok)) (source : String := "")
 def diagnoseStr (input : String) (logNSteps : Nat := 20) :
     Except Lexer.LexError (Runtime.Exec.Diagnostic Policies) :=
   (CedarLexer.tokenize input).map (diagnose · logNSteps)
+
+/-- Returns the error message of `input`, or `none` when it parses: the lex error
+    rendered by `LexError.format`, or the syntax error rendered by `errorMessage` with
+    the source. A run out of fuel and an internal error give a fixed text. -/
+def errorMessageStr (input : String) (logNSteps : Nat := 20) : Option String :=
+  match diagnoseStr input logNSteps with
+  | .error le => some (le.format input)
+  | .ok (.ok _) => none
+  | .ok (.error e) => some (e.render errorFormat input)
+  | .ok .timeout => some "syntax error: the parser ran out of fuel"
+  | .ok (.internal m) => some s!"internal parser error: {m}"
 
 end CedarParser
 
