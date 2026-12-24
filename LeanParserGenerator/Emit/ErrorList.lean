@@ -16,23 +16,30 @@
 
 module
 /-
-A Menhir `--list-errors`-style enumeration of the error states of a generated
-parser.
+The error states of a grammar, with one example sentence each, and the messages files of
+`--list-errors` and `--update-errors`.
 
-Menhir's `--list-errors` walks the automaton and, for every state in which a
-syntax error can occur, prints the set of terminals that would have been accepted
-there, producing a `.messages` template the user fills in with custom messages
-(later compiled by `--compile-errors` into a `state → message` function). Our
-generated parsers accept exactly such a `messages : Nat → Option String` override
-in `errorMessage`, so this command produces the template that feeds it.
+A syntax error is keyed by the state right after the last shift (state 0 when no token
+was shifted); the generated parsers look up custom messages by that key. `findSentences`
+searches for one sentence per key: a breadth-first search over the stacks reached by
+shifts, run with the engine (`Runtime.Exec.step`) on the parse tables of the generator
+(`execTableOf`). It keeps distinct stacks and enqueues at most `searchWidth` stacks with
+the same top two states (`searchDepth`), so it visits at most `searchWidth` times the
+square of the number of states. The first stack
+with top state `k` from which some terminal is rejected gives the sentence of `k`: the
+terminals shifted to reach it, then the end of input when it is rejected, otherwise the
+rejected terminal with the smallest index. Every sentence is checked again from the start
+by `sentenceKey`, and it is kept only when its key is `k`. A shift target that the search
+does not reach is listed without a sentence.
 
-This is an untrusted convenience over the plain `Construct.Tables`: it reports,
-for each reachable state that consults its lookahead (i.e. has no default
-reduction) and has at least one rejecting terminal, the state number and the
-terminals it accepts. The state numbers match the generated parser's LR states,
-so an entry `## State 7` corresponds to `fun st => if st == 7 then some "…"`.
+`renderErrorList` writes a complete messages file with one entry per key, and
+`renderUpdatedMessages` rewrites an existing one with its generated comments recomputed and
+an entry appended for each key that no entry covers.
 -/
 public import LeanParserGenerator.Emit.Codegen
+public import LeanParserGenerator.Emit.MessagesFile
+import Std.Data.HashSet
+import Std.Data.HashMap
 
 
 @[expose] public section
@@ -41,17 +48,8 @@ namespace Emit
 
 open Frontend Construct IR
 
-/-- The readable name of terminal index `i` for a grammar whose source terminal
-    count is `sourceNumT`; the augmented end marker `$` sits at index
-    `sourceNumT`. -/
-def terminalNameOf (s : Surface) (sourceNumT i : Nat) : String :=
-  if i < sourceNumT then (s.tokens[i]?.map (·.name)).getD s!"terminal {i}"
-  else if i == sourceNumT then "end of input"
-  else s!"terminal {i}"
-
-/-- States reachable from state `0` following `shift` action edges and `goto`
-    edges. Uses a fuel bound equal to the state count (each state is enqueued at
-    most once). -/
+/-- Returns the states reachable from state `0` by `shift` and `goto` edges. Uses a fuel
+    bound equal to the state count (each state is enqueued at most once). -/
 def reachableStates (tables : Tables) : Array Bool := Id.run do
   let n := tables.numStates
   let mut seen : Array Bool := Array.replicate n false
@@ -76,55 +74,263 @@ def reachableStates (tables : Tables) : Array Bool := Id.run do
     frontier := next
   return seen
 
-/-- One error-state entry: the state, the terminals it accepts, and the terminals
-    on which it rejects. -/
-structure ErrorState where
-  state : Nat
-  expected : Array String
-  rejecting : Array String
+/-- The number of stacks with the same top `searchDepth` states that the sentence search
+    enqueues. -/
+def searchWidth : Nat := 4
+
+/-- The number of states at the top of a stack that the sentence search counts stacks by:
+    it enqueues at most `searchWidth` stacks with the same top `searchDepth` states. -/
+def searchDepth : Nat := 2
+
+/-- The outcome of reading one terminal from a stack. -/
+inductive Advance where
+  /-- The terminal was shifted; the stack right after the shift. -/
+  | shifted (stk : Runtime.Exec.Stack Unit)
+  /-- The terminal was rejected. -/
+  | rejected
+  /-- The parser accepted, failed or ran out of fuel first. -/
+  | other
+
+/-- Runs `step` from the stack `stk` with the input `input` (one terminal, or none for the
+    end of input) until the terminal is shifted, the parser stops, or `fuel` steps have
+    run. -/
+def advanceOn (tbl : Runtime.Exec.ExecTable Unit) :
+    Runtime.Exec.Stack Unit → List (Nat × Unit) → Nat → Advance
+  | _, _, 0 => .other
+  | stk, input, fuel + 1 =>
+    match Runtime.Exec.step tbl stk input with
+    | .inl (.reject _ _) => .rejected
+    | .inl _ => .other
+    | .inr (stk', input') =>
+      if input'.length < input.length then .shifted stk'
+      else advanceOn tbl stk' input' fuel
+
+/-- A sentence found for a key: its words and the syntax error that `sentenceKey` gives
+    for them. -/
+structure KeySentence where
+  key : Nat
+  words : List String
+  error : Runtime.Exec.ParseError
   deriving Repr, Inhabited
 
-/-- Enumerate the reachable error states (those with no default reduction that
-    reject at least one terminal). -/
-def errorStates (s : Surface) (prepared : PreparedGrammar) : Array ErrorState := Id.run do
-  let tables := prepared.tables
-  let augNumT := prepared.augmented.numTerminals
-  let sourceNumT := prepared.source.numTerminals
-  let reach := reachableStates tables
-  let mut result : Array ErrorState := #[]
-  for st in [0:tables.numStates] do
-    if reach.getD st false && (tables.defaultReduce.getD st none).isNone then
-      let row := tables.action.getD st #[]
-      let mut expected : Array String := #[]
-      let mut rejecting : Array String := #[]
-      -- The `%eof` token is read as the end marker, so its own terminal index never
-      -- occurs in the parser's input; it is not listed.
-      let eofIdx := s.termIdx s.eof
-      for t in [0:augNumT] do
-        match row.getD t Act.error with
-        | .error =>
-          if eofIdx != some t then rejecting := rejecting.push (terminalNameOf s sourceNumT t)
-        | _ => expected := expected.push (terminalNameOf s sourceNumT t)
-      if !expected.isEmpty && !rejecting.isEmpty then
-        result := result.push { state := st, expected, rejecting }
-  return result
+/-- The result of the sentence search: the sentences in key order, and the keys without
+    a sentence. -/
+structure ErrorListing where
+  sentences : Array KeySentence
+  missing : Array Nat
+  deriving Repr, Inhabited
 
-/-- Render the error states as a Menhir `.messages`-style template. -/
-def renderErrorList (s : Surface) (prepared : PreparedGrammar) : String := Id.run do
-  let states := errorStates s prepared
-  let mut lines : Array String := #[
-    s!"# Syntax-error states for this grammar ({states.size} state(s) can reject).",
-    "# Fill in a message under each state and pass it to the generated parser's",
-    "# `errorMessage` via `messages := fun st => …` (cf. Menhir --compile-errors).",
-    "# `expected one of` is every terminal with an action in the state. The list in a run-time",
-    "# message can be shorter: it keeps only terminals that can be shifted from the actual stack.",
-    ""]
-  for es in states do
-    lines := lines.push s!"## State {es.state}"
-    lines := lines.push s!"## expected one of: {", ".intercalate es.expected.toList}"
-    lines := lines.push s!"## rejects: {", ".intercalate es.rejecting.toList}"
-    lines := lines.push "<YOUR SYNTAX ERROR MESSAGE HERE>"
-    lines := lines.push ""
-  return "\n".intercalate lines.toList
+/-- Returns the number of keys of a listing, with or without a sentence. -/
+def ErrorListing.numKeys (l : ErrorListing) : Nat := l.sentences.size + l.missing.size
+
+/-- Searches for one sentence per key, as described in the module documentation. The
+    `%eof` token is not read as an input terminal, since it is the end of input. -/
+def findSentences (s : Surface) (prepared : PreparedGrammar) : ErrorListing := Id.run do
+  let tbl := execTableOf prepared
+  let n := prepared.tables.numStates
+  let numT := prepared.source.numTerminals
+  let eofTok := s.termIdx s.eof
+  let terminals := (List.range numT).filter (eofTok != some ·)
+  let fuelFor (stk : Runtime.Exec.Stack Unit) : Nat := 4 * (stk.length + n + 1)
+  let mut queue : Array (Runtime.Exec.Stack Unit × List Nat) := #[([], [])]
+  let mut seen : Std.HashSet (List Nat) := ({} : Std.HashSet (List Nat)).insert []
+  let mut count : Array Nat := (Array.replicate n 0).set! 0 1
+  let mut ctxCount : Std.HashMap (List Nat) Nat := {}
+  -- For each state, the shifted terminals and the offending terminal (`none` for the end
+  -- of input) of the first stack with that top that rejects something.
+  let mut found : Array (Option (List Nat × Option Nat)) := Array.replicate n none
+  let mut head := 0
+  while h : head < queue.size do
+    let (stk, pre) := queue[head]
+    head := head + 1
+    let top := Runtime.Exec.topState tbl stk
+    let mut offending : Option (Option Nat) :=
+      match advanceOn tbl stk [] (fuelFor stk) with
+      | .rejected => some none
+      | _ => none
+    for t in terminals do
+      match advanceOn tbl stk [(t, ())] (fuelFor stk) with
+      | .shifted stk' =>
+        let states := stk'.map (·.1)
+        let top' := Runtime.Exec.topState tbl stk'
+        let ctx := states.take searchDepth
+        if !seen.contains states && ctxCount.getD ctx 0 < searchWidth then
+          seen := seen.insert states
+          ctxCount := ctxCount.insert ctx (ctxCount.getD ctx 0 + 1)
+          count := count.modify top' (· + 1)
+          queue := queue.push (stk', t :: pre)
+      | .rejected => if offending.isNone then offending := some (some t)
+      | .other => pure ()
+    if let some off := offending then
+      if (found.getD top none).isNone then found := found.set! top (some (pre.reverse, off))
+  -- The shift targets on input terminals of reachable states, and state 0.
+  let reach := reachableStates prepared.tables
+  let mut target : Array Bool := (Array.replicate n false).set! 0 true
+  for st in [0:n] do
+    if reach.getD st false then
+      let row := prepared.tables.action.getD st #[]
+      for t in terminals do
+        match row.getD t .error with
+        | .shift j => if j < n then target := target.set! j true
+        | _ => pure ()
+  let name (t : Nat) : String := (s.tokens[t]?.map (·.name)).getD s!"terminal {t}"
+  let mut sentences : Array KeySentence := #[]
+  let mut missing : Array Nat := #[]
+  for k in [0:n] do
+    match found.getD k none with
+    | some (pre, off) =>
+      let words := pre.map name ++ [match off with | some t => name t | none => s.eof]
+      match sentenceKey s prepared words with
+      | .ok e => if e.shiftState == k then sentences := sentences.push { key := k, words, error := e }
+                 else missing := missing.push k
+      | .error _ => missing := missing.push k
+    | none => if target.getD k false && count.getD k 0 == 0 then missing := missing.push k
+  return { sentences, missing }
+
+/-- Returns the kernel items of state `k` of `prepared`, rendered by `renderItem`: the
+    items with the dot after the first symbol, and the augmented start item in state 0. -/
+def kernelItems (prepared : PreparedGrammar) (k : Nat) : List String :=
+  let g := prepared.augmented
+  ((prepared.collection.states.getD k []).filter (fun it => it.dot > 0 || it.prod == prepared.augProd))
+    |>.map (fun it => renderItem g it.prod it.dot)
+
+/-- Returns the symbol on the edges into each state of `prepared` (the accessing symbol),
+    `none` for state 0. -/
+def accessingSymbols (prepared : PreparedGrammar) : Array (Option Sym) := Id.run do
+  let mut acc : Array (Option Sym) := Array.replicate prepared.tables.numStates none
+  for edges in prepared.collection.trans do
+    for (sym, j) in edges do
+      if j < acc.size then acc := acc.set! j (some sym)
+  return acc
+
+/-- Returns the generated comment lines (`##`) of a sentence with the syntax error `e`:
+    the sentence in display names, the key, the kernel items of the key, the accessing
+    symbols of the cells of the stack after the last shift with their placeholder index,
+    and the grouped expected list. -/
+def sentenceComments (s : Surface) (prepared : PreparedGrammar) (fmt : Runtime.Exec.ErrorFormat)
+    (acc : Array (Option Sym)) (words : List String) (e : Runtime.Exec.ParseError) :
+    List String :=
+  let sample := words.map fun w =>
+    if w == s.eof then fmt.displayName prepared.source.numTerminals
+    else match s.termIdx w with
+      | some t => fmt.displayName t
+      | none => w
+  let symName (st : Nat) : String :=
+    match acc.getD st none with
+    | some sym => prepared.augmented.symName sym
+    | none => "?"
+  let cells := (e.stack.zipIdx.map fun ((st, _), i) => s!"${i} = {symName st}").reverse
+  let stackLine := if cells.isEmpty then "## stack: empty" else s!"## stack: {", ".intercalate cells}"
+  let items := fmt.expectedItems e.expected
+  let expected := if items.isEmpty then "nothing" else Runtime.Exec.joinOr items
+  [s!"## sample: {" ".intercalate sample}", s!"## state {e.shiftState}"] ++
+    (kernelItems prepared e.shiftState).map (s!"## item: {·}") ++
+    [stackLine, s!"## expected: {expected}"]
+
+/-- Returns the header of a messages file written by `--list-errors` or
+    `--update-errors`, as generated comment lines. -/
+def messagesHeader (listing : ErrorListing) : List String := [
+  s!"## {listing.numKeys} error state(s), {listing.missing.size} of them without a sentence.",
+  "## An entry is one or more sentences (`>` and terminal names; the end of input follows",
+  "## the last one), then the message that the generated parser shows for every syntax",
+  "## error in the state of the sentence, the state right after its last shift. An entry",
+  s!"## whose message is {messagePlaceholder} gives the default message.",
+  "## In a message, `$0`, `$1`, ... are the source text of the stack cells (`$0` is the last",
+  "## token), `$found` is the offending token, `$expected` the expected list, `$$` is `$`.",
+  "## A message line `$if T text` shows `text` only when the terminal `T` is expected.",
+  "## Lines that start with `##` are rewritten by `leanparsergenerator --update-errors`.",
+  ""]
+
+/-- Returns the template entry of a key: its sentence, its generated comments and
+    `messagePlaceholder`. -/
+def templateEntry (s : Surface) (prepared : PreparedGrammar) (msgs : Runtime.Exec.ErrorFormat)
+    (acc : Array (Option Sym)) (ks : KeySentence) : List String :=
+  [s!"> {" ".intercalate ks.words}"] ++ sentenceComments s prepared msgs acc ks.words ks.error ++
+    [messagePlaceholder]
+
+/-- Returns the comment lines of a key without a sentence: the key and its kernel items. -/
+def missingComments (prepared : PreparedGrammar) (k : Nat) : List String :=
+  [s!"## no sentence found for state {k}"] ++ (kernelItems prepared k).map (s!"## item: {·}")
+
+/-- Renders the messages file of `--list-errors`: the header, one template entry per key
+    with a sentence, and the comments of each key without a sentence. `msgs` gives the
+    display names and the groups (by default, those derived from the `.lig`). -/
+def renderErrorList (s : Surface) (prepared : PreparedGrammar)
+    (msgs : Runtime.Exec.ErrorFormat := derivedErrorFormat s prepared.source.numTerminals) :
+    String := Id.run do
+  let listing := findSentences s prepared
+  let acc := accessingSymbols prepared
+  let mut lines : Array String := (messagesHeader listing).toArray
+  for ks in listing.sentences do
+    lines := lines ++ (templateEntry s prepared msgs acc ks).toArray |>.push ""
+  for k in listing.missing do
+    lines := lines ++ (missingComments prepared k).toArray |>.push ""
+  while lines.back? == some "" do lines := lines.pop
+  return "\n".intercalate lines.toList ++ "\n"
+
+/-- The counts that `--update-errors` reports. -/
+structure UpdateStats where
+  /-- The entries of the file. -/
+  entries : Nat
+  /-- The template entries appended for keys that no entry covers. -/
+  appended : Nat
+  /-- The sentences that `sentenceKey` rejects; each gets a `## error:` comment. -/
+  failing : Nat
+  /-- The keys without a sentence. -/
+  missing : Nat
+  deriving Repr, Inhabited
+
+/-- Renders the messages file `file` for `--update-errors`. The directives, the user
+    comments, the sentences and the messages are kept in order; the generated comments
+    of each sentence are recomputed, and a sentence that `sentenceKey` rejects gets a
+    `## error: REASON` comment instead. A template entry is appended for every key with a
+    sentence that no sentence of `file` reaches. -/
+def renderUpdatedMessages (s : Surface) (prepared : PreparedGrammar) (msgs : Runtime.Exec.ErrorFormat)
+    (file : MessagesFile) : String × UpdateStats := Id.run do
+  let listing := findSentences s prepared
+  let acc := accessingSymbols prepared
+  let mut lines : Array String := (messagesHeader listing).toArray
+  let mut covered : Array Nat := #[]
+  let mut failing := 0
+  let mut entries := 0
+  let items := file.items
+  -- Drop the blank lines at the start, which follow the header.
+  let items := items.toList.dropWhile (fun | .blank => true | _ => false)
+  -- An entry ends at a blank line, so one is written after it unless the next item is one.
+  let mut needBlank := false
+  for item in items do
+    if needBlank && !(match item with | .blank => true | _ => false) then lines := lines.push ""
+    needBlank := false
+    match item with
+    | .name _ tok text => lines := lines.push s!"%name {tok} {text}"
+    | .group _ members braced text =>
+      let syms := " ".intercalate members
+      lines := lines.push (if braced then s!"%group \{ {syms} } {text}" else s!"%group {syms} {text}")
+    | .comment text => lines := lines.push text
+    | .blank => lines := lines.push ""
+    | .entry e =>
+      entries := entries + 1
+      for sn in e.sentences do
+        lines := lines.push s!"> {" ".intercalate sn.words}"
+        match sentenceKey s prepared sn.words with
+        | .ok pe =>
+          covered := covered.push pe.shiftState
+          lines := lines ++ (sentenceComments s prepared msgs acc sn.words pe).toArray
+        | .error why =>
+          failing := failing + 1
+          lines := lines.push s!"## error: {why}"
+        lines := lines ++ sn.comments
+      lines := lines ++ e.messageLines.map (·.2)
+      needBlank := true
+  let mut appended := 0
+  for ks in listing.sentences do
+    unless covered.contains ks.key do
+      if lines.back? != some "" then lines := lines.push ""
+      lines := lines ++ (templateEntry s prepared msgs acc ks).toArray
+      appended := appended + 1
+  -- No blank line at the end, besides the final newline.
+  while lines.back? == some "" do lines := lines.pop
+  return ("\n".intercalate lines.toList ++ "\n",
+    { entries, appended, failing, missing := listing.missing.size })
 
 end Emit

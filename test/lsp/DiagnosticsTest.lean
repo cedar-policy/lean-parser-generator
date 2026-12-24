@@ -297,6 +297,22 @@ list_of_nums :: List Nat !!rust{std::collections::VecDeque<u64>}
 #guard countErrors (collectDiagnostics rustGrammar) == 0
 #guard (collectDiagnostics rustGrammar).all fun d => strContains d.message "never used"
 
+-- `%option messages` with a path raises no diagnostic: the messages file is checked by the
+-- CLI, not by the language server.
+def messagesOptionGrammar : String :=
+"%tokentype Tok
+%token A
+%token EOF
+%eof EOF
+%option messages g.messages
+%start s
+%%
+s :: Nat
+  | A { 0 }
+"
+
+#guard (collectDiagnostics messagesOptionGrammar).isEmpty
+
 -- An unclosed `!!rust{` is a located error from the frontend.
 def unclosedRustGrammar : String :=
 "%tokentype Tok
