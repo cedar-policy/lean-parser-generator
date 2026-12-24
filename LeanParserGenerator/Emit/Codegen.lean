@@ -28,6 +28,8 @@ public import LeanParserGenerator.Frontend.Macros
 public import LeanParserGenerator.Construct.Tables
 public import LeanParserGenerator.Emit.Builder
 public import LeanParserGenerator.Emit.Quote
+public import LeanParserGenerator.Emit.CodegenLexer
+public import LeanParserGenerator.Runtime.Diagnostic
 
 
 @[expose] public section
@@ -785,15 +787,68 @@ def emitTable (g' : IR.Grammar) (tables : Tables) (startState : Nat)
   let prefixRaw := if compressTables then buildDenseDef else ""
   return (prefixRaw, dataStr, tableDef)
 
-/-- Emit the Menhir-style diagnostics wrappers over `Runtime.Exec` diagnose:
-    `terminalName`, `diagnose`, `diagnoseSpanned`, and `errorMessage`. The engine
-    runs at `VP := Runtime.NodeSpan × V`, so `diagnoseSpanned` projects each token's span
-    with `fun ((sp, _), _) => some sp`, and `errorMessage` renders `line:col` when given the
-    source string. `augNumT` is the augmented terminal count (action-table width);
-    `eofIdx` is the end-of-input terminal index. With a `%lexer` block (`lexerNs` is the
-    lexer module's namespace), `diagnoseStr` lexes a string with `tokenize` and diagnoses it. -/
-def emitDiagnostics (s : Surface) (augNumT eofIdx : Nat) (startTy startCtor : String)
-    (singleCtor : Bool) (lexerNs : Option String := none) : String :=
+/-- Returns the characters of the string that `r` matches when `r` is a concatenation of
+    single-character classes (a string literal), and `none` otherwise. -/
+def regexLiteral? : Lexer.Regex → Option (List Char)
+  | .epsilon => some []
+  | .cls ⟨false, [(lo, hi)]⟩ => if lo == hi then some [Char.ofNat lo] else none
+  | .cat a b => do
+    let x ← regexLiteral? a
+    let y ← regexLiteral? b
+    pure (x ++ y)
+  | _ => none
+
+/-- Returns the constructor name `C` when the token expression `e` is a bare constructor
+    `Tok.C` or `.C` of the token type `tokTy`, with no argument, and `none` otherwise. -/
+def bareCtor? (tokTy e : String) : Option String :=
+  let e := e.trimAscii.toString
+  if isCtorExpr tokTy e && headIdent e == e then
+    let name := (e.splitOn ".").getLastD ""
+    if name.isEmpty then none else some name
+  else none
+
+/-- Returns the display names derived from the `%lexer` block of `s`, indexed by terminal
+    up to and including the end marker `eofIdx`. A lexer rule, in any mode, whose pattern
+    is a non-empty string literal and whose action is a bare constructor of a declared
+    token gives that literal to the token. A token with exactly one such literal is named
+    by the literal in backquotes; a token with none or with two different literals keeps
+    its declared name. The `%eof` token and the end marker are named `end of input`. -/
+def derivedDisplayNames (s : Surface) (eofIdx : Nat) : Array String :=
+  let rules : List LexerRule := match s.lexer with
+    | some spec => spec.modes.toList.flatMap (fun (m : LexerMode) => m.rules.toList)
+    | none => []
+  let literals : List (String × String) := rules.filterMap fun r => do
+    let e ← r.emit
+    let c ← bareCtor? s.tokenType e
+    let cs ← regexLiteral? r.regex
+    if cs.isEmpty then none else pure (c, String.ofList cs)
+  (Array.range (eofIdx + 1)).map fun i =>
+    match s.tokens[i]? with
+    | none => "end of input"
+    | some tok =>
+      if tok.name == s.eof then "end of input"
+      else
+        match (literals.filter (·.1 == tok.name)).map (·.2) |>.eraseDups with
+        | [lit] => "`" ++ lit ++ "`"
+        | _ => tok.name
+
+/-- Returns the error format of `s` when no messages file is given: the derived display
+    names (`derivedDisplayNames`), no message and no group. -/
+def derivedErrorFormat (s : Surface) (eofIdx : Nat) : Runtime.Exec.ErrorFormat :=
+  { display := derivedDisplayNames s eofIdx }
+
+/-- Emits the syntax-error API of a parser module over `Runtime.Exec`: `errorFormat` (the
+    data of `msgs`), `terminalName` (the declared token names), `diagnose`,
+    `diagnoseSpanned`, and `errorMessage`. The engine runs at
+    `VP := Runtime.NodeSpan × V`, so `diagnose` projects each token's span with
+    `fun ((sp, _), _) => some sp`, and `errorMessage` renders `line:col` when given the
+    source string. `augNumT` is the augmented terminal count (action-table width); `eofIdx`
+    is the end-of-input terminal index. With a `%lexer` block (`lexerNs` is the lexer
+    module's namespace), `diagnoseStr` lexes a string with `tokenize` and diagnoses it, and
+    `errorMessageStr` renders the lex error or the syntax error of a string. -/
+def emitDiagnostics (s : Surface) (msgs : Runtime.Exec.ErrorFormat) (augNumT eofIdx : Nat)
+    (startTy startCtor : String) (singleCtor : Bool) (lexerNs : Option String := none) :
+    String :=
   -- The start symbol's value in an accepted engine value. With one value constructor a
   -- second arm would be redundant.
   let startOf :=
@@ -804,38 +859,66 @@ def emitDiagnostics (s : Surface) (augNumT eofIdx : Nat) (startTy startCtor : St
       s!"  | {i} => \"{(s.tokens[i]!).name}\"") ++
     [s!"  | {eofIdx} => \"end of input\"",
      "  | n => s!\"terminal {n}\""]
-  let diagnoseStr := match lexerNs with
+  let arrLit (items : List String) : String :=
+    if items.isEmpty then "#[]" else "#[\n    " ++ ",\n    ".intercalate items ++ "]"
+  let displayLit := arrLit (msgs.display.toList.map String.quote)
+  let messagesLit := arrLit (msgs.messages.toList.map fun (k, m) => s!"({k}, {m.quote})")
+  let groupsLit := arrLit (msgs.groups.toList.map fun (l, ts) =>
+    s!"({l.quote}, #[{", ".intercalate (ts.toList.map toString)}])")
+  let lexerDefs := match lexerNs with
     | some l => "\n\n" ++ lines [
         "/-- Lex `input` with the generated lexer, then diagnose the tokens. A lex error is the",
         "    outer `Except`; `LexError.format input` renders it with `line:col`. -/",
         "def diagnoseStr (input : String) (logNSteps : Nat := 20) :",
         s!"    Except Lexer.LexError (Runtime.Exec.Diagnostic {parenTy startTy}) :=",
-        s!"  ({l}.tokenize input).map (diagnose · logNSteps)" ]
+        s!"  ({l}.tokenize input).map (diagnose · logNSteps)",
+        "",
+        "/-- Returns the error message of `input`, or `none` when it parses: the lex error",
+        "    rendered by `LexError.format`, or the syntax error rendered by `errorMessage` with",
+        "    the source. A run out of fuel and an internal error give a fixed text. -/",
+        "def errorMessageStr (input : String) (logNSteps : Nat := 20) : Option String :=",
+        "  match diagnoseStr input logNSteps with",
+        "  | .error le => some (le.format input)",
+        "  | .ok (.ok _) => none",
+        "  | .ok (.error e) => some (e.render errorFormat input)",
+        "  | .ok .timeout => some \"syntax error: the parser ran out of fuel\"",
+        "  | .ok (.internal m) => some s!\"internal parser error: {m}\"" ]
     | none => ""
   lines [
-    "/-- The readable name of a terminal index (EOF is \"end of input\"). -/",
+    "/-- The data that renders the syntax errors of this grammar: the display name of each",
+    "    terminal, the message templates keyed by the state after the last shift, and the",
+    "    groups of the expected list. -/",
+    "def errorFormat : Runtime.Exec.ErrorFormat where",
+    s!"  display := {displayLit}",
+    s!"  messages := {messagesLit}",
+    s!"  groups := {groupsLit}",
+    "",
+    "/-- The declared name of a terminal index (EOF is \"end of input\"). -/",
     "def terminalName : Nat → String",
     nameArms,
     "",
     "/-- Diagnose a parse: the start symbol's value, or on rejection the offending token",
-    "    index and the expected terminals. -/",
+    "    index and span, the expected terminals and the stack after the last shift. -/",
     s!"def diagnose (input : List (Runtime.Positioned {s.tokenType})) (logNSteps : Nat := 20) :",
     s!"    Runtime.Exec.Diagnostic {parenTy startTy} :=",
-    s!"  (Runtime.Exec.diagnose table {augNumT} (input.map decode) logNSteps).mapOk {startOf}",
+    s!"  (Runtime.Exec.diagnose table {augNumT} (input.map decode) logNSteps",
+    "    (fun ((sp, _), _) => some sp)).mapOk " ++ startOf,
     "",
-    "/-- Diagnose, also recovering the offending token's source span for line:col. -/",
+    "/-- Diagnose, also returning the offending token's source span for line:col. -/",
     s!"def diagnoseSpanned (input : List (Runtime.Positioned {s.tokenType})) (logNSteps : Nat := 20) :",
     s!"    Runtime.Exec.Diagnostic {parenTy startTy} × Option Runtime.Span :=",
     s!"  let (d, sp) := Runtime.Exec.diagnoseSpanned table {augNumT} (fun ((sp, _), _) => some sp) (input.map decode) logNSteps",
     s!"  (d.mapOk {startOf}, sp)",
     "",
     "/-- A human-readable syntax-error message, or `none` when the input parses.",
-    "    Pass `source` to render `line:col`; `messages` overrides per-state text. -/",
+    "    Pass `source` to render `line:col`; `messages` gives the template for the state",
+    "    after the last shift. -/",
     s!"def errorMessage (input : List (Runtime.Positioned {s.tokenType})) (source : String := \"\")",
-    "    (messages : Nat → Option String := fun _ => none) (logNSteps : Nat := 20) : Option String :=",
-    "  match diagnoseSpanned input logNSteps with",
-    "  | (.error e, span) => some (e.formatWithSource span source terminalName messages)",
-    "  | _ => none" ] ++ diagnoseStr
+    "    (messages : Nat → Option String := errorFormat.message) (logNSteps : Nat := 20) :",
+    "    Option String :=",
+    "  match diagnose input logNSteps with",
+    "  | .error e => some (e.render errorFormat source messages)",
+    "  | _ => none" ] ++ lexerDefs
 
 /-- Shared untrusted construction result consumed by both emitters. -/
 structure PreparedGrammar where
@@ -952,7 +1035,8 @@ def emitStreamEntry (tokenType startTy startCtor l : String) : String :=
     shared `%header` is expected not to redeclare the token type. When `none`, the
     token type is hand-written and pulled in by `%header` (the lexerless regime). -/
 def generateFrom (s : Surface) (prepared : PreparedGrammar)
-    (moduleName : String := "Generated") (lexerModule : Option String := none) :
+    (moduleName : String := "Generated") (lexerModule : Option String := none)
+    (messages : Option Runtime.Exec.ErrorFormat := none) :
     IO (Except String String) := do
   let g := prepared.source
   let g' := prepared.augmented
@@ -1049,7 +1133,8 @@ def generateFrom (s : Surface) (prepared : PreparedGrammar)
     -- Menhir-style diagnostics over the positioned engine: terminalName / diagnose
     -- / diagnoseSpanned / errorMessage. EOF terminal index is `g.numTerminals`; the
     -- augmented action-table width is `g.numTerminals + 1`.
-    let diagnosticsStr := emitDiagnostics s (g.numTerminals + 1) g.numTerminals startTy startCtor
+    let msgs := messages.getD (derivedErrorFormat s g.numTerminals)
+    let diagnosticsStr := emitDiagnostics s msgs (g.numTerminals + 1) g.numTerminals startTy startCtor
       e.types.isEmpty (lexerModule.map fun m => (m.splitOn ".").getLastD m)
     -- Order: data arrays and their `buildDense` prefix, then the `fuse<p>` (read
     -- `gotoData`) and their dispatch, then `flat`/`table`, then the `fuseOK<p>`

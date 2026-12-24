@@ -429,7 +429,23 @@ theorem parseStr_total (input : String) (k : Nat) :
     · left; rw [h]
     · right; rw [h]
 
-/-- The readable name of a terminal index (EOF is "end of input"). -/
+/-- The data that renders the syntax errors of this grammar: the display name of each
+    terminal, the message templates keyed by the state after the last shift, and the
+    groups of the expected list. -/
+def errorFormat : Runtime.Exec.ErrorFormat where
+  display := #[
+    "`+`",
+    "`*`",
+    "`(`",
+    "`)`",
+    "`/`",
+    "NUM",
+    "end of input",
+    "end of input"]
+  messages := #[]
+  groups := #[]
+
+/-- The declared name of a terminal index (EOF is "end of input"). -/
 def terminalName : Nat → String
   | 0 => "PLUS"
   | 1 => "TIMES"
@@ -442,23 +458,26 @@ def terminalName : Nat → String
   | n => s!"terminal {n}"
 
 /-- Diagnose a parse: the start symbol's value, or on rejection the offending token
-    index and the expected terminals. -/
+    index and span, the expected terminals and the stack after the last shift. -/
 def diagnose (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) :
     Runtime.Exec.Diagnostic Int :=
-  (Runtime.Exec.diagnose table 8 (input.map decode) logNSteps).mapOk (fun | (_, .v0 r) => some r | _ => none)
+  (Runtime.Exec.diagnose table 8 (input.map decode) logNSteps
+    (fun ((sp, _), _) => some sp)).mapOk (fun | (_, .v0 r) => some r | _ => none)
 
-/-- Diagnose, also recovering the offending token's source span for line:col. -/
+/-- Diagnose, also returning the offending token's source span for line:col. -/
 def diagnoseSpanned (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) :
     Runtime.Exec.Diagnostic Int × Option Runtime.Span :=
   let (d, sp) := Runtime.Exec.diagnoseSpanned table 8 (fun ((sp, _), _) => some sp) (input.map decode) logNSteps
   (d.mapOk (fun | (_, .v0 r) => some r | _ => none), sp)
 
 /-- A human-readable syntax-error message, or `none` when the input parses.
-    Pass `source` to render `line:col`; `messages` overrides per-state text. -/
+    Pass `source` to render `line:col`; `messages` gives the template for the state
+    after the last shift. -/
 def errorMessage (input : List (Runtime.Positioned Tok)) (source : String := "")
-    (messages : Nat → Option String := fun _ => none) (logNSteps : Nat := 20) : Option String :=
-  match diagnoseSpanned input logNSteps with
-  | (.error e, span) => some (e.formatWithSource span source terminalName messages)
+    (messages : Nat → Option String := errorFormat.message) (logNSteps : Nat := 20) :
+    Option String :=
+  match diagnose input logNSteps with
+  | .error e => some (e.render errorFormat source messages)
   | _ => none
 
 /-- Lex `input` with the generated lexer, then diagnose the tokens. A lex error is the
@@ -466,6 +485,17 @@ def errorMessage (input : List (Runtime.Positioned Tok)) (source : String := "")
 def diagnoseStr (input : String) (logNSteps : Nat := 20) :
     Except Lexer.LexError (Runtime.Exec.Diagnostic Int) :=
   (CalcLexer.tokenize input).map (diagnose · logNSteps)
+
+/-- Returns the error message of `input`, or `none` when it parses: the lex error
+    rendered by `LexError.format`, or the syntax error rendered by `errorMessage` with
+    the source. A run out of fuel and an internal error give a fixed text. -/
+def errorMessageStr (input : String) (logNSteps : Nat := 20) : Option String :=
+  match diagnoseStr input logNSteps with
+  | .error le => some (le.format input)
+  | .ok (.ok _) => none
+  | .ok (.error e) => some (e.render errorFormat input)
+  | .ok .timeout => some "syntax error: the parser ran out of fuel"
+  | .ok (.internal m) => some s!"internal parser error: {m}"
 
 end CalcParser
 

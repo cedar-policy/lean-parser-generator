@@ -1523,13 +1523,13 @@ def generateVerified (s : Surface) (moduleName : String := "CalcVerified") :
 /-- Render verified and executable modules from one prepared Pager construction. -/
 def generateBothFrom (s : Surface) (prepared : PreparedGrammar)
     (verifiedModule executableModule : String) (executableImport : Option String := none)
-    (lexerModule : Option String := none) :
+    (lexerModule : Option String := none) (messages : Option Runtime.Exec.ErrorFormat := none) :
     IO (Except String (String × String)) := do
   let importName := executableImport.getD executableModule
   match ← generateVerifiedFrom s prepared verifiedModule (some (importName, executableModule)) lexerModule with
   | .error e => return .error e
   | .ok verified =>
-    match ← generateFrom s prepared executableModule lexerModule with
+    match ← generateFrom s prepared executableModule lexerModule messages with
     | .error e => return .error e
     | .ok executable => return .ok (verified, executable)
 

@@ -7551,7 +7551,103 @@ def parse (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) : Opti
   | .ok (_, .v0 r) => some r
   | _ => none
 
-/-- The readable name of a terminal index (EOF is "end of input"). -/
+/-- The data that renders the syntax errors of this grammar: the display name of each
+    terminal, the message templates keyed by the state after the last shift, and the
+    groups of the expected list. -/
+def errorFormat : Runtime.Exec.ErrorFormat where
+  display := #[
+    "VOID",
+    "CHAR",
+    "SHORT",
+    "INT",
+    "LONG",
+    "FLOAT",
+    "DOUBLE",
+    "SIGNED",
+    "UNSIGNED",
+    "BOOL",
+    "COMPLEX",
+    "STRUCT",
+    "UNION",
+    "ENUM",
+    "CONST",
+    "RESTRICT",
+    "VOLATILE",
+    "TYPEDEF",
+    "EXTERN",
+    "STATIC",
+    "AUTO",
+    "REGISTER",
+    "INLINE",
+    "CASE",
+    "DEFAULT",
+    "IF",
+    "ELSE",
+    "SWITCH",
+    "WHILE",
+    "DO",
+    "FOR",
+    "GOTO",
+    "CONTINUE",
+    "BREAK",
+    "RETURN",
+    "SIZEOF",
+    "IDENTIFIER",
+    "TYPEDEF_NAME",
+    "CONSTANT",
+    "STRING_LITERAL",
+    "LBRACKET",
+    "RBRACKET",
+    "LPAREN",
+    "RPAREN",
+    "LBRACE",
+    "RBRACE",
+    "DOT",
+    "ARROW",
+    "INC",
+    "DEC",
+    "AMP",
+    "STAR",
+    "PLUS",
+    "MINUS",
+    "TILDE",
+    "BANG",
+    "SLASH",
+    "PERCENT",
+    "LSHIFT",
+    "RSHIFT",
+    "LT",
+    "GT",
+    "LEQ",
+    "GEQ",
+    "EQEQ",
+    "NEQ",
+    "CARET",
+    "PIPE",
+    "ANDAND",
+    "OROR",
+    "QUESTION",
+    "COLON",
+    "SEMICOLON",
+    "ELLIPSIS",
+    "EQ",
+    "STAR_EQ",
+    "SLASH_EQ",
+    "PERCENT_EQ",
+    "PLUS_EQ",
+    "MINUS_EQ",
+    "LSHIFT_EQ",
+    "RSHIFT_EQ",
+    "AMP_EQ",
+    "CARET_EQ",
+    "PIPE_EQ",
+    "COMMA",
+    "end of input",
+    "end of input"]
+  messages := #[]
+  groups := #[]
+
+/-- The declared name of a terminal index (EOF is "end of input"). -/
 def terminalName : Nat → String
   | 0 => "VOID"
   | 1 => "CHAR"
@@ -7644,23 +7740,26 @@ def terminalName : Nat → String
   | n => s!"terminal {n}"
 
 /-- Diagnose a parse: the start symbol's value, or on rejection the offending token
-    index and the expected terminals. -/
+    index and span, the expected terminals and the stack after the last shift. -/
 def diagnose (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) :
     Runtime.Exec.Diagnostic TranslationUnit :=
-  (Runtime.Exec.diagnose table 88 (input.map decode) logNSteps).mapOk (fun | (_, .v0 r) => some r | _ => none)
+  (Runtime.Exec.diagnose table 88 (input.map decode) logNSteps
+    (fun ((sp, _), _) => some sp)).mapOk (fun | (_, .v0 r) => some r | _ => none)
 
-/-- Diagnose, also recovering the offending token's source span for line:col. -/
+/-- Diagnose, also returning the offending token's source span for line:col. -/
 def diagnoseSpanned (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) :
     Runtime.Exec.Diagnostic TranslationUnit × Option Runtime.Span :=
   let (d, sp) := Runtime.Exec.diagnoseSpanned table 88 (fun ((sp, _), _) => some sp) (input.map decode) logNSteps
   (d.mapOk (fun | (_, .v0 r) => some r | _ => none), sp)
 
 /-- A human-readable syntax-error message, or `none` when the input parses.
-    Pass `source` to render `line:col`; `messages` overrides per-state text. -/
+    Pass `source` to render `line:col`; `messages` gives the template for the state
+    after the last shift. -/
 def errorMessage (input : List (Runtime.Positioned Tok)) (source : String := "")
-    (messages : Nat → Option String := fun _ => none) (logNSteps : Nat := 20) : Option String :=
-  match diagnoseSpanned input logNSteps with
-  | (.error e, span) => some (e.formatWithSource span source terminalName messages)
+    (messages : Nat → Option String := errorFormat.message) (logNSteps : Nat := 20) :
+    Option String :=
+  match diagnose input logNSteps with
+  | .error e => some (e.render errorFormat source messages)
   | _ => none
 
 end C99Parser

@@ -1004,7 +1004,33 @@ def parse (input : List (Runtime.Positioned LigTok)) (logNSteps : Nat := 20) : O
   | .ok (_, .v0 r) => some r
   | _ => none
 
-/-- The readable name of a terminal index (EOF is "end of input"). -/
+/-- The data that renders the syntax errors of this grammar: the display name of each
+    terminal, the message templates keyed by the state after the last shift, and the
+    groups of the expected list. -/
+def errorFormat : Runtime.Exec.ErrorFormat where
+  display := #[
+    "HEADER",
+    "LEXERHEADER",
+    "LEXER",
+    "TYVAL",
+    "TYPELINE",
+    "ACTION",
+    "IDENT",
+    "KW_TOKENTYPE",
+    "KW_TOKEN",
+    "KW_EOF",
+    "KW_START",
+    "KW_OPTION",
+    "PCTPCT",
+    "DCOLON",
+    "PIPE",
+    "EQ",
+    "end of input",
+    "end of input"]
+  messages := #[]
+  groups := #[]
+
+/-- The declared name of a terminal index (EOF is "end of input"). -/
 def terminalName : Nat → String
   | 0 => "HEADER"
   | 1 => "LEXERHEADER"
@@ -1027,23 +1053,26 @@ def terminalName : Nat → String
   | n => s!"terminal {n}"
 
 /-- Diagnose a parse: the start symbol's value, or on rejection the offending token
-    index and the expected terminals. -/
+    index and span, the expected terminals and the stack after the last shift. -/
 def diagnose (input : List (Runtime.Positioned LigTok)) (logNSteps : Nat := 20) :
     Runtime.Exec.Diagnostic Frontend.LigResult :=
-  (Runtime.Exec.diagnose table 18 (input.map decode) logNSteps).mapOk (fun | (_, .v0 r) => some r | _ => none)
+  (Runtime.Exec.diagnose table 18 (input.map decode) logNSteps
+    (fun ((sp, _), _) => some sp)).mapOk (fun | (_, .v0 r) => some r | _ => none)
 
-/-- Diagnose, also recovering the offending token's source span for line:col. -/
+/-- Diagnose, also returning the offending token's source span for line:col. -/
 def diagnoseSpanned (input : List (Runtime.Positioned LigTok)) (logNSteps : Nat := 20) :
     Runtime.Exec.Diagnostic Frontend.LigResult × Option Runtime.Span :=
   let (d, sp) := Runtime.Exec.diagnoseSpanned table 18 (fun ((sp, _), _) => some sp) (input.map decode) logNSteps
   (d.mapOk (fun | (_, .v0 r) => some r | _ => none), sp)
 
 /-- A human-readable syntax-error message, or `none` when the input parses.
-    Pass `source` to render `line:col`; `messages` overrides per-state text. -/
+    Pass `source` to render `line:col`; `messages` gives the template for the state
+    after the last shift. -/
 def errorMessage (input : List (Runtime.Positioned LigTok)) (source : String := "")
-    (messages : Nat → Option String := fun _ => none) (logNSteps : Nat := 20) : Option String :=
-  match diagnoseSpanned input logNSteps with
-  | (.error e, span) => some (e.formatWithSource span source terminalName messages)
+    (messages : Nat → Option String := errorFormat.message) (logNSteps : Nat := 20) :
+    Option String :=
+  match diagnose input logNSteps with
+  | .error e => some (e.render errorFormat source messages)
   | _ => none
 
 end LigParser
