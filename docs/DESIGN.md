@@ -507,8 +507,10 @@ The executable output contains:
   extension of the prefix). Each proof unfolds the entry points and applies one library
   lemma with `L.fastActs_agree_byte`;
 - Menhir-style diagnostics wrappers `terminalName`/`diagnose`/`diagnoseSpanned`/
-  `errorMessage` ([`ERROR_MESSAGES.md`](ERROR_MESSAGES.md)), where `diagnoseSpanned` recovers the
-  offending token's span from `VP` for `line:col` rendering.
+  `errorMessage` and, with a `%lexer` block, `errorMessageStr`,
+  with the `errorFormat` compiled from the messages file of `%option messages`
+  ([`ERROR_MESSAGES.md`](ERROR_MESSAGES.md)). `diagnose` recovers the offending token's span
+  from `VP` for `line:col` rendering.
 
 Both modules are generated from identical augmented grammar, state graph, and
 parse tables. The paired specification module additionally emits a symbol-indexed
@@ -581,7 +583,9 @@ factor :: Int
 - `%option <name>` sets a code-generation option. The accepted names and their
   values are listed in the README's `%option` table; for example
   `%option module_prefix calc` makes the parser import `calc.CalcLexer`, and
-  `%option parseStr` adds the stream engines (§13). Options affect only how the modules are emitted and which
+  `%option parseStr` adds the stream engines (§13), and `%option messages <path>` names
+  the messages file whose syntax-error messages are compiled into the parser modules
+  (`docs/ERROR_MESSAGES.md`). Options affect only how the modules are emitted and which
   ones, never the grammar the proofs are about; an unknown name is rejected.
 - `name=symbol` binds an RHS value for the Lean semantic action.
 - `--` starts a line comment and `/- … -/` is a block comment, outside actions and
@@ -1473,7 +1477,7 @@ The end-to-end functional tests are rooted in the `ParserTests` `lean_lib`
 (`lake build ParserTests`): `calc`/`imp` acceptance, `test/cedar/ParserTestCedar.lean`
 (Cedar lexer and parser), `test/calc/PositionTest.lean` (span folding),
 `test/calc/ErrorMessageTest.lean` (diagnostics and `line:col`),
-`test/calc/ErrorListTest.lean` (the error-state enumerator), and
+`test/calc/MessagesFileTest.lean` (messages files, `--list-errors` and `--update-errors`), and
 `test/spanuse/` (an action reading `x_span`, and a sibling rule ignoring spans that
 compiles without a linter warning).
 

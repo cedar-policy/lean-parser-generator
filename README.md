@@ -124,6 +124,7 @@ The generator infers the outputs from the input path and writes them next to the
 | `%option module_prefix <path>` | dotted module path | The prefix the generated modules live under inside a larger module tree. With `%option module_prefix myproject.expr` the parser imports its lexer as `myproject.expr.ExprLexer` and a caller imports `myproject.expr.ExprParser`. Without it the modules are top-level. `--module-prefix` overrides it. |
 | `%option compress_tables` | none | Write the executable parser's tables in a compact form. The tables hold the same values at runtime and the proofs are unchanged, but the generated source is smaller and compiles faster. See [`docs/DESIGN.md`](docs/DESIGN.md) §10. |
 | `%option gen_rust <path>` | file path, relative to the `.lig` file | Also write the Rust parser to `<path>`. Experimental. `--rust-out` overrides it. |
+| `%option messages <path>` | file path, relative to the `.lig` file; it starts with a name, not with `.` or `/` | Compile the syntax-error messages, terminal display names and expected-list groups of the messages file `<path>` into the generated parsers. `leanparsergenerator --list-errors` writes a template for it, and `--update-errors` refreshes it after a grammar change. See [`docs/ERROR_MESSAGES.md`](docs/ERROR_MESSAGES.md). |
 | `%option roundtrip_lexer` | none | Also write `<Base>LexerRoundtrip.lean`. Experimental, see [`docs/ROUNDTRIP.md`](docs/ROUNDTRIP.md). |
 | `%option parseStr` | none | With a `%lexer` block, also emit `parseStr : String → …` in `<Base>Parser`, which lexes and parses in one pass without building the token list, and stops at the first lex or syntax error. `<Base>Verified` relates it to `tokenize`, `parse` and `parser_sound`, and, when the `%eof` token carries no value, proves that it returns `none` when `tokenize` fails. For a lexer with one mode whose rules all stay, it proves completeness and unambiguity from the string (`parseStr_complete_lexing`, `parseStr_unambiguous`, and the positioned forms `parseStr_complete_lexes`, `parseStr_unambiguous_lexes`, in which each token's span delimits its lexeme) and `parseStr_node_spans`; if in addition the `%eof` token carries no value, it connects an accepted `parseStr` to a maximal-munch tokenization of the input (`parseStr_sound_tokenization`, `parseStr_sound_lexes`, and `parseStr_sound_exact` when the `eof` rule of the `%lexer` block also emits the `%eof` token). No theorem takes a hypothesis about spans or the lexer (no `hlex`, no `hspan`). See [`docs/DESIGN.md`](docs/DESIGN.md) §6.1, §13. `parseStr` returns `none` for a lex error, a syntax error and a timeout; to report the error, call `tokenize` on the string (its `.error` is the lex error) and then `errorMessage` or `diagnose` on the tokens, which give the same answer as `parseStr` by `parseStr_eq`. Without a `%lexer` block the option is ignored with a warning. The Rust backend ignores it. |
 | `%option roundtrip_parser <function>` | Lean function name | Also write `<Base>ParserRoundtrip.lean`. Experimental. |
@@ -135,6 +136,7 @@ The generator infers the outputs from the input path and writes them next to the
 leanparsergenerator [options] <input.lig>
 leanparsergenerator --print-grammar bnf|markdown <input.lig>
 leanparsergenerator --list-errors <input.lig>
+leanparsergenerator --update-errors <input.lig>
 leanparsergenerator --rust-report [-v] <input.lig>
 leanparsergenerator --help | --version
 ```
@@ -146,7 +148,8 @@ leanparsergenerator --help | --version
 | `--rust-out <file>` | Also write the Rust parser to `<file>`. Overrides `%option gen_rust`. Experimental. |
 | `--only <output>` | Write only this output: `verified`, `parser`, `lexer`, or `rust`. Repeat the flag to select several. Roundtrip modules are written only without `--only`. |
 | `--print-grammar bnf\|markdown` | Print the grammar that the proofs are about. Writes no files. See [`docs/GUARANTEES.md`](docs/GUARANTEES.md). |
-| `--list-errors` | Print the parser states that can reject a token, as a template for per-state error messages. Writes no files. See [`docs/ERROR_MESSAGES.md`](docs/ERROR_MESSAGES.md). |
+| `--list-errors` | Print a messages file with one entry per error state: an example sentence that ends in a syntax error in that state, comments on the state, and a placeholder message to replace. Uses the `%name` and `%group` lines of the grammar's messages file when it has one. Writes no files. See [`docs/ERROR_MESSAGES.md`](docs/ERROR_MESSAGES.md). |
+| `--update-errors` | Print the messages file of `%option messages` with its generated `##` comments recomputed, a `## error:` comment on each sentence that no longer ends in a syntax error at its last word, and a template entry for each error state that no entry covers. Reports the counts on stderr. Writes no files. |
 | `--rust-report [-v]` | Report which semantic actions the Rust backend can emit. Writes no files. Experimental. |
 | `-h`, `--help`, `--version` | Show the usage text or the version. |
 
@@ -211,7 +214,7 @@ def parseExpr (source : String) : Except Lexer.LexError (Option Expr.Ast) := do
   pure (ExprParser.parse tokens)
 ```
 
-`tokenize` returns `.error` when no lexer rule matches at some position. The `Lexer.LexError` carries the byte offset (`pos`) of the failure and the offending character (`char`, or `none` at the end of input). `e.lineCol source` gives the 1-based line and column, and `e.format source` renders `line:col: lex error: unexpected character 'c'`. `Lexer.tokenize` (the list-based specification used in proofs, not by generated lexers) still counts characters in `pos`.
+`tokenize` returns `.error` when no lexer rule matches at some position. The `Lexer.LexError` carries the byte offset (`pos`) of the failure and the offending character (`char`, or `none` at the end of input). `e.lineCol source` gives the 1-based line and column, and `e.format source` renders `line:col: lex error: unexpected character 'c'`, with `c` escaped as in a character literal (`'\''` for a single quote). `Lexer.tokenize` (the list-based specification used in proofs, not by generated lexers) still counts characters in `pos`.
 
 `ExprParser` already imports `ExprLexer` for the token type, so a caller that only needs `parse` can import `ExprParser` alone. When the lexer is hand-written, the caller should import the application's own token module and lexer instead.
 
@@ -283,15 +286,21 @@ not stored; they are computed from the source at render time. The generated
 
 ```lean
 ExprParser.errorMessage tokens source
--- on "1 + + 2": some "1:5: unexpected PLUS; expected one of: NUM (in parser state 4)"
+-- on "1 + + 2": some "1:5: syntax error: unexpected `+`; expected NUM"
 ```
 
 Passing the `source` string renders `line:col`; without it the location is the
-token index (`token 2: unexpected PLUS; …`). `diagnose`/`diagnoseSpanned` return the structured error if you want
-to build your own message. For a string, `diagnoseStr` combines `tokenize` and `diagnose`; see
-[`docs/ERROR_MESSAGES.md`](docs/ERROR_MESSAGES.md) ("From a string"). This diagnostic layer is unverified, but proved
-consistent with the executable parser `Runtime.Exec.run` (`diagnose_run_agrees`), which
-each `*Verified` module relates to the dependent parser (`parserRunRefines`); see
+token index (``token 2: syntax error: unexpected `+`; …``). The display name of a token is the
+literal of its lexer rule when the rule is a string literal with a bare constructor (`` `+` ``),
+otherwise its declared name. `ExprParser.errorMessageStr source` lexes and renders in one
+call, a lex error included. `diagnose`/`diagnoseSpanned` return the structured error if you
+want to build your own message. A grammar can name a messages file with `%option messages`,
+which gives display names, groups of the expected list, and messages for the error states,
+with placeholders for the text of the tokens before the error;
+`leanparsergenerator --list-errors` writes a template for it. This diagnostic layer is
+unverified, but proved consistent with the executable parser `Runtime.Exec.run`
+(`diagnose_run_agrees`): it reports a syntax error exactly when `run` rejects, and each
+`*Verified` module relates `run` to the dependent parser (`parserRunRefines`). See
 [`docs/ERROR_MESSAGES.md`](docs/ERROR_MESSAGES.md). The soundness, completeness and
 error-freedom theorems in [`docs/GUARANTEES.md`](docs/GUARANTEES.md) are stated on the
 same positioned tokens, and the values in their parse trees are computed from the real
@@ -345,7 +354,7 @@ This is version 0.1.1. Before 1.0, a minor version may change a stable interface
 |---|---|
 | Command line: `leanparsergenerator [options] <input.lig>`, its flags and exit codes | Stable |
 | `.lig` directives, grammar rules, semantic actions, and the `%lexer` block | Stable |
-| Generated API: `parse`, `tokenize`, `errorMessage`, `diagnose`, `diagnoseSpanned`, `diagnoseStr` (with a `%lexer` block), `terminalName`, and the exported theorems (`parser_sound`, `parser_complete`, `parser_err_free`, `parser_ne_err`, `parser_unambiguous`, `parse_eq_dependent`). Other generated names (`run`, `decode`, `sem`, the tables, `tokenizeBare`, `tokenizeByte`) are visible to importers but not stable. | Stable |
+| Generated API: `parse`, `tokenize`, `errorMessage`, `diagnose`, `diagnoseSpanned`, `diagnoseStr` and `errorMessageStr` (with a `%lexer` block), `terminalName`, `errorFormat`, and the exported theorems (`parser_sound`, `parser_complete`, `parser_err_free`, `parser_ne_err`, `parser_unambiguous`, `parse_eq_dependent`). Other generated names (`run`, `decode`, `sem`, the tables, `tokenizeBare`, `tokenizeByte`) are visible to importers but not stable. | Stable |
 | `%option module_prefix` and `%option compress_tables`, see the [`%option` reference](#option-reference) | Stable |
 | Roundtrip modules (`%option roundtrip_lexer`, `roundtrip_parser`, `roundtrip_format`), see [`docs/ROUNDTRIP.md`](docs/ROUNDTRIP.md) | Experimental |
 | `%option parseStr`: the generated `parseStr` and its theorems | Stable |

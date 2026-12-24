@@ -106,6 +106,20 @@ From the parser:
 - With a `%lexer` block: `fn parse_str<N: NodeSink>(src: &str, stack: &mut Vec<Entry>, nodes:
   &mut N) -> Result<(), StreamError<LexError>>`.
 
+For syntax-error messages (see "Syntax-error messages" below):
+
+- `fn terminal_display(t: u16) -> &'static str` and `fn message_template(state: usize) ->
+  Option<&'static str>`, over the static arrays `DISPLAY`, `MESSAGES` and `GROUPS`.
+- `struct Cell { state: u16, start: u32, end: u32 }` and `struct Diagnosis { token, state,
+  shift_state, term, start, end, expected: Vec<u16>, stack: Vec<Cell> }`.
+- `fn diagnose_from<T: Terminal, S: TokenSource<T>>(source: &mut S, err: &ParseError) ->
+  Result<Diagnosis, S::Error>` and
+  `fn diagnose<T: Terminal>(tokens: &[Spanned<T>], err: &ParseError) -> Diagnosis`,
+  `fn render_error(src: &str, d: &Diagnosis) -> String` and `fn error_message<T: Terminal>(src:
+  &str, tokens: &[Spanned<T>], err: &ParseError) -> String`.
+- With a `%lexer` block: `fn format_lex_error(src: &str, e: &LexError) -> String` and
+  `fn error_message_str(src: &str) -> Option<String>`.
+
 `tokenize`, `parse` and `parse_values` are wrappers over `Lexer`, `parse_from` and
 `parse_values_from`, and return what they returned before those were added.
 
@@ -302,8 +316,53 @@ are the expansions of `list(policy)`.
   a reduction with no goto that is not the augmented production). The tables come from
   a Pager construction that the Lean side validates, so this is not expected.
 
-`term_name(term)` gives the lookahead's name. The set of terminals the state would have
-accepted is not exposed; the Lean parser's `diagnose` computes it.
+`term_name(term)` gives the lookahead's declared name.
+
+### Syntax-error messages
+
+`error_message_str(src)` returns `None` when `src` lexes and parses, and otherwise the
+message that the Lean `errorMessageStr` returns for the same string: a lex error rendered
+by `format_lex_error`, or a syntax error rendered by `render_error`. For tokens that the
+caller already has, `error_message(src, &tokens, &err)` renders the `ParseError` that
+`parse` returned for them.
+
+`diagnose(&tokens, &err)` computes what the message is made of. It runs the parser again
+over `tokens`, keeping only states and spans, until `err.token` tokens are shifted, and
+returns a `Diagnosis`: the key `shift_state` (the state right after the last shift, by
+which message templates are looked up), the cells of the stack at that point (`stack`, top
+first), the span of the offending token, and the terminals the parser accepts after the
+last consumed token (`expected`). This runs only after an error, so `parse`,
+`parse_values` and `parse_from` do no extra work on success.
+
+`diagnose_from(&mut source, &err)` does the same over a `TokenSource` instead of a slice,
+so a caller of `parse_from`, `parse_values_from` or `parse_str` does not need to keep the
+tokens. `source` must be a fresh source that delivers the same tokens as the one whose parse
+returned `err`, up to and including the offending token; it is read up to that token and
+not past it. For the generated lexer:
+
+```rust
+match parse_str(src, &mut stack, &mut nodes) {
+    Ok(()) => {}
+    Err(StreamError::Lex(e)) => eprintln!("{}", format_lex_error(src, &e)),
+    Err(StreamError::Parse(err)) => {
+        // A new lexer over `src` delivers the same tokens, so it cannot fail before the
+        // offending token.
+        let d = diagnose_from(&mut Lexer::new(src), &err).expect("src lexes up to the error");
+        eprintln!("{}", render_error(src, &d));
+    }
+}
+```
+
+A token source that cannot be read a second time (for example one over a pipe) has to be
+recorded by the caller, as a token vector or a source that replays it.
+
+The display names, message templates and groups come from the messages file of
+`%option messages` and are those of the Lean parser module; the texts are equal to the Lean
+texts, with two exceptions: for a token slice that does not end with the end-of-input
+token, `render_error` writes `line:col` where Lean writes `token N`, and the Rust parser has
+no fuel, so it has no timeout text. The file format and the commands that maintain it are
+in [`ERROR_MESSAGES.md`](ERROR_MESSAGES.md). `test/cedar/rust/src/bin/error_demo.rs` prints
+the messages for the policies of `test/cedar/errors`.
 
 ## Rust actions
 

@@ -37,6 +37,10 @@ function of the document text. It reports:
 | warning | a token or nonterminal that no production uses |
 | warning | `%option parseStr` or `roundtrip_lexer` without a `%lexer` block |
 
+The checks of the messages file named by `%option messages` read that file and run the
+parser on its sentences, so they are reported by the CLI when it generates the parsers,
+not by the language server (`docs/ERROR_MESSAGES.md`).
+
 Each diagnostic carries a precise source range: byte offsets from the `Surface`
 spans the frontend already threads through, converted to LSP line/character
 positions (UTF-16 code units) by `Frontend.byteToLineCol`.
