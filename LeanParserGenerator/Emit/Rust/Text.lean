@@ -44,6 +44,23 @@ def packLines (elems : Array String) (indent : String := "    ") (width : Nat :=
     if !first then lines := lines.push cur
     return "\n".intercalate lines.toList
 
+/-- Returns `str` as a Rust string literal: in double quotes, with `\`, `"`, newline,
+    carriage return and tab escaped by a backslash and every other control character
+    written as `\u{…}`. Other characters, including non-ASCII ones, are copied. -/
+def rustStr (str : String) : String :=
+  let body := str.foldl (init := "") fun acc c =>
+    match c with
+    | '\\' => acc ++ "\\\\"
+    | '"' => acc ++ "\\\""
+    | '\n' => acc ++ "\\n"
+    | '\r' => acc ++ "\\r"
+    | '\t' => acc ++ "\\t"
+    | c =>
+      if c.toNat < 0x20 || c.toNat == 0x7f then
+        acc ++ "\\u{" ++ String.ofList (Nat.toDigits 16 c.toNat) ++ "}"
+      else acc.push c
+  "\"" ++ body ++ "\""
+
 /-- `pub static NAME: [ty; n] = [ … ];` -/
 def staticArr (name ty : String) (elems : Array String) : String :=
   s!"#[rustfmt::skip]\nstatic {name}: [{ty}; {elems.size}] = [\n{packLines elems}\n];"
