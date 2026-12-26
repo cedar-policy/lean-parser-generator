@@ -584,8 +584,8 @@ factor :: Int
   values are listed in the README's `%option` table; for example
   `%option module_prefix calc` makes the parser import `calc.CalcLexer`, and
   `%option parseStr` adds the stream engines (§13), and `%option messages <path>` names
-  the messages file whose syntax-error messages are compiled into the parser modules
-  (`docs/ERROR_MESSAGES.md`). Options affect only how the modules are emitted and which
+  the messages file whose syntax-error and lex-error messages are compiled into the
+  parser modules (`docs/ERROR_MESSAGES.md`). Options affect only how the modules are emitted and which
   ones, never the grammar the proofs are about; an unknown name is rejected.
 - `name=symbol` binds an RHS value for the Lean semantic action.
 - `--` starts a line comment and `/- … -/` is a block comment, outside actions and

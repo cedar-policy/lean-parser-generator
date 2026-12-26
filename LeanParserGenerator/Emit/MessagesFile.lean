@@ -37,15 +37,25 @@ A messages file is named by `%option messages <path>` in the `.lig`. It is line 
   `<YOUR SYNTAX ERROR MESSAGE HERE>` counts as no message. A message line
   `$if TERMINAL text` is a conditional line: the parser shows `text` only when `TERMINAL`
   is one of the expected terminals of the error.
+* A *lex entry* has example lines `>> TEXT` instead of sentence lines: `TEXT` is an input
+  (the rest of the line, without its leading and trailing blanks) that the lexer of the
+  grammar rejects. Its message has no placeholder and no conditional line.
 
 The compiler runs each sentence through `Runtime.Exec.diagnose` on the parse tables of the
 generator (`execTableOf`), which hold the same actions as the tables of the generated
 parsers. The state right after the last shift of the rejection is the *key* of the entry,
 and the generated parser shows the entry's message for every syntax error with that key.
+
+The compiler runs each example of a lex entry through `Lexer.tokenizeStr` on DFAs built from
+the `%lexer` block (`compiledLexer`). The key of a lex error is the character at its
+position, which is the first character of the token that cannot be read, or the end of the
+input; the generated parser shows the entry's message for every lex error with the key of
+the example.
 -/
 public import LeanParserGenerator.Emit.Codegen
 public import LeanParserGenerator.Construct.Analysis
 public import LeanParserGenerator.Runtime.Diagnostic
+public import LeanParserGenerator.Lexer.Engine
 
 
 @[expose] public section
@@ -66,6 +76,9 @@ structure MessageSentence where
   stateComment : Option (Nat × Nat) := none
   /-- The user comment lines (starting with one `#`) that follow the sentence, verbatim. -/
   comments : Array String := #[]
+  /-- The text of an example line `>> TEXT`, which makes the sentence an example of a lex
+      error; `words` is then empty. -/
+  lex : Option String := none
   deriving Repr, Inhabited
 
 /-- An entry of a messages file: its sentences and its message. -/
@@ -159,7 +172,8 @@ inductive MessagesParseMode where
 
 /-- Parses the text of a messages file. The error is the 1-based line and the reason: an
     unknown directive, a directive without its symbol or text, a sentence line without a
-    terminal, a message line that follows no sentence line, or an entry without a message. -/
+    terminal, an example line without a text, a message line that follows no sentence
+    line, or an entry without a message. -/
 def parseMessagesFile (text : String) : Except (Nat × String) MessagesFile := do
   let lines := (text.splitOn "\n").map fun l =>
     if l.endsWith "\r" then (l.dropEnd 1).toString else l
@@ -172,7 +186,11 @@ def parseMessagesFile (text : String) : Except (Nat × String) MessagesFile := d
     ln := ln + 1
     let blank := line.trimAscii.isEmpty
     let sentence : Unit → Except (Nat × String) MessageSentence := fun _ =>
-      match messageWords ((line.drop 1).toString) with
+      if line.startsWith ">>" then
+        let text := (line.drop 2).toString.trimAscii.toString
+        if text.isEmpty then .error (ln, "an example line `>>` needs a text")
+        else .ok { line := ln, words := [], lex := some text }
+      else match messageWords ((line.drop 1).toString) with
       | [] => .error (ln, "a sentence line `>` needs at least one terminal")
       | ws => .ok { line := ln, words := ws }
     match mode with
@@ -266,6 +284,47 @@ def sentenceKey (s : Surface) (prepared : PreparedGrammar) (ws : List String) :
     if e.position < last then
       throw s!"the parser rejects this sentence at its word {e.position + 1} `{ws.getD e.position ""}`, before its last word"
     return e
+
+/-! ### Lex errors -/
+
+/-- Builds the lexer of the `%lexer` block of `s` over tokens of type `Unit`: one DFA per
+    mode, built from the rules of the mode by `Lexer.DFA.build?WithVecs` as for the
+    generated lexer module, and actions that emit nothing and move the mode stack as the
+    rules do. The tokens do not decide where tokenization stops, so `Lexer.tokenizeStr` on
+    this lexer stops where the generated lexer does. The error is a missing `%lexer` block, a DFA construction out
+    of fuel, or a rule that enters an unknown mode. -/
+def compiledLexer (s : Surface) : Except String (Lexer.Compiled Unit) := do
+  let some spec := s.lexer | throw "the grammar has no `%lexer` block, so it has no lex errors"
+  let modeIdx (m : String) : Option Nat := spec.modes.findIdx? (·.name == m)
+  let mut dfas : Array Lexer.DFA := #[]
+  let mut acts : Array (Array (String → Lexer.Act Unit)) := #[]
+  for mode in spec.modes do
+    let some (dfa, _) := Lexer.DFA.build?WithVecs (mode.rules.map (·.regex))
+      | throw s!"the DFA construction for the lexer mode `{mode.name}` ran out of fuel"
+    dfas := dfas.push dfa
+    acts := acts.push (← mode.rules.mapM fun r => do
+      let trans ← match r.trans with
+        | .stay => pure Lexer.Trans.stay
+        | .pop => pure Lexer.Trans.pop
+        | .push m => match modeIdx m with
+          | some i => pure (Lexer.Trans.push i)
+          | none => throw s!"a lexer rule enters the unknown mode `{m}`"
+      pure fun (_ : String) => ({ trans } : Lexer.Act Unit))
+  return { dfas, acts, start := 0, eofToken := none }
+
+/-- Returns the key of the lex error of the example `text`: the character at the position of
+    the error, or `none` at the end of the input. The error case is an example that the
+    lexer `lexer` reads without error. -/
+def lexKey (lexer : Lexer.Compiled Unit) (text : String) : Except String (Option Char) :=
+  match Lexer.tokenizeStr lexer text with
+  | .ok _ => .error "the lexer reads this example without error; an example line `>>` must end in a lex error"
+  | .error e => .ok (e.charAt? text)
+
+/-- Returns the description of the lex-error key `c`: `the character 'c'`, with `c` written by
+    `Lexer.escapeChar`, or `the end of the input`. -/
+def lexKeyText : Option Char → String
+  | some c => s!"the character '{Lexer.escapeChar c}'"
+  | none => "the end of the input"
 
 /-! ### Compilation -/
 
@@ -377,9 +436,16 @@ def conditionalLine? (line : String) : Option (String × String) :=
     without a text or with an unknown terminal. Warnings: two sentences of one entry with the same key, a
     `## state N` comment that differs from the key of its sentence, and a `$i` with `i` at
     least the depth of the stack of the entry's first sentence. An entry whose message is
-    `messagePlaceholder` gives no message and its placeholders are not checked. The result
-    is `.error` with every diagnostic, sorted by line, when there is an error, and the
-    compiled data with the warnings otherwise. -/
+    `messagePlaceholder` gives no message and its placeholders are not checked.
+
+    The message of a lex entry is stored under the key that `lexKey` gives for each of its
+    examples, with `$$` replaced by `$`. Errors: an entry with both sentences and examples, a
+    grammar without a lexer, an example that `lexKey` rejects, two entries with examples of
+    the same key, and a placeholder or a conditional line in the message. Warning: two
+    examples of one entry with the same key.
+
+    The result is `.error` with every diagnostic, sorted by line, when there is an error, and
+    the compiled data with the warnings otherwise. -/
 def compileMessages (s : Surface) (prepared : PreparedGrammar) (file : MessagesFile) :
     Except (Array MessageDiag) (Runtime.Exec.ErrorFormat × Array MessageDiag) := Id.run do
   let (base, directiveDiags) := compileDirectives s prepared file
@@ -387,11 +453,51 @@ def compileMessages (s : Surface) (prepared : PreparedGrammar) (file : MessagesF
   let mut messages : Array (Nat × String) := #[]
   -- The key of every sentence seen so far, with its line and the index of its entry.
   let mut keys : Array (Nat × Nat × Nat) := #[]
+  let mut lexMessages : Array (Option Char × String) := #[]
+  -- The key of every example seen so far, with its line and the index of its entry.
+  let mut lexKeys : Array (Option Char × Nat × Nat) := #[]
+  let lexer := if file.entries.any (·.sentences.any (·.lex.isSome)) then compiledLexer s
+    else .error ""
   let mut entryIdx := 0
   for e in file.entries do
     entryIdx := entryIdx + 1
     let msg := e.message
     let isPlaceholder := msg.trimAscii.toString == messagePlaceholder
+    let firstLine := (e.sentences[0]?.map (·.line)).getD 0
+    let numLex := (e.sentences.filter (·.lex.isSome)).size
+    if numLex > 0 && numLex < e.sentences.size then
+      diags := diags.push (mkDiag firstLine .error "an entry has either sentence lines `>` or example lines `>>`, not both")
+      continue
+    if numLex > 0 then
+      if let .error why := lexer then
+        diags := diags.push (mkDiag firstLine .error why)
+        continue
+      let .ok lexer := lexer | continue
+      let mut entryKeys : Array (Option Char) := #[]
+      for sn in e.sentences do
+        match lexKey lexer (sn.lex.getD "") with
+        | .error why => diags := diags.push (mkDiag sn.line .error why)
+        | .ok k =>
+          match lexKeys.find? (·.1 == k) with
+          | some (_, l, j) =>
+            if j == entryIdx then
+              diags := diags.push (mkDiag sn.line .warning s!"this example stops at {lexKeyText k}, like the example at line {l} of the same entry; one of them can be removed")
+            else
+              diags := diags.push (mkDiag sn.line .error s!"this example stops at {lexKeyText k}, like the example at line {l} of another entry; the two entries would give the same message, so merge them")
+          | none =>
+            lexKeys := lexKeys.push (k, sn.line, entryIdx)
+            entryKeys := entryKeys.push k
+      if isPlaceholder then continue
+      let mut text : Array String := #[]
+      for (ln, line) in e.messageLines do
+        let pieces := Runtime.Exec.templatePieces line
+        if (conditionalLine? line).isSome then
+          diags := diags.push (mkDiag ln .error "a lex-error message has no conditional line `$if`")
+        else if pieces.any (fun | .placeholder _ => true | _ => false) then
+          diags := diags.push (mkDiag ln .error "a lex-error message has no placeholder; write `$$` for `$`")
+        text := text.push (String.join (pieces.map fun | .text t => t | .placeholder _ => ""))
+      for k in entryKeys do lexMessages := lexMessages.push (k, "\n".intercalate text.toList)
+      continue
     let mut firstDepth : Option (Nat × Nat) := none
     let mut entryKeys : Array Nat := #[]
     for sn in e.sentences do
@@ -441,6 +547,6 @@ def compileMessages (s : Surface) (prepared : PreparedGrammar) (file : MessagesF
     for k in entryKeys do messages := messages.push (k, compiled)
   let sorted := diags.qsort (fun a b => a.line < b.line)
   if sorted.any (·.severity == .error) then return .error sorted
-  return .ok ({ base with messages }, sorted)
+  return .ok ({ base with messages, lexMessages }, sorted)
 
 end Emit

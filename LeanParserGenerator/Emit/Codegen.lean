@@ -845,7 +845,9 @@ def derivedErrorFormat (s : Surface) (eofIdx : Nat) : Runtime.Exec.ErrorFormat :
     source string. `augNumT` is the augmented terminal count (action-table width); `eofIdx`
     is the end-of-input terminal index. With a `%lexer` block (`lexerNs` is the lexer
     module's namespace), `diagnoseStr` lexes a string with `tokenize` and diagnoses it, and
-    `errorMessageStr` renders the lex error or the syntax error of a string. -/
+    `errorMessageStr` renders the lex error or the syntax error of a string. The field
+    `lexMessages` of `errorFormat`, and its use by `errorMessageStr`, are emitted only when
+    `msgs` has lex-error messages. -/
 def emitDiagnostics (s : Surface) (msgs : Runtime.Exec.ErrorFormat) (augNumT eofIdx : Nat)
     (startTy startCtor : String) (singleCtor : Bool) (lexerNs : Option String := none) :
     String :=
@@ -865,6 +867,13 @@ def emitDiagnostics (s : Surface) (msgs : Runtime.Exec.ErrorFormat) (augNumT eof
   let messagesLit := arrLit (msgs.messages.toList.map fun (k, m) => s!"({k}, {m.quote})")
   let groupsLit := arrLit (msgs.groups.toList.map fun (l, ts) =>
     s!"({l.quote}, #[{", ".intercalate (ts.toList.map toString)}])")
+  let lexKey : Option Char → String
+    | some c => s!"some (Char.ofNat {c.toNat})"
+    | none => "none"
+  let lexMessagesLines := if msgs.lexMessages.isEmpty then [] else
+    [s!"  lexMessages := {arrLit (msgs.lexMessages.toList.map fun (c, m) => s!"({lexKey c}, {m.quote})")}"]
+  let formatLex := if msgs.lexMessages.isEmpty then "le.format input"
+    else "le.format input errorFormat.lexMessage"
   let lexerDefs := match lexerNs with
     | some l => "\n\n" ++ lines [
         "/-- Lex `input` with the generated lexer, then diagnose the tokens. A lex error is the",
@@ -878,20 +887,26 @@ def emitDiagnostics (s : Surface) (msgs : Runtime.Exec.ErrorFormat) (augNumT eof
         "    the source. A run out of fuel and an internal error give a fixed text. -/",
         "def errorMessageStr (input : String) (logNSteps : Nat := 20) : Option String :=",
         "  match diagnoseStr input logNSteps with",
-        "  | .error le => some (le.format input)",
+        s!"  | .error le => some ({formatLex})",
         "  | .ok (.ok _) => none",
         "  | .ok (.error e) => some (e.render errorFormat input)",
         "  | .ok .timeout => some \"syntax error: the parser ran out of fuel\"",
         "  | .ok (.internal m) => some s!\"internal parser error: {m}\"" ]
     | none => ""
-  lines [
-    "/-- The data that renders the syntax errors of this grammar: the display name of each",
-    "    terminal, the message templates keyed by the state after the last shift, and the",
-    "    groups of the expected list. -/",
+  lines ([
+    if msgs.lexMessages.isEmpty then lines [
+      "/-- The data that renders the syntax errors of this grammar: the display name of each",
+      "    terminal, the message templates keyed by the state after the last shift, and the",
+      "    groups of the expected list. -/"]
+    else lines [
+      "/-- The data that renders the syntax and lex errors of this grammar: the display name",
+      "    of each terminal, the message templates keyed by the state after the last shift,",
+      "    the groups of the expected list, and the messages of lex errors keyed by the",
+      "    offending character. -/"],
     "def errorFormat : Runtime.Exec.ErrorFormat where",
     s!"  display := {displayLit}",
     s!"  messages := {messagesLit}",
-    s!"  groups := {groupsLit}",
+    s!"  groups := {groupsLit}"] ++ lexMessagesLines ++ [
     "",
     "/-- The declared name of a terminal index (EOF is \"end of input\"). -/",
     "def terminalName : Nat → String",
@@ -918,7 +933,7 @@ def emitDiagnostics (s : Surface) (msgs : Runtime.Exec.ErrorFormat) (augNumT eof
     "    Option String :=",
     "  match diagnose input logNSteps with",
     "  | .error e => some (e.render errorFormat source messages)",
-    "  | _ => none" ] ++ lexerDefs
+    "  | _ => none" ]) ++ lexerDefs
 
 /-- Shared untrusted construction result consumed by both emitters. -/
 structure PreparedGrammar where

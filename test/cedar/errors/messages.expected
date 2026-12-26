@@ -38,6 +38,7 @@ hint: an `if` expression needs an `else` branch: `if CONDITION then EXPR else EX
 1:5: syntax error: the value of the annotation `@id` must be a string literal, as in `@id("...")`; found integer `42`
 == 19-single-quoted-string.cedar ==
 2:26: lex error: unexpected character '\''
+hint: a string literal is written between double quotes, as in `"alice"`
 == 20-if-without-then.cedar ==
 2:27: syntax error: unexpected `{`; expected an operator, `(`, `[` or `then`
 hint: an `if` expression is written `if CONDITION then EXPR else EXPR`
@@ -56,9 +57,11 @@ hint: an `if` expression is written `if CONDITION then EXPR else EXPR`
 == 27-record-equals.cedar ==
 2:44: syntax error: unexpected `}`; expected an operator, `(`, `[` or `:`
 == 28-unterminated-string.cedar ==
-1:27: lex error: unexpected character '"'
+1:27: lex error: unterminated string literal
+hint: a string literal ends at the next `"` that is not escaped by `\`
 == 29-hash-comment.cedar ==
 1:1: lex error: unexpected character '#'
+hint: a comment starts with `//` and ends at the end of the line
 == 30-like-without-quotes.cedar ==
 2:27: syntax error: expected a pattern string after `like`; found `*`
 == 31-doubled-operator.cedar ==
@@ -77,3 +80,12 @@ ok
 1:20: syntax error: expected an entity type after `is`; found `,`
 == 38-action-list-missing-bracket.cedar ==
 1:51: syntax error: unexpected `::`; expected a comparison operator, `is`, `,`, `:` or `)`
+== 39-single-ampersand.cedar ==
+2:25: lex error: unexpected character '&'
+hint: the operator "and" is written `&&`
+== 40-single-bar.cedar ==
+2:24: lex error: unexpected character '|'
+hint: the operator "or" is written `||`
+== 41-backslash-before-closing-quote.cedar ==
+2:25: lex error: unterminated string literal
+hint: a string literal ends at the next `"` that is not escaped by `\`

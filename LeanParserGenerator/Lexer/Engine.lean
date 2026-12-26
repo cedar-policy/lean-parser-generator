@@ -111,14 +111,18 @@ def escapeChar (c : Char) : String :=
     "\\u{" ++ String.ofList (Nat.toDigits 16 c.toNat) ++ "}"
   else c.toString
 
-/-- A message of the form `line:col: lex error: unexpected character 'c'` (or
-    `unexpected end of input`) for an error produced by tokenizing `source`. The character
-    is written by `escapeChar`, so a single quote gives `'\''`. -/
-def LexError.format (e : LexError) (source : String) : String :=
+/-- Returns the message `line:col: lex error: MESSAGE` for an error produced by tokenizing
+    `source`. MESSAGE is `messages c`, where `c` is the offending character (`charAt?`),
+    when that is a message; otherwise it is `unexpected character 'c'`, with `c` written by
+    `escapeChar` (a single quote gives `'\''`), or `unexpected end of input`. -/
+def LexError.format (e : LexError) (source : String)
+    (messages : Option Char → Option String := fun _ => none) : String :=
   let (line, col) := e.lineCol source
-  let what := match e.charAt? source with
-    | some c => s!"unexpected character '{escapeChar c}'"
-    | none => "unexpected end of input"
+  let c := e.charAt? source
+  let what := match messages c, c with
+    | some m, _ => m
+    | none, some c => s!"unexpected character '{escapeChar c}'"
+    | none, none => "unexpected end of input"
   s!"{line}:{col}: lex error: {what}"
 
 /-- A tokenizer: an array of modes (each an ordered rule list) and the start mode

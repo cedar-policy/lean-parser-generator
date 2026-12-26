@@ -310,6 +310,10 @@ structure ErrorFormat where
   /-- The groups of the expected list, in order of application, as `(label, terminals)`
       pairs: a group replaces its terminals by its label when they are all expected. -/
   groups : Array (String × Array Nat) := #[]
+  /-- The messages of lex errors, as `(key, message)` pairs. The key of a lex error is the
+      character at its position, the first character of the token that cannot be read, or
+      `none` for an error at the end of the input. -/
+  lexMessages : Array (Option Char × String) := #[]
   deriving Repr, Inhabited
 
 /-- Returns the display name of terminal `t`, or `terminal t` when `t` has none. -/
@@ -320,6 +324,11 @@ def ErrorFormat.displayName (fmt : ErrorFormat) (t : Nat) : String :=
     `fmt.messages`. -/
 def ErrorFormat.message (fmt : ErrorFormat) (key : Nat) : Option String :=
   (fmt.messages.find? (·.1 == key)).map (·.2)
+
+/-- Returns the message of the lex errors with the key `c` (a character, or `none` for the
+    end of the input), by a linear search of `fmt.lexMessages`. -/
+def ErrorFormat.lexMessage (fmt : ErrorFormat) (c : Option Char) : Option String :=
+  (fmt.lexMessages.find? (·.1 == c)).map (·.2)
 
 /-- Returns the items of the expected list for the expected terminals `expected`. The
     groups are tried in order; a group applies when all its terminals are expected and not

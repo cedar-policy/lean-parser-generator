@@ -18,9 +18,11 @@ module
 /-
 `test/calc/MessagesFileTest.lean`: tests of the messages-file workflow on the calculator
 grammar and a one-rule grammar. They cover the parser and the compiler of messages files
-(`Emit.parseMessagesFile`, `Emit.compileMessages`), with each error and warning at its line;
-the sentence search behind `--list-errors` (`Emit.findSentences`) and the template it
-renders (`Emit.renderErrorList`); and `--update-errors` (`Emit.renderUpdatedMessages`).
+(`Emit.parseMessagesFile`, `Emit.compileMessages`), with each error and warning at its line,
+for syntax-error entries and for lex entries; the sentence search behind `--list-errors`
+(`Emit.findSentences`), the characters it lists for lex errors (`Emit.lexTemplateChars`)
+and the template it renders (`Emit.renderErrorList`); and `--update-errors`
+(`Emit.renderUpdatedMessages`).
 
 The module also defines `checkKeys`, run on the calculator by `test/calc/ErrorMessageTest.lean`
 and on Cedar by `test/cedar/MessageKeyTest.lean`. It checks that the keys that the generator
@@ -243,6 +245,24 @@ def valid : Runtime.Exec.ErrorFormat :=
   | .ok (m, ws) => m.messages.isEmpty && ws.isEmpty
   | .error _ => false)
 
+/-! ### Lex entries -/
+
+-- The calculator lexer stops at `$` and at `@`, which start no token. The message of a lex
+-- entry is stored under the key of each example, with `$$` replaced by `$`.
+#guard (match compileText ">> 1 $ 2\n>> @\nno $$ or @ here\n" with
+  | .ok (m, ws) => ws.isEmpty && m.messages.isEmpty &&
+      m.lexMessages == #[(some '$', "no $ or @ here"), (some '@', "no $ or @ here")]
+  | .error _ => false)
+#guard oneDiag (errorsOf ">> 1 + 2\nm\n") 1 .error "reads this example without error"
+#guard oneDiag (errorsOf "> EOF\n>> $\nm\n") 1 .error "not both"
+#guard oneDiag (errorsOf ">> $\nm\n\n>> 1 $\nm2\n") 4 .error "like the example at line 1 of another entry"
+#guard oneDiag (errorsOf ">> $\nbad $found\n") 2 .error "no placeholder"
+#guard oneDiag (errorsOf ">> $\nm\n$if NUM t\n") 3 .error "no conditional line"
+#guard oneDiag (warningsOf ">> $\n>> 1 $\nm\n") 2 .warning "of the same entry"
+#guard (match compileText ">> $\n<YOUR SYNTAX ERROR MESSAGE HERE>\n" with
+  | .ok (m, ws) => m.lexMessages.isEmpty && ws.isEmpty
+  | .error _ => false)
+
 /-! ### Syntax errors in the file -/
 
 def parseErrorLine (text : String) : Option Nat :=
@@ -255,6 +275,7 @@ def parseErrorLine (text : String) : Option Nat :=
 #guard parseErrorLine "\n> EOF\n## state 0\n" == some 2
 #guard parseErrorLine "%foo x y\n" == some 1
 #guard parseErrorLine "%name NUM\n" == some 1
+#guard parseErrorLine ">>\nm\n" == some 1
 -- Blank lines may separate the sentences from the message.
 #guard parseErrorLine "> EOF\n\n> NUM PLUS EOF\n\nmsg\n" == none
 
@@ -295,13 +316,17 @@ def sentencesCheck (text : String) : Bool :=
   | none => false
 
 /-- Checks that the `--list-errors` template of `s` parses back, has one entry per listed
-    sentence, and compiles with no diagnostic and no message. -/
+    sentence and per character of `lexTemplateChars`, and compiles with no diagnostic and
+    no message. -/
 def templateCompiles (s : Surface) (p : PreparedGrammar) : Bool :=
+  let lexChars := match compiledLexer s with
+    | .ok l => (lexTemplateChars l).size
+    | .error _ => 0
   match parseMessagesFile (renderErrorList s p) with
   | .ok f =>
-    f.entries.size == (findSentences s p).sentences.size &&
+    f.entries.size == (findSentences s p).sentences.size + lexChars &&
     (match compileMessages s p f with
-      | .ok (m, ws) => m.messages.isEmpty && ws.isEmpty
+      | .ok (m, ws) => m.messages.isEmpty && m.lexMessages.isEmpty && ws.isEmpty
       | .error _ => false)
   | .error _ => false
 
@@ -331,6 +356,34 @@ def templateRoundtrip (text : String) : Bool :=
 #guard has (renderOf calcGrammar) "## 7 error state(s), 0 of them without a sentence."
 #guard has (renderOf calcGrammar) "> NUM PLUS EOF\n## sample: NUM `+` end of input\n## state 6\n## item: expr ::= expr PLUS . term\n## stack: $1 = expr, $0 = PLUS\n## expected: `(` or NUM\n<YOUR SYNTAX ERROR MESSAGE HERE>\n"
 #guard has (renderOf tinyGrammar) "> EOF\n## sample: end of input\n## state 0\n## item: S' ::= . s $\n## stack: empty\n## expected: A\n"
+
+-- A lexer with the rule `"&&"`: `&` starts a token but is no token alone, so it is listed
+-- for lex errors; `a` and the blank are not.
+def ampGrammar : String :=
+"%tokentype Tok
+%token A AND
+%token EOF
+%eof EOF
+%lexer {
+  | \"a\" => { Tok.A }
+  | \"&&\" => { Tok.AND }
+  | ' '+ => skip
+  eof => { Tok.EOF }
+}
+%start s
+%%
+s :: Nat
+  | A AND A { 0 }
+"
+
+#guard (match prepared? ampGrammar with
+  | some (s, _) => (compiledLexer s).toOption.map lexTemplateChars == some #['&']
+  | none => false)
+#guard (match prepared? calcGrammar with
+  | some (s, _) => (compiledLexer s).toOption.map lexTemplateChars == some #[]
+  | none => false)
+#guard has (renderOf ampGrammar) "\n>> &\n## lex error at the character '&'\n<YOUR SYNTAX ERROR MESSAGE HERE>\n"
+#guard templateRoundtrip ampGrammar
 
 /-! ### `--update-errors` -/
 
@@ -371,6 +424,19 @@ broken
   | .ok f => f.entries.size == 8
   | .error _ => false)
 #guard (updated (updated oldFile).1).1 == (updated oldFile).1
+
+/-- The output of `--update-errors` on the messages file `file` of `ampGrammar`. -/
+def updatedAmp (file : String) : String × UpdateStats :=
+  match prepared? ampGrammar, parseMessagesFile file with
+  | some (s, p), .ok f => renderUpdatedMessages s p (compileDirectives s p f).1 f
+  | _, _ => ("", default)
+
+-- The comment of an example is recomputed, an example that the lexer reads gets
+-- `## error:`, and no template is appended for `&`, which an example covers.
+#guard has (updatedAmp ">> a &\n## stale\nm\n\n>> a\nn\n").1
+  ">> a &\n## lex error at the character '&'\nm\n\n>> a\n## error: the lexer reads this example without error"
+#guard !has (updatedAmp ">> a &\nm\n").1 ">> &\n"
+#guard (updatedAmp ">> a &\nm\n\n>> a\nn\n").2.failing == 1
 
 /-! ### Agreement of the keys with a generated parser -/
 

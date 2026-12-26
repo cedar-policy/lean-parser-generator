@@ -8,61 +8,41 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 
 ### Added
 
-- Messages files for syntax errors. `%option messages <path>` names a file, relative to the
-  `.lig`, whose entries attach a message to the error states of the grammar. An entry is
-  one or more example sentences, written as terminal names, and a message; the generator
-  runs each sentence through the parse tables and attaches the message to the state right
-  after the last shift of its syntax error, so a grammar edit cannot attach a message to
-  the wrong state. The file also sets display names of terminals (`%name`) and groups of
-  the expected list (`%group nonterminal label`, which replaces the terminals of FIRST of
-  the nonterminal by the label, and `%group { S1 S2 … } label`, which does the same for
-  the terminals of a set of terminals and nonterminals). Messages are templates with the
-  placeholders `$0`, `$1`, … (the source text of the stack cells after the last shift),
-  `$found` and `$expected`, and with conditional lines `$if TERMINAL text`, shown only
-  when the terminal is expected. The
-  generator reports errors (for example a sentence that the parser accepts, or two entries
-  with the same state) and warnings (for example out-of-date `## state` comments). See
-  `docs/ERROR_MESSAGES.md`.
-- `leanparsergenerator --update-errors <input.lig>` prints the messages file of the grammar
-  with its generated comments recomputed, a `## error:` comment on each sentence that no
-  longer ends in a syntax error, and a template entry for each error state without one.
-- In every generated parser module: `errorFormat` (the compiled display names, messages and
-  groups) and, with a `%lexer` block,
-  `errorMessageStr : String → Option String`, which renders the lex error or the syntax
-  error of a string.
-- In the runtime: `Runtime.Exec.ErrorFormat`, `ParseError.render`,
-  `ParseError.selectLines` and `ParseError.expandTemplate`; the `ParseError` fields
-  `shiftState` (the state right after the last shift), `span` (the span of the offending
-  token) and `stack` (the cells of the stack after the last shift); an optional last
-  argument `spanOf` of `Runtime.Exec.diagnose`.
-- In every generated Rust file: `terminal_display`, `message_template`, `Cell`,
-  `Diagnosis`, `diagnose_from` (over a fresh `TokenSource`, so a streaming caller does not
-  keep the tokens), `diagnose`, `render_error`, `error_message`, and, with a `%lexer` block,
-  `format_lex_error` and `error_message_str`, which give the texts of the Lean parser.
-  `ParseError` and the parse functions are unchanged.
-- The Cedar fixture has a messages file (`test/cedar/cedar.messages`), bad policies with
-  their messages in Lean and Rust (`test/cedar/errors`, `lake exe cedar-error-demo`), and a
-  table of the messages of 0.1.1 and the current ones.
+- Messages files for syntax and lex errors (`docs/ERROR_MESSAGES.md`). `%option messages
+  <path>` names the file. An entry is example sentences, written in terminal names, and a
+  message; the generator computes the key of each sentence (the state right after the last
+  shift), so a grammar edit cannot attach a message to the wrong state. The file also sets
+  display names (`%name`) and groups of expected terminals (`%group N label`,
+  `%group { S1 S2 … } label`). Messages may use `$0`, `$1`, … (the text of the stack cells),
+  `$found`, `$expected` and conditional lines `$if TERMINAL text`. Lex entries (`>> TEXT`)
+  give messages for lex errors, keyed by the character at the error. The generator reports
+  errors and warnings on the file.
+- `leanparsergenerator --update-errors <input.lig>`, which prints the messages file with its
+  generated comments recomputed and template entries for the states without a message.
+- In generated Lean parsers: `errorFormat` and, with a `%lexer` block, `errorMessageStr`,
+  which renders the lex or syntax error of a string. In the runtime: `ErrorFormat`,
+  `ParseError.render`, and the `ParseError` fields `shiftState`, `span` and `stack`.
+- In generated Rust files: `diagnose_from`, `diagnose`, `render_error`, `error_message`,
+  `terminal_display`, `message_template` and, with a `%lexer` block, `format_lex_error` and
+  `error_message_str`, with the texts of the Lean parser. `ParseError` and the parse
+  functions are unchanged; `diagnose_from` reads a fresh token source, so a streaming caller
+  keeps no tokens.
+- Messages files and bad inputs with their messages for the Cedar policy, schema and
+  entities examples (`test/*/errors`), checked by `lake exe cedar-error-demo`,
+  `cedarschema-error-demo` and `cedarentities-error-demo`.
 
 ### Changed
 
 - The default text of a syntax error is `LOC: syntax error: unexpected FOUND; expected
-  LIST`. FOUND is the display name of the token with its source text (`` identifier `foo` ``),
-  display names default to the literal of a lexer rule (`` `+` `` instead of `PLUS`), LIST is
-  joined with `, ` and ` or `, and `(in parser state N)` is gone; the state is still in
-  `ParseError`.
-- Custom messages are keyed by the state right after the last shift (`ParseError.shiftState`),
-  not by the rejecting state. This applies to the `messages` argument of `errorMessage`,
-  whose default is now the compiled `errorFormat.message`, and to the `stateMessage` argument of
-  `ParseError.format` and `ParseError.formatWithSource`, whose messages are now templates.
-- `--list-errors` prints a messages file: one entry per state after the last shift, with an
-  example sentence checked by the parser, comments on the state, and a placeholder message.
-  `Emit.errorStates`, `Emit.ErrorState` and `Emit.terminalNameOf` are replaced by
-  `Emit.findSentences`.
-- `diagnose_run_agrees` is stated for every `spanOf`; the previous statement is its instance
-  at the default.
-- `Lexer.LexError.format` escapes the offending character as in a character literal, with
-  `Lexer.escapeChar`: a single quote gives `unexpected character '\''`.
+  LIST`, with display names derived from the lexer's string literals (`` `+` `` for
+  `PLUS`), the source text of the offending token, and no `(in parser state N)`.
+- Custom messages are keyed by the state right after the last shift, not by the rejecting
+  state, and are templates; the `messages` argument of `errorMessage` defaults to the
+  compiled messages file.
+- `--list-errors` prints a messages file with one checked example sentence per key.
+- `diagnose_run_agrees` is stated for every `spanOf`; the previous statement is its
+  instance at the default.
+- A lex error escapes its character as in a character literal: `unexpected character '\''`.
 
 ## [0.1.1] - 2026-12-23
 

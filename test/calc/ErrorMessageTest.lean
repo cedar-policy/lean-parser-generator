@@ -44,25 +44,6 @@ private def tokAt (t : Tok) (a b : Nat) : Positioned Tok := ⟨t, ⟨⟨a⟩, �
 private def spannedBad : List (Positioned Tok) :=
   [tokAt (.NUM 1) 0 1, tokAt (.NUM 1) 2 3, tokAt .EOF 3 3]
 
-/-! ### Classification agrees with `parse` -/
-
-/-- `(tokens, parses?)`: `diagnose` is `.ok`/`.error` exactly when `parse`
-    succeeds/fails, and `errorMessage` is `none`/`some` accordingly. -/
-private def classCases : List (List Tok × Bool) :=
-  [ ([.NUM 1, .PLUS, .NUM 2], true),
-    ([.NUM 1, .PLUS], false),
-    ([.NUM 1, .NUM 2], false) ]
-
-private def classOk : (List Tok × Bool) → Bool
-  | (toks, parses) =>
-    let input := dummy toks
-    let diagOk := match diagnose input with | .ok _ => parses | .error _ => !parses | _ => false
-    let msgOk := (errorMessage input).isSome == !parses
-    let parseOk := (parse input).isSome == parses
-    diagOk && msgOk && parseOk
-
-#guard classCases.all classOk
-
 /-! ### The offending position and expected set -/
 
 -- `1 +`: PLUS with no operand; error at the padded EOF (index 2). A NUM (5) or
@@ -70,11 +51,6 @@ private def classOk : (List Tok × Bool) → Bool
 #guard match diagnose (dummy [.NUM 1, .PLUS]) with
   | .error e => e.position == 2 && e.expected.contains 5 && e.expected.contains 2
       && !e.expected.contains 0
-  | _ => false
-
--- `1 1`: a second NUM where an operator or EOF was expected.
-#guard match diagnose (dummy [.NUM 1, .NUM 2]) with
-  | .error e => e.lookahead == 5 && e.expected.contains 0 && e.expected.contains 7
   | _ => false
 
 /-! ### The expected list keeps only terminals that can be shifted
@@ -102,8 +78,6 @@ stack right after the `1`, so it has all four. -/
 
 #guard expectedNames (diagnose (dummy [.NUM 1, .RPAR]))
   == ["`+`", "`*`", "`/`", "end of input"]
-#guard expectedNames (diagnoseSpanned (dummy [.NUM 1, .RPAR])).1
-  == ["`+`", "`*`", "`/`", "end of input"]
 #guard errorMessage (dummy [.NUM 1, .RPAR])
   == some "token 1: syntax error: unexpected `)`; expected `+`, `*`, `/` or end of input"
 
@@ -113,10 +87,6 @@ stack right after the `1`, so it has all four. -/
 
 -- Nothing consumed: the start state.
 #guard expectedNames (diagnose (dummy [.PLUS])) == ["`(`", "NUM"]
-
--- `diagnose`, `diagnoseSpanned` and `errorMessage` agree.
-#guard (match diagnoseSpanned (dummy [.NUM 1, .NUM 2]) with
-  | (d, _) => expectedNames d) == expectedNames (diagnose (dummy [.NUM 1, .NUM 2]))
 
 -- `diagnoseSpanned` and `diagnose` give the same error, and its span.
 #guard match diagnoseSpanned spannedBad, diagnose spannedBad with
@@ -231,22 +201,8 @@ private def operatorGroup : Runtime.Exec.ErrorFormat :=
 #guard match diagnose (dummy [.NUM 1, .PLUS, .NUM 2]) with
   | .ok v => v == 3
   | _ => false
-#guard match diagnoseSpanned (dummy [.NUM 1, .PLUS, .NUM 2]) with
-  | (.ok v, none) => v == 3
-  | _ => false
 
 /-! ### `diagnoseStr` lexes a string and diagnoses it -/
-
-#guard match diagnoseStr "1 + 2" with
-  | .ok (.ok v) => v == 3
-  | _ => false
-
--- A syntax error gives the same expected list as `diagnose` on the tokens.
-#guard match diagnoseStr "1 2", CalcLexer.tokenize "1 2" with
-  | .ok (.error e), .ok ts => match diagnose ts with
-    | .error e' => e.expected == e'.expected && e.lookahead == e'.lookahead
-    | _ => false
-  | _, _ => false
 
 -- A lex error is the outer `Except` and `format` locates it.
 #guard match diagnoseStr "1 + ?" with

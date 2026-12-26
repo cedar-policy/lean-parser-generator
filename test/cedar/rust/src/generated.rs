@@ -2973,11 +2973,27 @@ fn escape_char(c: char) -> String {
     }
 }
 
+/// The messages of lex errors, as pairs of the character at the error (`None` at the end
+/// of the input) and its message.
+#[rustfmt::skip]
+static LEX_MESSAGES: [(Option<char>, &str); 6] = [
+    (Some('\u{27}'), "unexpected character '\\''\nhint: a string literal is written between double quotes, as in `\"alice\"`"),
+    (Some('\u{22}'), "unterminated string literal\nhint: a string literal ends at the next `\"` that is not escaped by `\\`"),
+    (Some('\u{23}'), "unexpected character '#'\nhint: a comment starts with `//` and ends at the end of the line"),
+    (Some('\u{26}'), "unexpected character '&'\nhint: the operator \"and\" is written `&&`"),
+    (Some('\u{7c}'), "unexpected character '|'\nhint: the operator \"or\" is written `||`"),
+    (Some('\u{3f}'), "unexpected character '?'\nhint: a template slot is written `?principal` or `?resource`"),
+];
+
 /// Renders the lex error `e` of `src` as `LINE:COL: lex error: unexpected character 'c'`,
 /// with `c` written by `escape_char`, or `LINE:COL: lex error: unexpected end of input`
-/// when the error is at the end.
+/// when the error is at the end; or as `LINE:COL: lex error: MESSAGE` when `LEX_MESSAGES`
+/// has a message for `e.ch`.
 pub fn format_lex_error(src: &str, e: &LexError) -> String {
     let (line, col) = line_col(src, e.byte_pos);
+    if let Some(m) = LEX_MESSAGES.iter().find(|m| m.0 == e.ch) {
+        return format!("{}:{}: lex error: {}", line, col, m.1);
+    }
     match e.ch {
         Some(c) => format!("{}:{}: lex error: unexpected character '{}'", line, col, escape_char(c)),
         None => format!("{}:{}: lex error: unexpected end of input", line, col),

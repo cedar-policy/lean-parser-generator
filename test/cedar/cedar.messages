@@ -6,6 +6,8 @@
 ## In a message, `$0`, `$1`, ... are the source text of the stack cells (`$0` is the last
 ## token), `$found` is the offending token, `$expected` the expected list, `$$` is `$`.
 ## A message line `$if T text` shows `text` only when the terminal `T` is expected.
+## A lex entry has example lines `>> TEXT` instead of sentences; its message is shown
+## for every lex error at the character where the lexer stops on TEXT.
 ## Lines that start with `##` are rewritten by `leanparsergenerator --update-errors`.
 
 # Syntax-error messages of the Cedar policy parser generated from cedar.lig, which names
@@ -557,3 +559,36 @@ expected another record attribute or `}` after `,`; found $found
 ## stack: $12 = list_policy, $11 = list_annotation, $10 = any_ident, $9 = LPAREN, $8 = variable_def_list, $7 = RPAREN, $6 = list_cond, $5 = any_ident, $4 = LBRACE, $3 = common_ident, $2 = COLONCOLON, $1 = any_ident, $0 = COLONCOLON
 ## expected: an identifier, string literal or `{`
 expected a name, an entity id string or `{` after `$1::`; found $found
+
+# Lex errors. The key of a lex error is the character where the lexer stops, which is the
+# first character of the token that it cannot read.
+
+>> 'alice'
+## lex error at the character '\''
+unexpected character '\''
+hint: a string literal is written between double quotes, as in `"alice"`
+
+>> "alice
+## lex error at the character '"'
+unterminated string literal
+hint: a string literal ends at the next `"` that is not escaped by `\`
+
+>> # comment
+## lex error at the character '#'
+unexpected character '#'
+hint: a comment starts with `//` and ends at the end of the line
+
+>> a & b
+## lex error at the character '&'
+unexpected character '&'
+hint: the operator "and" is written `&&`
+
+>> a | b
+## lex error at the character '|'
+unexpected character '|'
+hint: the operator "or" is written `||`
+
+>> ? principal
+## lex error at the character '?'
+unexpected character '?'
+hint: a template slot is written `?principal` or `?resource`

@@ -47,9 +47,15 @@ only after its `then` branch. Their expected lists are shortened by the groups o
 `cedar.messages`: `a comparison operator` stands for the comparison operators and `in`, and
 `` an operator, `(`, `[` `` for the operators that can follow an expression at that point,
 including the member access `.`, followed by the call `(` and the index `[`, which are not
-operators. The message of `19` is a lexical error,
-which the messages file does not change; the offending character is escaped as in a
-character literal, so the single quote is written `'\''`.
+operators.
+
+The message of `19` is a lex error. It comes from a lex entry of `cedar.messages`, whose
+key is the character where the lexer stops, here the single quote that starts the token
+`'alice'`. The default text of a lex error escapes the character as in a character literal,
+and the entry writes the single quote `'\''` in the same way. The files `28`, `29`, `39`,
+`40` and `41` also end in lex errors with a message of `cedar.messages`: an unterminated
+string literal (`28`, `41`), a `#` comment (`29`), and the operators `&` and `|` written
+for `&&` and `||` (`39`, `40`).
 
 The messages of `01` and `21` come from one entry, for the states after `permit` and after
 `forbid`. The parser reaches these states wherever it shifts `permit` or `forbid`: at the
@@ -79,6 +85,6 @@ and not in `21`.
 | `16-path-without-name.cedar` | <code>permit(principal == User::, action, resource);</code> | <code>1:27: unexpected COMMA; expected one of: TRUE, FALSE, IF, PERMIT, FORBID, WHEN, UNLESS, IN, HAS, LIKE, IS, THEN, ELSE, PRINCIPAL, ACTION, RESOURCE, CONTEXT, IDENTIFIER, STRINGLIT, LBRACE (in parser state 114)</code> | <code>1:27: syntax error: expected a name, an entity id string or `{` after `User::`; found `,`</code> |
 | `17-annotation-without-name.cedar` | <code>@("read-only")<br>permit(principal, action, resource);</code> | <code>1:2: unexpected LPAREN; expected one of: TRUE, FALSE, IF, PERMIT, FORBID, WHEN, UNLESS, IN, HAS, LIKE, IS, THEN, ELSE, PRINCIPAL, ACTION, RESOURCE, CONTEXT, IDENTIFIER (in parser state 6)</code> | <code>1:2: syntax error: expected the name of an annotation after `@`; found `(`</code> |
 | `18-annotation-bad-argument.cedar` | <code>@id(42)<br>permit(principal, action, resource);</code> | <code>1:5: unexpected NUMBER; expected one of: STRINGLIT (in parser state 31)</code> | <code>1:5: syntax error: the value of the annotation `@id` must be a string literal, as in `@id("...")`; found integer `42`</code> |
-| `19-single-quoted-string.cedar` | <code>permit(principal, action, resource)<br>when { resource.owner == 'alice' };</code> | <code>2:26: lex error: unexpected character '''</code> | <code>2:26: lex error: unexpected character '\''</code> |
+| `19-single-quoted-string.cedar` | <code>permit(principal, action, resource)<br>when { resource.owner == 'alice' };</code> | <code>2:26: lex error: unexpected character '''</code> | <code>2:26: lex error: unexpected character '\''<br>hint: a string literal is written between double quotes, as in `"alice"`</code> |
 | `20-if-without-then.cedar` | <code>permit(principal, action, resource)<br>when { if context.weekend { false } else { true } };</code> | <code>2:27: unexpected LBRACE; expected one of: IN, HAS, LIKE, IS, THEN, DOT, LPAREN, LBRACKET, EQ, NEQ, LT, LEQ, GEQ, GT, OR, AND, PLUS, MINUS, STAR, SLASH, PERCENT, SINGLE_EQ (in parser state 106)</code> | <code>2:27: syntax error: unexpected `{`; expected an operator, `(`, `[` or `then`<br>hint: an `if` expression is written `if CONDITION then EXPR else EXPR`</code> |
 | `21-scope-without-parentheses.cedar` | <code>permit principal == User::"alice", action, resource;</code> | <code>1:8: unexpected PRINCIPAL; expected one of: LPAREN (in parser state 7)</code> | <code>1:8: syntax error: unexpected `principal` after `permit`; expected `(`</code> |

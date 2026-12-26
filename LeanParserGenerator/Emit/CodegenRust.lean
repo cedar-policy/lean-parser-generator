@@ -633,6 +633,14 @@ def renderErrorLayer (msgs : Runtime.Exec.ErrorFormat) (numT : Nat) (hasLexer : 
       "pub fn error_message<T: Terminal>(src: &str, tokens: &[Spanned<T>], err: &ParseError) -> String {",
       "    render_error(src, &diagnose(tokens, err))",
       "}" ] ]
+  let lexKey : Option Char → String
+    | some c => s!"Some('\\u\{{String.ofList (Nat.toDigits 16 c.toNat)}}')"
+    | none => "None"
+  let lexMessagesPart : String := if msgs.lexMessages.isEmpty then "" else
+    "/// The messages of lex errors, as pairs of the character at the error (`None` at the end\n" ++
+    "/// of the input) and its message.\n" ++
+    staticArr "LEX_MESSAGES" "(Option<char>, &str)"
+      (msgs.lexMessages.map fun (c, m) => s!"({lexKey c}, {rustStr m})") ++ "\n\n"
   let lexerPart := if !hasLexer then "" else "\n\n" ++ String.intercalate "\n" [
       "/// Returns the text of the character `c` between single quotes in a message: `\\'`,",
       "/// `\\\\`, `\\n`, `\\r` and `\\t` for the single quote, the backslash, the line feed, the",
@@ -653,11 +661,16 @@ def renderErrorLayer (msgs : Runtime.Exec.ErrorFormat) (numT : Nat) (hasLexer : 
       "    }",
       "}",
       "",
+      lexMessagesPart ++
       "/// Renders the lex error `e` of `src` as `LINE:COL: lex error: unexpected character 'c'`,",
       "/// with `c` written by `escape_char`, or `LINE:COL: lex error: unexpected end of input`",
-      "/// when the error is at the end.",
+      if msgs.lexMessages.isEmpty then "/// when the error is at the end."
+      else "/// when the error is at the end; or as `LINE:COL: lex error: MESSAGE` when `LEX_MESSAGES`\n/// has a message for `e.ch`.",
       "pub fn format_lex_error(src: &str, e: &LexError) -> String {",
-      "    let (line, col) = line_col(src, e.byte_pos);",
+      "    let (line, col) = line_col(src, e.byte_pos);" ++
+      (if msgs.lexMessages.isEmpty then "" else
+        "\n    if let Some(m) = LEX_MESSAGES.iter().find(|m| m.0 == e.ch) {" ++
+        "\n        return format!(\"{}:{}: lex error: {}\", line, col, m.1);\n    }"),
       "    match e.ch {",
       "        Some(c) => format!(\"{}:{}: lex error: unexpected character '{}'\", line, col, escape_char(c)),",
       "        None => format!(\"{}:{}: lex error: unexpected end of input\", line, col),",

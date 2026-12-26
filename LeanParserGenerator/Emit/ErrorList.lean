@@ -35,6 +35,11 @@ does not reach is listed without a sentence.
 `renderErrorList` writes a complete messages file with one entry per key, and
 `renderUpdatedMessages` rewrites an existing one with its generated comments recomputed and
 an entry appended for each key that no entry covers.
+
+Both also write a lex entry for each character listed by `lexTemplateChars`: a character
+that starts a token of the start mode of the lexer but does not form a token alone, so that
+an input where it is the last character is a lex error at it. A lex error at any other
+character, or at the end of the input in a pushed mode, is not listed.
 -/
 public import LeanParserGenerator.Emit.Codegen
 public import LeanParserGenerator.Emit.MessagesFile
@@ -76,7 +81,7 @@ def reachableStates (tables : Tables) : Array Bool := Id.run do
 
 /-- The number of stacks with the same top `searchDepth` states that the sentence search
     enqueues. -/
-def searchWidth : Nat := 4
+def searchWidth : Nat := 8
 
 /-- The number of states at the top of a stack that the sentence search counts stacks by:
     it enqueues at most `searchWidth` stacks with the same top `searchDepth` states. -/
@@ -227,6 +232,36 @@ def sentenceComments (s : Surface) (prepared : PreparedGrammar) (fmt : Runtime.E
     (kernelItems prepared e.shiftState).map (s!"## item: {·}") ++
     [stackLine, s!"## expected: {expected}"]
 
+/-- The largest number of characters of a transition of the start state of the lexer that
+    `lexTemplateChars` lists. -/
+def lexTemplateWidth : Nat := 32
+
+/-- Returns, in code-point order, the characters `c` that move the start state of the DFA of
+    the start mode of `lexer` to a non-accepting state, on a transition whose class has at
+    most `lexTemplateWidth` characters, and for which `lexKey` gives the key `c` on the
+    one-character input `c`. Blanks and control characters are left out, since an example
+    line cannot end with them. -/
+def lexTemplateChars (lexer : Lexer.Compiled Unit) : Array Char := Id.run do
+  let some dfa := lexer.dfas[lexer.start]? | return #[]
+  let some st := dfa.states[0]? | return #[]
+  let mut out : Array Char := #[]
+  for tr in st.trans do
+    if ((dfa.states[tr.target]?).bind (·.accept)).isSome then continue
+    let ivs := Lexer.DFA.classIntervals tr.cls
+    if ivs.foldl (fun n (lo, hi) => n + (hi + 1 - lo)) 0 > lexTemplateWidth then continue
+    for (lo, hi) in ivs do
+      for n in [lo:hi + 1] do
+        let c := Char.ofNat n
+        if c.toNat != n || n ≤ 0x20 || (0x7f ≤ n && n ≤ 0x9f) then continue
+        if st.stepChar c == some tr.target && (lexKey lexer (String.singleton c)).toOption == some (some c) then
+          out := out.push c
+  return out.qsort (·.toNat < ·.toNat)
+
+/-- Returns the template lex entry of the character `c`: its example, its generated comment
+    and `messagePlaceholder`. -/
+def lexTemplateEntry (c : Char) : List String :=
+  [s!">> {c}", s!"## lex error at {lexKeyText (some c)}", messagePlaceholder]
+
 /-- Returns the header of a messages file written by `--list-errors` or
     `--update-errors`, as generated comment lines. -/
 def messagesHeader (listing : ErrorListing) : List String := [
@@ -238,6 +273,8 @@ def messagesHeader (listing : ErrorListing) : List String := [
   "## In a message, `$0`, `$1`, ... are the source text of the stack cells (`$0` is the last",
   "## token), `$found` is the offending token, `$expected` the expected list, `$$` is `$`.",
   "## A message line `$if T text` shows `text` only when the terminal `T` is expected.",
+  "## A lex entry has example lines `>> TEXT` instead of sentences; its message is shown",
+  "## for every lex error at the character where the lexer stops on TEXT.",
   "## Lines that start with `##` are rewritten by `leanparsergenerator --update-errors`.",
   ""]
 
@@ -253,8 +290,9 @@ def missingComments (prepared : PreparedGrammar) (k : Nat) : List String :=
   [s!"## no sentence found for state {k}"] ++ (kernelItems prepared k).map (s!"## item: {·}")
 
 /-- Renders the messages file of `--list-errors`: the header, one template entry per key
-    with a sentence, and the comments of each key without a sentence. `msgs` gives the
-    display names and the groups (by default, those derived from the `.lig`). -/
+    with a sentence, the comments of each key without a sentence, and one template lex
+    entry per character of `lexTemplateChars`. `msgs` gives the display names and the
+    groups (by default, those derived from the `.lig`). -/
 def renderErrorList (s : Surface) (prepared : PreparedGrammar)
     (msgs : Runtime.Exec.ErrorFormat := derivedErrorFormat s prepared.source.numTerminals) :
     String := Id.run do
@@ -265,6 +303,9 @@ def renderErrorList (s : Surface) (prepared : PreparedGrammar)
     lines := lines ++ (templateEntry s prepared msgs acc ks).toArray |>.push ""
   for k in listing.missing do
     lines := lines ++ (missingComments prepared k).toArray |>.push ""
+  if let .ok lexer := compiledLexer s then
+    for c in lexTemplateChars lexer do
+      lines := lines ++ (lexTemplateEntry c).toArray |>.push ""
   while lines.back? == some "" do lines := lines.pop
   return "\n".intercalate lines.toList ++ "\n"
 
@@ -274,7 +315,8 @@ structure UpdateStats where
   entries : Nat
   /-- The template entries appended for keys that no entry covers. -/
   appended : Nat
-  /-- The sentences that `sentenceKey` rejects; each gets a `## error:` comment. -/
+  /-- The sentences that `sentenceKey` rejects and the examples that `lexKey` rejects; each
+      gets a `## error:` comment. -/
   failing : Nat
   /-- The keys without a sentence. -/
   missing : Nat
@@ -283,14 +325,18 @@ structure UpdateStats where
 /-- Renders the messages file `file` for `--update-errors`. The directives, the user
     comments, the sentences and the messages are kept in order; the generated comments
     of each sentence are recomputed, and a sentence that `sentenceKey` rejects gets a
-    `## error: REASON` comment instead. A template entry is appended for every key with a
-    sentence that no sentence of `file` reaches. -/
+    `## error: REASON` comment instead; the same holds for the examples of lex entries, whose
+    generated comment is the key of the example. A template entry is appended for every key
+    with a sentence that no sentence of `file` reaches, and a template lex entry for every
+    character of `lexTemplateChars` that is the key of no example of `file`. -/
 def renderUpdatedMessages (s : Surface) (prepared : PreparedGrammar) (msgs : Runtime.Exec.ErrorFormat)
     (file : MessagesFile) : String × UpdateStats := Id.run do
   let listing := findSentences s prepared
   let acc := accessingSymbols prepared
   let mut lines : Array String := (messagesHeader listing).toArray
   let mut covered : Array Nat := #[]
+  let mut lexCovered : Array (Option Char) := #[]
+  let lexer := compiledLexer s
   let mut failing := 0
   let mut entries := 0
   let items := file.items
@@ -311,6 +357,17 @@ def renderUpdatedMessages (s : Surface) (prepared : PreparedGrammar) (msgs : Run
     | .entry e =>
       entries := entries + 1
       for sn in e.sentences do
+        if let some text := sn.lex then
+          lines := lines.push s!">> {text}"
+          match lexer >>= (lexKey · text) with
+          | .ok k =>
+            lexCovered := lexCovered.push k
+            lines := lines.push s!"## lex error at {lexKeyText k}"
+          | .error why =>
+            failing := failing + 1
+            lines := lines.push s!"## error: {why}"
+          lines := lines ++ sn.comments
+          continue
         lines := lines.push s!"> {" ".intercalate sn.words}"
         match sentenceKey s prepared sn.words with
         | .ok pe =>
@@ -328,6 +385,12 @@ def renderUpdatedMessages (s : Surface) (prepared : PreparedGrammar) (msgs : Run
       if lines.back? != some "" then lines := lines.push ""
       lines := lines ++ (templateEntry s prepared msgs acc ks).toArray
       appended := appended + 1
+  if let .ok lexer := lexer then
+    for c in lexTemplateChars lexer do
+      unless lexCovered.contains (some c) do
+        if lines.back? != some "" then lines := lines.push ""
+        lines := lines ++ (lexTemplateEntry c).toArray
+        appended := appended + 1
   -- No blank line at the end, besides the final newline.
   while lines.back? == some "" do lines := lines.pop
   return ("\n".intercalate lines.toList ++ "\n",

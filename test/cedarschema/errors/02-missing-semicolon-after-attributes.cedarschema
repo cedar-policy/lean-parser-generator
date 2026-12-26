@@ -1,0 +1,4 @@
+entity User {
+  name: String,
+}
+entity Group;

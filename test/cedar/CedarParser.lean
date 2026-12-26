@@ -4497,9 +4497,10 @@ theorem parseStr_total (input : String) (k : Nat) :
     · left; rw [h]
     · right; rw [h]
 
-/-- The data that renders the syntax errors of this grammar: the display name of each
-    terminal, the message templates keyed by the state after the last shift, and the
-    groups of the expected list. -/
+/-- The data that renders the syntax and lex errors of this grammar: the display name
+    of each terminal, the message templates keyed by the state after the last shift,
+    the groups of the expected list, and the messages of lex errors keyed by the
+    offending character. -/
 def errorFormat : Runtime.Exec.ErrorFormat where
   display := #[
     "`true`",
@@ -4632,6 +4633,13 @@ def errorFormat : Runtime.Exec.ErrorFormat where
     ("an operator, `(`, `[`", #[24, 29, 33, 41, 42, 43, 44, 45, 46, 47]),
     ("an identifier", #[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20]),
     ("a comparison operator", #[7, 35, 36, 37, 38, 39, 40, 49])]
+  lexMessages := #[
+    (some (Char.ofNat 39), "unexpected character '\\''\nhint: a string literal is written between double quotes, as in `\"alice\"`"),
+    (some (Char.ofNat 34), "unterminated string literal\nhint: a string literal ends at the next `\"` that is not escaped by `\\`"),
+    (some (Char.ofNat 35), "unexpected character '#'\nhint: a comment starts with `//` and ends at the end of the line"),
+    (some (Char.ofNat 38), "unexpected character '&'\nhint: the operator \"and\" is written `&&`"),
+    (some (Char.ofNat 124), "unexpected character '|'\nhint: the operator \"or\" is written `||`"),
+    (some (Char.ofNat 63), "unexpected character '?'\nhint: a template slot is written `?principal` or `?resource`")]
 
 /-- The declared name of a terminal index (EOF is "end of input"). -/
 def terminalName : Nat → String
@@ -4723,7 +4731,7 @@ def diagnoseStr (input : String) (logNSteps : Nat := 20) :
     the source. A run out of fuel and an internal error give a fixed text. -/
 def errorMessageStr (input : String) (logNSteps : Nat := 20) : Option String :=
   match diagnoseStr input logNSteps with
-  | .error le => some (le.format input)
+  | .error le => some (le.format input errorFormat.lexMessage)
   | .ok (.ok _) => none
   | .ok (.error e) => some (e.render errorFormat input)
   | .ok .timeout => some "syntax error: the parser ran out of fuel"

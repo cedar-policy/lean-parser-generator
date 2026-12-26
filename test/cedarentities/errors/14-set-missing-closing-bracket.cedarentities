@@ -1,0 +1,1 @@
+instance User::"alice" { emails: ["a@example.com", "b@example.com" };

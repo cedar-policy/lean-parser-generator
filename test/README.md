@@ -48,6 +48,8 @@ the VS Code grammar, and the README table; `lig-option-test` fails until all thr
 ```sh
 lake exe cedar-error-demo test/cedar/errors        # the Cedar messages for test/cedar/errors
 lake exe cedar-error-demo --check test/cedar/errors/messages.expected test/cedar/errors
+lake exe cedarschema-error-demo --check test/cedarschema/errors/messages.expected test/cedarschema/errors
+lake exe cedarentities-error-demo --check test/cedarentities/errors/messages.expected test/cedarentities/errors
 (cd test/cedar/rust && cargo test --release)       # the Rust messages, against the same file
 (cd test/rustactions/rust && cargo test --release) # the Rust error layer against Lean texts
 ```
@@ -55,7 +57,11 @@ lake exe cedar-error-demo --check test/cedar/errors/messages.expected test/cedar
 `cedar/cedar.messages` is the messages file of the Cedar policy grammar, named by
 `%option messages` in `cedar/cedar.lig`. `cedar/errors` holds bad policies, the expected
 messages, and a table of the messages of release 0.1.1 and the current ones
-(`cedar/errors/README.md`). The Lean tests of the error layer are
+(`cedar/errors/README.md`). The Cedar schema and Cedar entities grammars have messages
+files too, `cedarschema/CedarSchema.messages` and `cedarentities/CedarEntities.messages`,
+with bad inputs, expected messages and a table in `cedarschema/errors` and
+`cedarentities/errors`; these two examples are Lean only. The three demonstrations share
+`cedar/ErrorDemo.lean`. The Lean tests of the error layer are
 `calc/ErrorMessageTest.lean` (diagnosis, templates, groups, default text),
 `calc/MessagesFileTest.lean` (the messages-file parser and compiler, `--list-errors` and
 `--update-errors`), and the key checks at the end of `calc/ErrorMessageTest.lean` and in

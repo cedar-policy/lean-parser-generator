@@ -118,13 +118,15 @@ def genTargets : Array GenTarget := #[
     outputs := #["test/cedarschema/CedarSchemaVerified.lean",
       "test/cedarschema/CedarSchemaParser.lean", "test/cedarschema/CedarSchemaLexer.lean",
       "test/cedarschema/CedarSchemaLexerRoundtrip.lean",
-      "test/cedarschema/CedarSchemaParserRoundtrip.lean"] },
+      "test/cedarschema/CedarSchemaParserRoundtrip.lean"]
+    inputs := #["test/cedarschema/CedarSchema.messages"] },
   -- Cedar entities
   { lig := "test/cedarentities/CedarEntities.lig"
     outputs := #["test/cedarentities/CedarEntitiesVerified.lean",
       "test/cedarentities/CedarEntitiesParser.lean",
       "test/cedarentities/CedarEntitiesLexer.lean",
-      "test/cedarentities/CedarEntitiesLexerRoundtrip.lean"] },
+      "test/cedarentities/CedarEntitiesLexerRoundtrip.lean"]
+    inputs := #["test/cedarentities/CedarEntities.messages"] },
   { lig := "test/rustactions/rustactions.lig"
     outputs := #["test/rustactions/RustactionsVerified.lean", "test/rustactions/RustactionsParser.lean",
       "test/rustactions/RustactionsLexer.lean", "test/rustactions/rust/src/generated.rs"] },
@@ -196,7 +198,7 @@ target heavyParsers (pkg : NPackage __name__) : Unit := do
 lean_lib «Generated» where
   srcDir := "test"
   roots := #[`calc.CalcAst, `calc.CalcParser, `calc.CalcLexer, `imp.ImpAst, `imp.ImpParser,
-    `cedar.CedarAst, `cedar.CedarLexer, `cedar.CedarParser,
+    `cedar.CedarAst, `cedar.CedarLexer, `cedar.CedarParser, `cedar.ErrorDemo,
     `cedarschema.CedarSchemaAst, `cedarschema.CedarSchemaLexer, `cedarschema.CedarSchemaParser,
     `cedarschema.ParserTestCedarSchema,
     `cedarentities.CedarEntitiesAst, `cedarentities.CedarEntitiesLexer, `cedarentities.CedarEntitiesParser,
@@ -298,6 +300,20 @@ lean_exe «cedar-error-demo» where
   root := `cedar.CedarErrorDemo
   needs := #[parsers]
 
+/-- Prints the syntax-error messages of the Cedar schema parser for the schemas in
+    `test/cedarschema/errors`, or checks them against `messages.expected` (`--check`). -/
+lean_exe «cedarschema-error-demo» where
+  srcDir := "test"
+  root := `cedarschema.CedarSchemaErrorDemo
+  needs := #[parsers]
+
+/-- Prints the syntax-error messages of the Cedar entities parser for the entity files in
+    `test/cedarentities/errors`, or checks them against `messages.expected` (`--check`). -/
+lean_exe «cedarentities-error-demo» where
+  srcDir := "test"
+  root := `cedarentities.CedarEntitiesErrorDemo
+  needs := #[parsers]
+
 /-- Cedar entities corpus test -/
 lean_exe «cedarentities-corpus-test» where
   srcDir := "test"
@@ -330,7 +346,7 @@ lean_lib «ParserTests» where
   roots := #[`calc.CalcAst, `calc.CalcLexer, `calc.CalcParser, `calc.ParserTestCalc,
     `calc.PositionTest, `calc.ErrorMessageTest, `calc.MessagesFileTest,
     `cedar.CedarAst, `cedar.CedarLexer, `cedar.CedarParser, `cedar.ParserTestCedar, `cedar.LexErrorTest,
-    `cedar.MessageKeyTest,
+    `cedar.MessageKeyTest, `cedarschema.MessageKeyTest, `cedarentities.MessageKeyTest,
     `spanuse.SpanUseLexer, `spanuse.SpanUseParser, `spanuse.SpanUseTest,
     `edge.EdgeLexer, `edge.EdgeParser, `edge.EdgeVerified, `edge.EdgeTest,
     `imp.ImpAst, `imp.ImpParser, `imp.ParserTestImp,

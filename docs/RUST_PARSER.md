@@ -67,7 +67,8 @@ terminals from that stack as `Runtime.Exec.canShiftAfter` does: a terminal is ex
 the parser, simulated on states only, shifts or accepts it after the reductions it
 triggers. The reduced cells get the spans of `Runtime.Span.fold`. `render_error` and the
 template expander are ports of `ParseError.render` and `ParseError.expandTemplate`; the
-tables `DISPLAY`, `MESSAGES` and `GROUPS` hold the same data as the Lean `errorFormat`.
+tables `DISPLAY`, `MESSAGES` and `GROUPS`, and `LEX_MESSAGES` when the messages file has
+lex entries, hold the same data as the Lean `errorFormat`.
 [`ERROR_MESSAGES.md`](ERROR_MESSAGES.md) describes the messages and the API.
 
 ## Rust actions

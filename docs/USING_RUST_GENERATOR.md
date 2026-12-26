@@ -321,48 +321,27 @@ are the expansions of `list(policy)`.
 ### Syntax-error messages
 
 `error_message_str(src)` returns `None` when `src` lexes and parses, and otherwise the
-message that the Lean `errorMessageStr` returns for the same string: a lex error rendered
-by `format_lex_error`, or a syntax error rendered by `render_error`. For tokens that the
-caller already has, `error_message(src, &tokens, &err)` renders the `ParseError` that
-`parse` returned for them.
-
-`diagnose(&tokens, &err)` computes what the message is made of. It runs the parser again
-over `tokens`, keeping only states and spans, until `err.token` tokens are shifted, and
-returns a `Diagnosis`: the key `shift_state` (the state right after the last shift, by
-which message templates are looked up), the cells of the stack at that point (`stack`, top
-first), the span of the offending token, and the terminals the parser accepts after the
-last consumed token (`expected`). This runs only after an error, so `parse`,
-`parse_values` and `parse_from` do no extra work on success.
-
-`diagnose_from(&mut source, &err)` does the same over a `TokenSource` instead of a slice,
-so a caller of `parse_from`, `parse_values_from` or `parse_str` does not need to keep the
-tokens. `source` must be a fresh source that delivers the same tokens as the one whose parse
-returned `err`, up to and including the offending token; it is read up to that token and
-not past it. For the generated lexer:
+message of the Lean `errorMessageStr` for the same string. After a parse error, `diagnose`
+(over a token slice) and `diagnose_from` (over a fresh `TokenSource`) run the parser again,
+keeping only states and spans, up to the offending token, and return a `Diagnosis` that
+`render_error` renders; a successful parse does no extra work. A caller of `parse_str`
+keeps no tokens:
 
 ```rust
 match parse_str(src, &mut stack, &mut nodes) {
     Ok(()) => {}
     Err(StreamError::Lex(e)) => eprintln!("{}", format_lex_error(src, &e)),
     Err(StreamError::Parse(err)) => {
-        // A new lexer over `src` delivers the same tokens, so it cannot fail before the
-        // offending token.
+        // A new lexer over `src` delivers the same tokens up to the offending one.
         let d = diagnose_from(&mut Lexer::new(src), &err).expect("src lexes up to the error");
         eprintln!("{}", render_error(src, &d));
     }
 }
 ```
 
-A token source that cannot be read a second time (for example one over a pipe) has to be
-recorded by the caller, as a token vector or a source that replays it.
-
-The display names, message templates and groups come from the messages file of
-`%option messages` and are those of the Lean parser module; the texts are equal to the Lean
-texts, with two exceptions: for a token slice that does not end with the end-of-input
-token, `render_error` writes `line:col` where Lean writes `token N`, and the Rust parser has
-no fuel, so it has no timeout text. The file format and the commands that maintain it are
-in [`ERROR_MESSAGES.md`](ERROR_MESSAGES.md). `test/cedar/rust/src/bin/error_demo.rs` prints
-the messages for the policies of `test/cedar/errors`.
+A token source that cannot be read twice has to be recorded by the caller. The messages
+file, the texts and the two differences from Lean are described in
+[`ERROR_MESSAGES.md`](ERROR_MESSAGES.md).
 
 ## Rust actions
 

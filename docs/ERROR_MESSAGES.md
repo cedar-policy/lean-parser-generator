@@ -1,80 +1,51 @@
 # Syntax-error messages
 
-A generated parser reports a syntax error with its location, the offending token, and the
-terminals it expected there, or with a message written by the grammar author for the
-situation. This document describes how those messages are computed, the messages file in
-which the author writes them, the commands that maintain that file, the Lean and Rust API,
-and what is proved about it. The design follows Menhir's error reporting (F. Pottier,
-*Reachability and error diagnosis in LR(1) parsers*, 2016); the file format is our own.
-
-## The problem
-
-An LR parser detects a syntax error when the action table has no entry for the state on
-top of the stack and the lookahead terminal. The state number alone does not make a
-message: a user needs the location, the token that was found, what could have come instead,
-and, for frequent mistakes, an explanation in the terms of the language. For the Cedar
-policy `permit(principal, action, resource) when { };`, written on two lines, the parser of
-release 0.1.1 printed the state number 86 and a list of 28 token names; the message we want
-is
+A generated parser reports a syntax error with its location, the offending token and the
+terminals it expected, or with a message that the grammar author wrote for the situation in
+a *messages file*. The file can also give messages for lex errors. The design follows
+Menhir's error reporting (F. Pottier, *Reachability and error diagnosis in LR(1) parsers*,
+2016); the file format is our own. For the Cedar policy `permit(principal, action,
+resource) when { };`, release 0.1.1 printed the state number 86 and 28 token names; the
+message is now
 
 ```text
 2:8: syntax error: expected an expression in the body of `when { ... }`; found `}`
 ```
 
-Two properties of the parser shape the solution. First, the tables use *default
-reductions*: a state whose only action is one reduction reduces without looking at the
-lookahead. After a token is shifted, the parser may therefore reduce several times before it
-finds that the next token is wrong, and the state that rejects it is a state of a different
-rule, shared by many contexts. Second, the tables and the automaton construction are fixed
-by the verified pipeline and are not changed for error reporting.
-
 ## Definitions
 
-We define the *stack after the last shift* of a syntax error as the parse stack right after
-the shift of the last token that the parser consumed before the error. When no token was
-consumed, it is the stack that holds only the start state.
+The tables use *default reductions*: a state whose only action is one reduction reduces
+without reading the lookahead. After a token is shifted, the parser may reduce several times
+before it rejects the next token, and the *rejecting state* is then a state of another rule,
+shared by many contexts. The tables are those of the verified pipeline and are not changed
+for error reporting, so messages are keyed as follows.
 
-The *key* of a syntax error is the state on top of the stack after the last shift (the start
-state when no token was consumed). Messages are looked up by the key. The key differs from
-the *rejecting state*, the state in which the action table has no entry for the lookahead,
-when default reductions ran between the shift and the rejection. For example, in the Cedar
+The *stack after the last shift* of a syntax error is the parse stack right after the shift
+of the last token consumed before the error, or the stack with only the start state when no
+token was consumed. The *key* of the error is the state on top of that stack. In the Cedar
 grammar, after `permit(principal, action, resource)` and the end of input, the key is the
-state reached by shifting `)` (state 37), and the rejecting state is a state reached after
-the reduction of the empty list of conditions (state 43).
+state reached by shifting `)` (37) and the rejecting state is 43, reached by reducing the
+empty list of conditions.
 
-The *expected terminals* of a syntax error are the terminals `t` such that, from the stack
-after the last shift, the parser shifts or accepts `t` after the reductions that `t`
-triggers. They are computed from the tables alone (`Runtime.Exec.canShiftAfter`); no
-semantic action runs.
+The *expected terminals* are the terminals `t` that the parser shifts or accepts from the
+stack after the last shift, after the reductions that `t` triggers. They are computed from
+the tables alone (`Runtime.Exec.canShiftAfter`).
 
 A *sentence* is a list of terminals that the parser rejects, read as the input followed by
-the end of input. The key of a sentence is the key of its syntax error.
+the end of input. Its key is the key of its syntax error.
 
-The *display name* of a terminal is the text that stands for it in a message. It is, in
-order of precedence: the name given by `%name` in the messages file; otherwise, when the
-`%lexer` block has exactly one rule for the terminal whose pattern is a string literal and
-whose action is a bare constructor of that terminal (`"}" => { Tok.RBRACE }`), that literal
-in backquotes (`` `}` ``); otherwise the token name declared in the `.lig`. The end of input
-is `end of input`.
+The *display name* of a terminal is, in order of precedence: its `%name` in the messages
+file; the literal in backquotes (`` `}` ``) when the `%lexer` block has exactly one rule for
+the terminal, with a string-literal pattern and a bare constructor as action
+(`"}" => { Tok.RBRACE }`); the token name of the `.lig`. The end of input is
+`end of input`.
 
-A *group* is a pair of a set of terminals and a label, declared in the messages file by
-`%group N label`, whose terminals are FIRST(`N`) for a nonterminal `N`, or by
-`%group { S1 S2 … } label`, whose terminals are the union over the symbols `Si` of `Si`
-itself when `Si` is a terminal and of FIRST(`Si`) when it is a nonterminal. When an
-expected list is rendered, the groups are tried in file order, and a group *applies* when
-every one of its terminals is expected and not covered by a group applied before it. The
-terminals of an applied group are then *covered*, and they are replaced by its label. A
-terminal may belong to several groups. Of two groups with a common terminal, at most one
-applies to a given list, the first in file order whose terminals are all expected; so a
-group for a smaller set, written after a group for a larger one, applies where only the
-smaller set is expected. For example, the Cedar messages file has three operator groups:
-all the operators that can follow an expression, the member access `.`
-included; the same set without `has`, `like` and `is`, which cannot follow an operand of
-`in` or of a comparison; and the same set without the comparison operators either, which
-cannot follow `e has a`. The call `(` and the index `[` can also follow an expression but
-are not operators, so each of the three groups holds them too, and its label is
-`` an operator, `(`, `[` ``: the list ``expected an operator, `(`, `[` or `}` `` names them
-after the operators.
+A *group* is a label for a set of terminals: `%group N label` takes FIRST(`N`), and
+`%group { S1 S2 … } label` takes the union of the terminals `Si` and of FIRST(`Si`) for the
+nonterminals `Si`. An expected list is rendered by trying the groups in file order; a group
+*applies* when all its terminals are expected and none is covered by a group applied before
+it, and its terminals are then replaced by its label. A group for a smaller set, written
+after a group for a larger one, therefore applies where only the smaller set is expected.
 
 ## The default text
 
@@ -84,75 +55,55 @@ Without a message for the key, a syntax error is rendered as
 LOC: syntax error: unexpected FOUND; expected LIST
 ```
 
-or `LOC: syntax error: unexpected FOUND` when no terminal is expected. LOC is the 1-based
-`line:col` of the offending token when the source text is known, and `token N` otherwise,
-with `N` the number of tokens consumed before the error. FOUND is the display name of the
-offending token followed by its source text in backquotes, unless the display name is
-already that text in backquotes: `` identifier `foo` ``, `` `}` ``, `end of input`. LIST is
-the labels of the applied groups in file order, then the display names of the other
-expected terminals in index order, with `end of input` last and duplicates dropped, joined
-as `a`, `a or b`, or `a, b or c`. On the calculator grammar of `test/calc/calc.lig`:
+LOC is `line:col` of the offending token when the source text is known, and `token N`
+otherwise, with `N` the number of tokens consumed. FOUND is the display name of the
+offending token followed by its source text in backquotes, unless the display name is that
+text: `` identifier `foo` ``, `` `}` ``, `end of input`. LIST is the labels of the applied
+groups, then the display names of the other expected terminals in index order, with
+`end of input` last, joined as `a`, `a or b`, `a, b or c`; it is left out, with its `;`,
+when no terminal is expected. On `test/calc/calc.lig`:
 
 ```text
 1:3: syntax error: unexpected NUM `2`; expected `+`, `*`, `/` or end of input
 ```
 
 A lex error is rendered by `Lexer.LexError.format` as
-`LINE:COL: lex error: unexpected character 'c'`, so that a caller can print both kinds the
-same way. The character is escaped as in a Rust character literal (`Lexer.escapeChar`):
-`\'` for the single quote, `\\` for the backslash, `\n`, `\r` and `\t`, and `\u{X}` (`X`
-the code point in lowercase hexadecimal) for the other control characters, U+0000 to
-U+001F and U+007F to U+009F. A single quote is therefore reported as
-`unexpected character '\''`.
+`LINE:COL: lex error: unexpected character 'c'`, with the character escaped as in a Rust
+character literal (`'\''`, `'\\'`, `'\n'`, `'\u{1b}'`).
 
 ## The messages file
 
-A grammar names its messages file with `%option messages <path>`, where the path is
-relative to the directory of the `.lig` file. The path must start with a name, not with
-`.` or `/`, because the bootstrap frontend of the generator does not read a path that
-starts with either. The generator reads the file at every
-generation, checks it, and compiles its display names, groups and messages into the
-generated Lean parser module and the generated Rust file. In this repository, `lake build
-parsers` regenerates the outputs of a grammar when its messages file is newer than them; the
-`genTargets` entry of the grammar in `lakefile.lean` lists the file in `inputs`.
+A grammar names its messages file with `%option messages <path>`, relative to the directory
+of the `.lig`. The path starts with a name, not with `.` or `/`, which the bootstrap frontend
+does not read. The generator reads and checks the file at every generation and compiles it
+into the generated Lean parser module and Rust file. In this repository the `genTargets`
+entry of the grammar lists the file in `inputs`, so `lake build parsers` regenerates the
+grammar when the file changes.
 
-The file is line based.
+The file is line based:
 
-- A line that starts with `#` is a comment. A line that starts with `##` is a generated
-  comment: `--update-errors` rewrites it, and the compiler reads only its `## state N`
-  form, which records the key of the sentence before it.
-- `%name TOKEN text` sets the display name of the terminal `TOKEN` to `text`, the rest of
-  the line. On the `%eof` token it sets the display name of the end of input.
-- `%group nonterminal text` declares a group with the label `text` and the terminals of
-  FIRST of the nonterminal. `%group { S1 S2 … } text` declares a group with the label
-  `text` and the terminals of the symbols between the braces, each a terminal name (the
-  `%eof` token name stands for the end of input) or a nonterminal name (for its FIRST
-  set).
-- An *entry* is one or more sentence lines, then the message. A sentence line is `>`
-  followed by terminal names separated by blanks; the `%eof` token name may be written as
-  its last word, to say that the error is at the end of input. Comments and blank lines may
-  separate the sentences and the message. The message is the lines that follow, up to a
-  blank line or the end of the file, joined with newlines. Every line of the message is
-  text, including lines that start with `#`, `%` or `>`.
-- A message equal to `<YOUR SYNTAX ERROR MESSAGE HERE>` counts as no message: the entry is
-  checked but gives the default text.
-- A line of a message of the form `$if TERMINAL text` is a *conditional line*. It is shown
-  as `text` when the terminal `TERMINAL` is one of the expected terminals of the error,
-  and it is left out otherwise. The `%eof` token name stands for the end of input.
+- `#` starts a comment. `##` starts a generated comment, rewritten by `--update-errors`;
+  only its form `## state N`, the key of the sentence before it, is read.
+- `%name TOKEN text` sets the display name of `TOKEN` (of the end of input for the `%eof`
+  token).
+- `%group N text` and `%group { S1 S2 … } text` declare groups. The `%eof` token name
+  stands for the end of input.
+- An *entry* is one or more sentence lines `> T1 T2 …` (terminal names; the `%eof` token
+  name may end the sentence), then the message: the following lines up to a blank line.
+  The message `<YOUR SYNTAX ERROR MESSAGE HERE>` counts as none.
+- A *lex entry* is one or more example lines `>> TEXT`, then the message.
 
-The generator runs every sentence through the parse tables, with the same engine code as the
-generated parsers, and attaches the message of the entry to the key of each of its
-sentences. A sentence is written in terminal names, not in source text, so its key does not
-depend on the lexer, and an edit of the grammar that changes the states cannot attach a
-message to the wrong state: the keys are recomputed at every generation.
+The generator runs each sentence through the parse tables, with the engine code of the
+generated parsers, and attaches the message to the key of the sentence. The keys are
+recomputed at every generation, so a grammar edit that renumbers the states cannot attach a
+message to the wrong state. Sentences are written in terminal names because the token of a
+lexer rule can be computed by Lean code that the generator does not run.
 
-An excerpt of `test/cedar/cedar.messages`, the messages file of the Cedar policy grammar:
+An excerpt of `test/cedar/cedar.messages`:
 
 ```text
 %name IDENTIFIER identifier
-%name STRINGLIT string literal
 %group expr an expression
-%group { rel_op HAS LIKE IS OR AND PLUS MINUS STAR SLASH PERCENT DOT LPAREN LBRACKET } an operator, `(`, `[`
 %group rel_op a comparison operator
 
 > PERMIT LPAREN RPAREN WHEN LBRACE RBRACE
@@ -163,87 +114,69 @@ An excerpt of `test/cedar/cedar.messages`, the messages file of the Cedar policy
 expected an expression in the body of `$1 { ... }`; found $found
 ```
 
-### Placeholders
+### Placeholders and conditional lines
 
-A message is a template. When it is rendered:
+A message is a template, rendered as `LOC: syntax error: MESSAGE`:
 
-- `$0`, `$1`, … expand to the source text of the cells of the stack after the last shift,
-  counted from the top: `$0` is the last consumed token, `$1` the symbol before it. A cell
-  beyond the stack, a cell whose word is empty, and every cell when no source text is given,
-  expand to the empty text.
-- `$found` expands to FOUND of the default text.
-- `$expected` expands to LIST of the default text, with the groups applied.
-- `$$` is a `$`. A `$` that is not followed by a letter, a digit or `$` is copied.
+- `$0`, `$1`, … are the source text of the cells of the stack after the last shift,
+  counted from the top (`$0` is the last consumed token). A missing cell, a cell with an
+  empty word, and every cell when no source text is given, expand to the empty text.
+- `$found` and `$expected` are FOUND and LIST of the default text; `$$` is `$`.
 
-In the entry above, `$1` is the cell of `any_ident`, the condition keyword, so the policy
-`permit(principal, action, resource) unless { };` gets the message
-``expected an expression in the body of `unless { ... }`; found `}` ``. The `## stack:`
-comment that `--list-errors` writes names the symbol of each cell with its placeholder.
+In the entry above `$1` is the condition keyword, so `unless { }` gets
+``expected an expression in the body of `unless { ... }`; found `}` ``.
 
-The rendered text of an entry is `LOC: syntax error: MESSAGE`, with the location of the
-default text. The conditional lines are selected before the placeholders are expanded, so
-the text of a conditional line may contain placeholders.
-
-### Conditional lines
-
-A key is shared by every context in which the parser reaches its state, and a part of a
-message can be right in only some of them. A conditional line selects those contexts by
-an expected terminal. In the Cedar grammar, the state after `permit` is reached at the
-start of a policy, where `(` is expected, and where a condition keyword is expected, where
-`{` is expected: after a policy whose `;` is missing, the parser reads `forbid` or
-`permit` as the keyword of a condition of that policy. The entry of `cedar.messages` for
-these states is
+A key is shared by every context that reaches its state. A line `$if TERMINAL text` is
+shown as `text` only when `TERMINAL` is expected, which selects contexts. In Cedar, the
+state after `forbid` is reached at the start of a policy, where `(` is expected, and, after
+a policy without its `;`, as the keyword of a condition of that policy, where `{` is
+expected. The entry
 
 ```text
 unexpected $found after `$0`; expected $expected
 $if LBRACE hint: if `$0` starts a new policy, end the policy before it with `;`
 ```
 
-so the policy `permit(principal, action, resource) when { true } forbid(principal,
-action, resource);` gets the hint and `permit principal, action, resource;` does not:
+gives the hint only in the second case:
 
 ```text
-1:57: syntax error: unexpected `(` after `forbid`; expected `{`
+4:7: syntax error: unexpected `(` after `forbid`; expected `{`
 hint: if `forbid` starts a new policy, end the policy before it with `;`
-1:8: syntax error: unexpected `principal` after `permit`; expected `(`
 ```
 
-The generator compiles `$if TERMINAL` to `$if T`, with `T` the index of the terminal, in
-the template stored in the parser module; the Lean `ParseError.selectLines` and the Rust
-`select_lines` read that form.
+### Lex entries
+
+The *key* of a lex error is the character at its position, or the end of the input. The
+lexer reports an error at the start of a token that no rule of the current mode reads, or
+at the end of the input in a mode other than the start mode. The generator lexes each
+example with DFAs built from the `%lexer` block and attaches the message to the key of the
+example's lex error. A lex message is plain text, rendered as `LINE:COL: lex error:
+MESSAGE`. From `cedar.messages`:
+
+```text
+>> "alice
+## lex error at the character '"'
+unterminated string literal
+hint: a string literal ends at the next `"` that is not escaped by `\`
+```
 
 ### Checks
 
-The generator reports the following errors and stops (exit code 1, nothing written): the
-file cannot be read; a line does not parse; a terminal of a sentence or of `%name` is
-unknown, or a nonterminal of `%group`, or a symbol of `%group { … }`, is unknown (with a
-suggestion of a close name); a `{` of `%group` without its `}`, or with no symbol before
-it; a second `%name` for the same terminal, or a second `%group N` for the same
-nonterminal; a sentence that the parser accepts, that
-runs out of fuel, or that it rejects before its last terminal; two entries with sentences of
-the same key (the two entries would give the same message); a placeholder `$name` other than
-`$found` and `$expected`; a `$if` that does not start its line; a conditional line without
-a text or with an unknown terminal.
-
-It reports the following warnings and goes on: a group that never applies, because it has
-no terminal or because it contains every terminal of a group before it (that group is
-tried first and applies whenever the later one would); two sentences of one entry with the
-same key;
-a `## state N` comment that differs from the key of its sentence (the comments are out of
-date); a `$i` with `i` at least the depth of the stack after the last shift of the entry's
-first sentence. Error and warning lines have the form `error: PATH:LINE: TEXT` and
-`warning: PATH:LINE: TEXT`.
-
-A key with no entry is not reported at generation, because most grammars give messages
-only for the frequent mistakes. `--update-errors` counts these keys.
+The generator stops with an error (exit code 1, nothing written) on: an unreadable file or
+line; an unknown terminal, nonterminal or symbol, with a suggestion of a close name; a
+second `%name` or `%group N` for the same symbol; a sentence that the parser accepts, that
+runs out of fuel or that is rejected before its last terminal; an example that lexes
+without error; two entries with the same key; an unknown placeholder; a malformed `$if`
+line; and a placeholder or `$if` line in a lex entry. It warns about a group that can never
+apply, two sentences of one entry with the same key, an out-of-date `## state N` comment,
+and a `$i` beyond the depth of the stack. A key without an entry is not reported at
+generation; `--update-errors` counts these.
 
 ## Listing and updating the error states
 
-`leanparsergenerator --list-errors g.lig` prints a complete messages file for the grammar to
-stdout: a header, then one entry for every key, with a sentence, comments on the state and
-the placeholder message. It uses the `%name` and `%group` lines of the messages file when
-the grammar names one. It writes no files. For `test/calc/calc.lig` it prints, after the
-header:
+`leanparsergenerator --list-errors g.lig` prints to stdout a messages file with one entry
+for every key, using the `%name` and `%group` lines of the grammar's messages file. For
+`test/calc/calc.lig`:
 
 ```text
 > NUM PLUS EOF
@@ -255,66 +188,33 @@ header:
 <YOUR SYNTAX ERROR MESSAGE HERE>
 ```
 
-The comments give the sentence in display names (`## sample:`), its key, the LR(0) items of
-the key state, the symbols of the stack after the last shift with their placeholders, and
-the expected list of that stack.
+The sentences are found by a breadth-first search over the stacks after a shift, run with
+`Runtime.Exec.step` on the generator's tables and keeping at most 8 stacks per pair of top
+two states. The first stack with top state `k` that rejects some terminal gives the sentence
+of `k`, and the sentence is kept only if `Runtime.Exec.diagnose` gives it the key `k` when
+run from the start. A key that the search does not reach is listed as
+`## no sentence found for state K`; this happens on no grammar under `test/`. The listing
+also has a lex entry for every character on which the start state of the lexer's start mode
+moves to a state that accepts no rule (on Cedar: `"`, `&`, `?`, `|`). Characters that start
+no token, such as `'` and `#` in Cedar, are not listed.
 
-The sentences are found by a breadth-first search over the stacks after a shift, advanced
-one terminal at a time with the engine's `Runtime.Exec.step` on the generator's tables. The
-search keeps at most 4 stacks for every pair of top two states. The first stack found with
-top state `k` from which some terminal is rejected gives the sentence of key `k`. Each
-sentence is then run from the start by `Runtime.Exec.diagnose` and kept only if its key is
-`k`. A key state that the bounded search does not reach is listed as
-`## no sentence found for state K`; on the Cedar policy grammar (98 keys) and the C99
-grammar (161 keys) every key has a sentence.
-
-`leanparsergenerator --update-errors g.lig` reads the messages file of the grammar and
-prints it to stdout with its `##` comments recomputed, a `## error: REASON` comment under
-every sentence that no longer ends in a syntax error at its last terminal, and a template
-entry appended for every key that no entry covers. It writes no files and prints the counts
-on stderr. On the Cedar grammar:
-
-```text
-test/cedar/cedar.messages: 22 entry(ies) kept, 28 template entry(ies) appended for the error states without an entry, 0 sentence(s) with an error (see the `## error:` lines), 0 error state(s) without a sentence
-```
-
-The workflow after a grammar change is: run `--update-errors`, read the `## error:` lines
-and the new template entries, edit the file, and regenerate.
+`leanparsergenerator --update-errors g.lig` prints the grammar's messages file with its
+`##` comments recomputed, a `## error: REASON` comment under every sentence or example that
+no longer gives an error, and a template entry for every key without an entry, and prints
+the counts on stderr. After a grammar change: run it, read the `## error:` lines and the new
+templates, edit the file, and regenerate. Neither command writes files.
 
 ## The Lean API
 
-The runtime layer is in
+The runtime layer is
 [`LeanParserGenerator/Runtime/Diagnostic.lean`](../LeanParserGenerator/Runtime/Diagnostic.lean),
-in the namespace `Runtime.Exec`.
-
-`ParseError` holds the data of a syntax error:
-
-- `state`: the rejecting state;
-- `lookahead`: the terminal index of the offending token;
-- `position`: the number of tokens consumed before the offending token;
-- `expected`: the expected terminals, in index order;
-- `shiftState`: the key;
-- `span`: the source span of the offending token, `none` when the input has no token at
-  that position or the engine values carry no span;
-- `stack`: the cells of the stack after the last shift, top first, each with its state and
-  the span of its word. The start state is not a cell.
-
-When the stack after the last shift cannot be recovered within the fuel, `shiftState` is the
-rejecting state and `stack` is the stack of the rejecting step.
-
-`diagnose tbl numTerminals input logNSteps spanOf` runs the parser and returns a
-`Diagnostic V`: `.ok v` with the start value, `.error e` with a `ParseError`, `.timeout`, or
-`.internal msg`. `spanOf : V → Option Span` (default `fun _ => none`) gives the span of a
-token value. `diagnoseSpanned tbl numTerminals spanOf input logNSteps` returns the same
-result paired with the span of the offending token.
-
-`ErrorFormat` holds the rendering data of one grammar: `display` (the display name of every
-terminal), `messages` (pairs of a key and a template) and `groups` (pairs of a label and the
-terminals of the group, in file order). `ParseError.render e fmt source messages` renders
-`e` as described above, with the templates `messages` (default: `fmt.message`, a lookup of
-`fmt.messages` by key). `ParseError.format e terminalName` and
-`ParseError.formatWithSource e span source terminalName` render with the display names
-`terminalName` and no groups.
+namespace `Runtime.Exec`. A `ParseError` has the rejecting `state`, the `lookahead`
+terminal, the `position` (tokens consumed), the `expected` terminals, the key `shiftState`,
+the `span` of the offending token, and the `stack` after the last shift (top first, each
+cell a state and the span of its word). When that stack cannot be recovered within the
+fuel, `shiftState` is the rejecting state and `stack` the stack of the rejecting step.
+`ErrorFormat` holds the compiled display names, messages and groups of a grammar, and
+`ParseError.render e fmt source` produces the text.
 
 Every generated parser module defines, besides `parse`:
 
@@ -328,25 +228,18 @@ def diagnoseSpanned (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 
 def errorMessage (input : List (Runtime.Positioned Tok)) (source : String := "")
     (messages : Nat → Option String := errorFormat.message) (logNSteps : Nat := 20) :
     Option String
-```
-
-and, with a `%lexer` block,
-
-```lean
+-- with a %lexer block:
 def diagnoseStr (input : String) (logNSteps : Nat := 20) :
     Except Lexer.LexError (Runtime.Exec.Diagnostic StartTy)
 def errorMessageStr (input : String) (logNSteps : Nat := 20) : Option String
 ```
 
-`diagnose` and `diagnoseSpanned` return `.ok v` with the value `v` of `parse`. `errorMessage`
-returns `none` when the input parses or the parser runs out of fuel; give it the source text
-to get `line:col` and the text of the placeholders. `errorMessageStr` lexes the string with
-the generated `tokenize` and returns `none` when it parses, the lex error rendered by
-`LexError.format`, or the syntax error rendered by `ParseError.render` with the source; it
-returns `syntax error: the parser ran out of fuel` for a timeout. Without a messages file,
-`errorFormat` has the derived display names and no messages or groups. The display name of
-terminal `t` is `errorFormat.displayName t`, and the template of key `k` is
-`errorFormat.message k`.
+`diagnose` returns `.ok v` with the value of `parse`, `.error e`, `.timeout` or
+`.internal msg`. `errorMessage` returns `none` when the input parses or the fuel runs out.
+`errorMessageStr` lexes the string with the generated `tokenize` and returns `none` when it
+parses, and otherwise the lex error or the syntax error rendered with the source and the
+messages file; `parseStr` returns `none` for both kinds of error, so `errorMessageStr`
+tells them apart.
 
 ```lean
 #eval CedarParser.errorMessageStr "@id(42)\npermit(principal, action, resource);"
@@ -354,135 +247,79 @@ terminal `t` is `errorFormat.displayName t`, and the template of key `k` is
 --       as in `@id(\"...\")`; found integer `42`"
 ```
 
-`parseStr` (with `%option parseStr`) returns `none` for a lex error, a syntax error and a
-timeout alike; `errorMessageStr` on the same string reports which one it is.
-
 ## The Rust API
 
-A generated Rust file (see [`USING_RUST_GENERATOR.md`](USING_RUST_GENERATOR.md)) contains
-the same display names, templates and groups as static arrays (`DISPLAY`, `MESSAGES`,
-`GROUPS`) and the functions:
-
-```rust
-pub fn terminal_display(t: u16) -> &'static str;
-pub fn message_template(state: usize) -> Option<&'static str>;
-pub struct Cell { pub state: u16, pub start: u32, pub end: u32 }
-pub struct Diagnosis {
-    pub token: usize, pub state: usize, pub shift_state: usize, pub term: u16,
-    pub start: u32, pub end: u32, pub expected: Vec<u16>, pub stack: Vec<Cell>,
-}
-pub fn diagnose_from<T: Terminal, S: TokenSource<T>>(source: &mut S, err: &ParseError)
-    -> Result<Diagnosis, S::Error>;
-pub fn diagnose<T: Terminal>(tokens: &[Spanned<T>], err: &ParseError) -> Diagnosis;
-pub fn render_error(src: &str, d: &Diagnosis) -> String;
-pub fn error_message<T: Terminal>(src: &str, tokens: &[Spanned<T>], err: &ParseError) -> String;
-// with a %lexer block:
-pub fn format_lex_error(src: &str, e: &LexError) -> String;
-pub fn error_message_str(src: &str) -> Option<String>;
-```
-
-`ParseError { token, state, term }` and the parse functions are those of a file without
-error messages, so a successful parse runs the same code. `diagnose_from` reads a fresh
-token source from its first token and runs the parser again, keeping only states and spans,
-until `err.token` tokens are shifted; that stack gives the key, the cells and the expected
-terminals, the latter computed as in Lean, and the next token gives the span. The source
-must deliver the same tokens as the one whose parse returned `err`, up to and including the
-offending token; for the generated lexer, a new `Lexer` over the same text does. So a
-caller of `parse_from` or `parse_str` does not need to keep the tokens: after
-`parse_str(src, …)` returns `Err(StreamError::Parse(err))`,
-`render_error(src, &diagnose_from(&mut Lexer::new(src), &err)?)` is the message, and the
-source is read only up to the offending token. A token source that cannot be read a second
-time (for example one over a pipe) has to be recorded by the caller. `diagnose` is
-`diagnose_from` over a token slice. This work runs only after an error. `render_error` and `error_message_str` produce the same
-texts as `ParseError.render` and `errorMessageStr` in Lean, with two exceptions: for a token
-slice that does not end with the end-of-input token, Rust renders `line:col` where Lean
-renders `token N` (the generated lexers always emit that token), and the Rust parser has no
-fuel, so it has no timeout text.
+A generated Rust file holds the same compiled data as static arrays and the functions
+`terminal_display`, `message_template`, `diagnose_from`, `diagnose`, `render_error`,
+`error_message`, and, with a `%lexer` block, `format_lex_error` and `error_message_str`
+([`USING_RUST_GENERATOR.md`](USING_RUST_GENERATOR.md) gives their signatures and an
+example). `ParseError` and the parse functions are unchanged, so a successful parse runs the
+same code. After an error, `diagnose_from` reads a fresh token source again up to the
+offending token, keeping only states and spans, and returns a `Diagnosis` with the key, the
+cells, the span and the expected terminals; a caller of `parse_str` passes a new `Lexer`
+over the same text and keeps no tokens. The texts equal the Lean texts, except that Rust
+writes `line:col` where Lean writes `token N` for a token slice without the end-of-input
+token, and has no timeout text, since it has no fuel.
 
 ## Guarantee
 
-We prove that the diagnostic runner agrees with the executable parser on the outcome. For
-every table `tbl`, terminal count, input, fuel `logN` and span projection `spanOf`,
+For every table, terminal count, input, fuel `logN` and span projection `spanOf`,
 `diagnose tbl numTerminals input logN spanOf` returns `.ok`, `.error`, `.timeout` or
 `.internal` exactly when `Runtime.Exec.run tbl input logN` returns `.ok`, `.reject`,
-`.timeout` or `.err` (`diagnose_run_agrees`, in `Runtime/Diagnostic.lean`). Each `*Verified`
-module relates `run` to the dependent parser (`parserRunRefines`, and `parse_eq_dependent`
-for `parse`), so a syntax error is reported exactly when the parser rejects the input.
+`.timeout` or `.err` (`diagnose_run_agrees`, `Runtime/Diagnostic.lean`). With
+`parserRunRefines` of each `*Verified` module, a syntax error is reported exactly when the
+parser rejects the input.
 
 The content of a `ParseError` is tested, not proved: that `expected` is the set of
-terminals the parser accepts after the last consumed token, that `shiftState`, `stack` and
-`span` are those of the stack after the last shift, and that the Rust `Diagnosis` equals the
-Lean `ParseError`. The tests are listed below. The theorems that the expected list is
-complete and that the parser rejects only at the first token that cannot extend a valid
-prefix are not proved.
-
-The messages file does not change the tables, `run`, `step`, or the success path of `parse`,
-`parseStr` and `runStream`, and its data is in the parser module, not in the `*Verified`
-module, so it does not change the statements or the check of the theorems.
+terminals accepted after the last consumed token, that `shiftState`, `stack` and `span`
+are those of the stack after the last shift, that the generator's keys are those of the
+emitted tables, and that the Rust `Diagnosis` equals the Lean `ParseError`. The messages
+file changes no table, no `run` or `step`, and nothing in the `*Verified` modules.
 
 ## Limitations
 
-The key is the state after the last shift, so a message can depend on the last consumed
-token and on the states below it only as far as the key state determines them. States that
-are reached in many contexts, such as the state after an identifier or a string literal,
-cannot have a message that is right in all of them. A message for such a state can still
-be general, as the Cedar entry for the states after `permit` and `forbid`, which uses
-`$found`, `$0` and `$expected`, and a conditional line for the part that is right in only
-some contexts. The Cedar entry for the states after an operand (a name, a literal, a closing
-bracket) is the default text written with `$found` and `$expected`, plus a conditional line
-on `then` and one on `else`, which describe the form of an `if` expression. A conditional line selects contexts by an expected terminal
-of the error, so two contexts with the same key and the same expected terminals cannot get
-different text.
+A state reached in many contexts, such as the state after an identifier, cannot have a
+message that is right in all of them; a conditional line separates contexts only when they
+expect different terminals. The key of a lex error is its character only, so two tokens that
+start with the same character and fail differently share a message (in Cedar, a string
+without its closing `"` and one with a `\` before a line break), and in a lexer with several
+modes an entry applies in every mode. A finer lex key needs a new field of
+`Lexer.LexError`, which is in the statements of the lexer theorems. The Rust lexer also
+fails when a Rust action returns `None`, which the Lean lexer cannot; a lex entry for the
+first character of such a token applies in Rust only.
 
-The sentences are written in terminal names. A sample in source text is shown by the
-`## sample:` comment, but the generator does not lex source text, because the token of a
-lexer rule can be computed by Lean code that the generator does not run (Cedar's keywords
-come from `keywordOrIdentifier`).
+## Examples
 
-## The Cedar example
+[`test/cedar/errors`](../test/cedar/errors/README.md) holds 41 Cedar policies with one
+mistake each, with their 0.1.1 and current messages; the Lean and Rust messages are equal.
+[`test/cedarschema/errors`](../test/cedarschema/errors/README.md) and
+[`test/cedarentities/errors`](../test/cedarentities/errors/README.md) hold 20 Cedar
+schemas and 20 entity files (Lean only), with the default and current messages. Some rows:
 
-[`test/cedar/errors`](../test/cedar/errors/README.md) holds 38 Cedar policies with one
-mistake each, the messages of release 0.1.1 and the current ones, and the commands that check
-that the Lean and the Rust messages are equal. Four rows of its table:
-
-| Input | 0.1.1 message | Current message |
+| Input | Before | Current message |
 | --- | --- | --- |
-| `permit(principal, action, resource)` `when { };` | `2:8: unexpected RBRACE; expected one of: TRUE, FALSE, IF, PERMIT, FORBID, WHEN, UNLESS, IN, HAS, LIKE, IS, THEN, ELSE, PRINCIPAL, ACTION, RESOURCE, CONTEXT, PRINCIPAL_SLOT, RESOURCE_SLOT, OTHER_SLOT, IDENTIFIER, NUMBER, STRINGLIT, LPAREN, LBRACE, LBRACKET, MINUS, BANG (in parser state 86)` | ``2:8: syntax error: expected an expression in the body of `when { ... }`; found `}` `` |
 | `@id(42)` `permit(principal, action, resource);` | `1:5: unexpected NUMBER; expected one of: STRINGLIT (in parser state 31)` | ``1:5: syntax error: the value of the annotation `@id` must be a string literal, as in `@id("...")`; found integer `42` `` |
 | `permit(principal action, resource);` | `1:18: unexpected ACTION; expected one of: IN, IS, COMMA, COLON, RPAREN, EQ, NEQ, LT, LEQ, GEQ, GT, SINGLE_EQ (in parser state 34)` | ``1:18: syntax error: unexpected `action`; expected a comparison operator, `is`, `,`, `:` or `)` `` |
-| `permit(principal, action, resource)` `when { if context.weekend { false } else { true } };` | `2:27: unexpected LBRACE; expected one of: IN, HAS, LIKE, IS, THEN, DOT, LPAREN, LBRACKET, EQ, NEQ, LT, LEQ, GEQ, GT, OR, AND, PLUS, MINUS, STAR, SLASH, PERCENT, SINGLE_EQ (in parser state 106)` | ``2:27: syntax error: unexpected `{`; expected an operator, `(`, `[` or `then` `` ``hint: an `if` expression is written `if CONDITION then EXPR else EXPR` `` |
-
-The first two use an entry of `cedar.messages` with the placeholders `$1` and `$found`. The
-last two use the entry for the states after an operand, whose text is the default text, with
-the display names of `%name` and the groups `a comparison operator` and `` an operator, `(`, `[` ``; in the
-fourth, `then` is expected, so the conditional line on `then` adds the hint.
+| `entity User {` `name: ,` `};` | ``2:9: syntax error: unexpected `,`; expected NAMESPACE, ENTITY, IN, TYPE, SET, APPLIESTO, PRINCIPAL, ACTION, RESOURCE, CONTEXT, ATTRIBUTES, TAGS, LONG, STRING, BOOL, ENUM, IDENTIFIER or `{` `` | ``2:9: syntax error: expected the type of the attribute `name` after `:`; found `,` `` |
+| `instance User::alice;` | ``1:21: syntax error: unexpected `;`; expected `::` `` | ``1:21: syntax error: expected `::` after `alice`; found `;` `` ``hint: an entity id is a string literal: if `alice` is the id, write it `"alice"` `` |
 
 ## Tests
 
-- `test/calc/ErrorMessageTest.lean`: `diagnose`, `diagnoseSpanned`, `errorMessage` and
-  `errorMessageStr` on the calculator, the expected list after default reductions, the key,
-  the stack cells and spans, templates with every placeholder and with conditional lines,
-  groups, the default text, and the escaping of the character of a lex error.
-- `test/calc/MessagesFileTest.lean`: the parser and the compiler of messages files, the
-  terminals of each kind of group, conditional lines, each error and warning at its line,
-  the sentence search, the `--list-errors` template, and `--update-errors` and its
-  idempotence.
-- The key checks at the end of `test/calc/ErrorMessageTest.lean` and in
-  `test/cedar/MessageKeyTest.lean`: the engine table on which the generator computes the key
-  of each sentence equals the emitted `table` of the generated parser (states, end marker,
-  actions, gotos, default reductions and production shapes), every key has a sentence, the
-  `--list-errors` template compiles with no diagnostic, and every `--list-errors` sentence
-  has its listed key under the emitted table.
-- `lake exe cedar-error-demo --check test/cedar/errors/messages.expected test/cedar/errors`:
-  the Lean messages of the Cedar example.
-- `test/cedar/rust/tests/error_messages.rs`: the Rust messages of the Cedar example, against
-  the same `messages.expected`, and, for every syntax error among them, the diagnosis of
-  `diagnose_from` over a new `Lexer` after `parse_str` against that of `diagnose` over the
-  token vector.
-- `test/rustactions/rust/tests/error_messages.rs`: the Rust `error_message_str` and
-  `diagnose` against texts and diagnoses computed by Lean.
-- `test/cli/CliTest.lean`: `--list-errors`, `--update-errors` and the checks of the
-  generator on messages files.
-- `diagnose_run_agrees` is checked whenever `Runtime/Diagnostic.lean` compiles.
+- `test/calc/ErrorMessageTest.lean`: the Lean API on the calculator: expected lists after
+  default reductions, keys, stack cells and spans, placeholders, conditional lines, groups,
+  the default text, and lex-error escaping; and the key check below on the calculator.
+- `test/calc/MessagesFileTest.lean`: the messages-file parser and compiler, every error and
+  warning, the sentence search, `--list-errors` and `--update-errors`.
+- `test/cedar/MessageKeyTest.lean`, `test/cedarschema/MessageKeyTest.lean`,
+  `test/cedarentities/MessageKeyTest.lean`: the generator's tables equal the emitted tables,
+  every key has a sentence, the `--list-errors` template compiles, and every sentence has
+  its key under the emitted tables.
+- `lake exe cedar-error-demo --check test/cedar/errors/messages.expected test/cedar/errors`,
+  and `cedarschema-error-demo`, `cedarentities-error-demo` on their directories: the Lean
+  messages of the examples. CI runs the three.
+- `test/cedar/rust/tests/error_messages.rs` and `test/rustactions/rust/tests/error_messages.rs`:
+  the Rust messages against the Lean ones, and `diagnose_from` over a new `Lexer` against
+  `diagnose` over the tokens.
+- `test/cli/CliTest.lean`: the two commands and the generator's checks on a messages file.
 
-The Lean tests are rooted in the `ParserTests` library: `lake build ParserTests`.
+The Lean tests are in the `ParserTests` library.

@@ -1,0 +1,4 @@
+action view appliesTo {
+  user: User,
+  resource: Photo,
+};

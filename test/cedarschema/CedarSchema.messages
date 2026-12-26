@@ -1,0 +1,612 @@
+## 75 error state(s), 0 of them without a sentence.
+## An entry is one or more sentences (`>` and terminal names; the end of input follows
+## the last one), then the message that the generated parser shows for every syntax
+## error in the state of the sentence, the state right after its last shift. An entry
+## whose message is <YOUR SYNTAX ERROR MESSAGE HERE> gives the default message.
+## In a message, `$0`, `$1`, ... are the source text of the stack cells (`$0` is the last
+## token), `$found` is the offending token, `$expected` the expected list, `$$` is `$`.
+## A message line `$if T text` shows `text` only when the terminal `T` is expected.
+## A lex entry has example lines `>> TEXT` instead of sentences; its message is shown
+## for every lex error at the character where the lexer stops on TEXT.
+## Lines that start with `##` are rewritten by `leanparsergenerator --update-errors`.
+
+# Syntax-error messages of the Cedar schema parser generated from CedarSchema.lig, which
+# names this file with `%option messages CedarSchema.messages`. The format is described in
+# docs/ERROR_MESSAGES.md.
+#
+# To refresh the `##` comments and list the error states without a message:
+#   leanparsergenerator --update-errors test/cedarschema/CedarSchema.lig
+# The states without an entry here give the default message, with the groups below.
+
+%name NAMESPACE `namespace`
+%name ENTITY `entity`
+%name IN `in`
+%name TYPE `type`
+%name SET `Set`
+%name APPLIESTO `appliesTo`
+%name PRINCIPAL `principal`
+%name ACTION `action`
+%name RESOURCE `resource`
+%name CONTEXT `context`
+%name ATTRIBUTES `attributes`
+%name TAGS `tags`
+%name LONG `Long`
+%name STRING `String`
+%name BOOL `Bool`
+%name ENUM `enum`
+%name IDENTIFIER identifier
+%name NUMBER integer
+%name STRINGLIT string literal
+
+# The groups are tried in this order. Every keyword is also an identifier (`any_ident`),
+# so the FIRST set of an attribute declaration contains the first terminals of a
+# declaration, `@`, `entity`, `action` and `type`. The group of attribute declarations
+# comes first, so that the group of declarations does not apply where an attribute
+# declaration is expected.
+%group attr_decls an attribute declaration
+%group type a type
+%group { AT decl } a declaration
+%group any_ident an identifier
+%group { STRINGLIT } a string literal
+
+# Declarations.
+
+> IN
+## sample: `in`
+## state 0
+## item: S' ::= . schema $
+## stack: empty
+## expected: a declaration, `namespace` or end of input
+> NAMESPACE NAMESPACE LBRACE RBRACE IN
+## sample: `namespace` `namespace` `{` `}` `in`
+## state 87
+## item: namespace_body ::= NAMESPACE path LBRACE annotated_decl_list RBRACE .
+## stack: $5 = annotation_list, $4 = NAMESPACE, $3 = path, $2 = LBRACE, $1 = annotated_decl_list, $0 = RBRACE
+## expected: a declaration, `namespace` or end of input
+> TYPE NAMESPACE EQUALS NAMESPACE SEMICOLON IN
+## sample: `type` `namespace` `=` `namespace` `;` `in`
+## state 106
+## item: type_decl ::= TYPE ident EQUALS type SEMICOLON .
+## stack: $5 = annotation_list, $4 = TYPE, $3 = ident, $2 = EQUALS, $1 = type, $0 = SEMICOLON
+## expected: a declaration, `namespace` or end of input
+> ENTITY NAMESPACE SEMICOLON IN
+## sample: `entity` `namespace` `;` `in`
+## state 111
+## item: entity ::= ENTITY idents opt_member_of opt_entity_body opt_tags SEMICOLON .
+## stack: $6 = annotation_list, $5 = ENTITY, $4 = idents, $3 = opt_member_of, $2 = opt_entity_body, $1 = opt_tags, $0 = SEMICOLON
+## expected: a declaration, `namespace` or end of input
+> ACTION NAMESPACE SEMICOLON IN
+## sample: `action` `namespace` `;` `in`
+## state 119
+## item: action ::= ACTION names opt_parents opt_applies_to opt_action_attrs SEMICOLON .
+## stack: $6 = annotation_list, $5 = ACTION, $4 = names, $3 = opt_parents, $2 = opt_applies_to, $1 = opt_action_attrs, $0 = SEMICOLON
+## expected: a declaration, `namespace` or end of input
+> ENTITY NAMESPACE ENUM LBRACKET STRINGLIT RBRACKET SEMICOLON IN
+## sample: `entity` `namespace` `enum` `[` string literal `]` `;` `in`
+## state 134
+## item: entity ::= ENTITY idents ENUM LBRACKET eids RBRACKET SEMICOLON .
+## stack: $7 = annotation_list, $6 = ENTITY, $5 = idents, $4 = ENUM, $3 = LBRACKET, $2 = eids, $1 = RBRACKET, $0 = SEMICOLON
+## expected: a declaration, `namespace` or end of input
+> NAMESPACE NAMESPACE LBRACE EOF
+## sample: `namespace` `namespace` `{` end of input
+## state 51
+## item: namespace_body ::= NAMESPACE path LBRACE . annotated_decl_list RBRACE
+## stack: $3 = annotation_list, $2 = NAMESPACE, $1 = path, $0 = LBRACE
+## expected: a declaration or `}`
+> AT NAMESPACE LPAREN STRINGLIT RPAREN EOF
+## sample: `@` `namespace` `(` string literal `)` end of input
+## state 62
+## item: annotation ::= AT any_ident LPAREN str RPAREN .
+## stack: $4 = AT, $3 = any_ident, $2 = LPAREN, $1 = str, $0 = RPAREN
+## expected: a declaration or `namespace`
+unexpected $found; expected $expected
+hint: a declaration starts with `entity`, `action` or `type`, possibly after annotations such as `@doc("...")`
+
+# The states after an identifier, a keyword or a string literal. They are reached in many
+# contexts, so the entry keeps the default text and adds a hint where the `;` at the end of
+# a declaration, the `>` of a set type or the type of an attribute is expected.
+> NAMESPACE NAMESPACE EOF
+## sample: `namespace` `namespace` end of input
+## state 9
+## item: any_ident ::= NAMESPACE .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = NAMESPACE
+## expected: `::` or `{`
+> NAMESPACE ENTITY EOF
+## sample: `namespace` `entity` end of input
+## state 10
+## item: any_ident ::= ENTITY .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = ENTITY
+## expected: `::` or `{`
+> NAMESPACE SET EOF
+## sample: `namespace` `Set` end of input
+## state 11
+## item: any_ident ::= SET .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = SET
+## expected: `::` or `{`
+> NAMESPACE APPLIESTO EOF
+## sample: `namespace` `appliesTo` end of input
+## state 12
+## item: any_ident ::= APPLIESTO .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = APPLIESTO
+## expected: `::` or `{`
+> NAMESPACE PRINCIPAL EOF
+## sample: `namespace` `principal` end of input
+## state 13
+## item: any_ident ::= PRINCIPAL .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = PRINCIPAL
+## expected: `::` or `{`
+> NAMESPACE ACTION EOF
+## sample: `namespace` `action` end of input
+## state 14
+## item: any_ident ::= ACTION .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = ACTION
+## expected: `::` or `{`
+> NAMESPACE RESOURCE EOF
+## sample: `namespace` `resource` end of input
+## state 15
+## item: any_ident ::= RESOURCE .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = RESOURCE
+## expected: `::` or `{`
+> NAMESPACE CONTEXT EOF
+## sample: `namespace` `context` end of input
+## state 16
+## item: any_ident ::= CONTEXT .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = CONTEXT
+## expected: `::` or `{`
+> NAMESPACE ATTRIBUTES EOF
+## sample: `namespace` `attributes` end of input
+## state 17
+## item: any_ident ::= ATTRIBUTES .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = ATTRIBUTES
+## expected: `::` or `{`
+> NAMESPACE TAGS EOF
+## sample: `namespace` `tags` end of input
+## state 18
+## item: any_ident ::= TAGS .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = TAGS
+## expected: `::` or `{`
+> NAMESPACE BOOL EOF
+## sample: `namespace` `Bool` end of input
+## state 19
+## item: any_ident ::= BOOL .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = BOOL
+## expected: `::` or `{`
+> NAMESPACE LONG EOF
+## sample: `namespace` `Long` end of input
+## state 20
+## item: any_ident ::= LONG .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = LONG
+## expected: `::` or `{`
+> NAMESPACE STRING EOF
+## sample: `namespace` `String` end of input
+## state 21
+## item: any_ident ::= STRING .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = STRING
+## expected: `::` or `{`
+> NAMESPACE TYPE EOF
+## sample: `namespace` `type` end of input
+## state 22
+## item: any_ident ::= TYPE .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = TYPE
+## expected: `::` or `{`
+> NAMESPACE IN EOF
+## sample: `namespace` `in` end of input
+## state 23
+## item: any_ident ::= IN .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = IN
+## expected: `::` or `{`
+> NAMESPACE ENUM EOF
+## sample: `namespace` `enum` end of input
+## state 24
+## item: any_ident ::= ENUM .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = ENUM
+## expected: `::` or `{`
+> NAMESPACE IDENTIFIER EOF
+## sample: `namespace` identifier end of input
+## state 25
+## item: any_ident ::= IDENTIFIER .
+## stack: $2 = annotation_list, $1 = NAMESPACE, $0 = IDENTIFIER
+## expected: `::` or `{`
+> ACTION STRINGLIT EOF
+## sample: `action` string literal end of input
+## state 45
+## item: str ::= STRINGLIT .
+## stack: $2 = annotation_list, $1 = ACTION, $0 = STRINGLIT
+## expected: `in`, `appliesTo`, `attributes`, `,` or `;`
+> ENTITY NAMESPACE TAGS SET EOF
+## sample: `entity` `namespace` `tags` `Set` end of input
+## state 85
+## item: type ::= SET . LANGLE type RANGLE
+## item: any_ident ::= SET .
+## stack: $6 = annotation_list, $5 = ENTITY, $4 = idents, $3 = opt_member_of, $2 = opt_entity_body, $1 = TAGS, $0 = SET
+## expected: `;`, `::` or `<`
+unexpected $found; expected $expected
+$if SEMICOLON hint: a declaration ends with `;`
+$if RANGLE hint: a set type is written `Set<TYPE>`
+$if QUESTION hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional
+
+# The states at the end of a declaration, where `;` is expected. The state after the `>` of
+# a set type is also reached in the type of an attribute, where `;` is not expected.
+> ENTITY NAMESPACE IN LBRACKET RBRACKET EOF
+## sample: `entity` `namespace` `in` `[` `]` end of input
+## state 116
+## item: ent_types ::= LBRACKET path_comma_list RBRACKET .
+## stack: $6 = annotation_list, $5 = ENTITY, $4 = idents, $3 = IN, $2 = LBRACKET, $1 = path_comma_list, $0 = RBRACKET
+## expected: `tags`, `;`, `{` or `=`
+> ENTITY NAMESPACE LBRACE RBRACE EOF
+## sample: `entity` `namespace` `{` `}` end of input
+## state 133
+## item: opt_entity_body ::= opt_eq LBRACE opt_attr_decls RBRACE .
+## stack: $7 = annotation_list, $6 = ENTITY, $5 = idents, $4 = opt_member_of, $3 = opt_eq, $2 = LBRACE, $1 = opt_attr_decls, $0 = RBRACE
+## expected: `tags` or `;`
+> ENTITY NAMESPACE TAGS LBRACE RBRACE EOF
+## sample: `entity` `namespace` `tags` `{` `}` end of input
+## state 131
+## item: type ::= LBRACE opt_attr_decls RBRACE .
+## stack: $8 = annotation_list, $7 = ENTITY, $6 = idents, $5 = opt_member_of, $4 = opt_entity_body, $3 = TAGS, $2 = LBRACE, $1 = opt_attr_decls, $0 = RBRACE
+## expected: `;`
+> ENTITY NAMESPACE TAGS SET LANGLE NAMESPACE RANGLE EOF
+## sample: `entity` `namespace` `tags` `Set` `<` `namespace` `>` end of input
+## state 143
+## item: type ::= SET LANGLE type RANGLE .
+## stack: $9 = annotation_list, $8 = ENTITY, $7 = idents, $6 = opt_member_of, $5 = opt_entity_body, $4 = TAGS, $3 = SET, $2 = LANGLE, $1 = type, $0 = RANGLE
+## expected: `;`
+> ENTITY NAMESPACE ENUM LBRACKET STRINGLIT RBRACKET EOF
+## sample: `entity` `namespace` `enum` `[` string literal `]` end of input
+## state 114
+## item: entity ::= ENTITY idents ENUM LBRACKET eids RBRACKET . SEMICOLON
+## stack: $6 = annotation_list, $5 = ENTITY, $4 = idents, $3 = ENUM, $2 = LBRACKET, $1 = eids, $0 = RBRACKET
+## expected: `;`
+> ACTION NAMESPACE IN LBRACKET NAMESPACE RBRACKET EOF
+## sample: `action` `namespace` `in` `[` `namespace` `]` end of input
+## state 129
+## item: qual_name_or_qual_names ::= LBRACKET qual_names RBRACKET .
+## stack: $6 = annotation_list, $5 = ACTION, $4 = names, $3 = IN, $2 = LBRACKET, $1 = qual_names, $0 = RBRACKET
+## expected: `appliesTo`, `attributes` or `;`
+> ACTION NAMESPACE APPLIESTO LBRACE PRINCIPAL COLON NAMESPACE RBRACE EOF
+## sample: `action` `namespace` `appliesTo` `{` `principal` `:` `namespace` `}` end of input
+## state 138
+## item: opt_applies_to ::= APPLIESTO LBRACE app_decls RBRACE .
+## stack: $7 = annotation_list, $6 = ACTION, $5 = names, $4 = opt_parents, $3 = APPLIESTO, $2 = LBRACE, $1 = app_decls, $0 = RBRACE
+## expected: `attributes` or `;`
+> ACTION NAMESPACE ATTRIBUTES LBRACE RBRACE EOF
+## sample: `action` `namespace` `attributes` `{` `}` end of input
+## state 137
+## item: opt_action_attrs ::= ATTRIBUTES LBRACE RBRACE .
+## stack: $7 = annotation_list, $6 = ACTION, $5 = names, $4 = opt_parents, $3 = opt_applies_to, $2 = ATTRIBUTES, $1 = LBRACE, $0 = RBRACE
+## expected: `;`
+unexpected $found; expected $expected
+$if SEMICOLON hint: a declaration ends with `;`
+
+> NAMESPACE EOF
+## sample: `namespace` end of input
+## state 28
+## item: namespace_body ::= NAMESPACE . path LBRACE annotated_decl_list RBRACE
+## stack: $1 = annotation_list, $0 = NAMESPACE
+## expected: an identifier
+expected the name of the namespace after `namespace`; found $found
+
+> NAMESPACE NAMESPACE COLONCOLON EOF
+## sample: `namespace` `namespace` `::` end of input
+## state 53
+## item: path_tail ::= COLONCOLON . ident path_tail
+## stack: $3 = annotation_list, $2 = NAMESPACE, $1 = ident, $0 = COLONCOLON
+## expected: an identifier
+expected a name after `::`; found $found
+
+> ENTITY EOF
+## sample: `entity` end of input
+## state 34
+## item: entity ::= ENTITY . idents opt_member_of opt_entity_body opt_tags SEMICOLON
+## item: entity ::= ENTITY . idents ENUM LBRACKET eids RBRACKET SEMICOLON
+## stack: $1 = annotation_list, $0 = ENTITY
+## expected: an identifier
+expected the name of an entity type after `entity`; found $found
+
+> ACTION EOF
+## sample: `action` end of input
+## state 35
+## item: action ::= ACTION . names opt_parents opt_applies_to opt_action_attrs SEMICOLON
+## stack: $1 = annotation_list, $0 = ACTION
+## expected: an identifier or a string literal
+expected the name of an action after `action`, an identifier or a string literal; found $found
+
+> TYPE EOF
+## sample: `type` end of input
+## state 36
+## item: type_decl ::= TYPE . ident EQUALS type SEMICOLON
+## stack: $1 = annotation_list, $0 = TYPE
+## expected: an identifier
+expected the name of the type after `type`; found $found
+
+# Annotations.
+
+> AT EOF
+## sample: `@` end of input
+## state 3
+## item: annotation ::= AT . any_ident
+## item: annotation ::= AT . any_ident LPAREN str RPAREN
+## stack: $0 = AT
+## expected: an identifier
+expected the name of an annotation after `@`; found $found
+
+> AT NAMESPACE LPAREN EOF
+## sample: `@` `namespace` `(` end of input
+## state 38
+## item: annotation ::= AT any_ident LPAREN . str RPAREN
+## stack: $2 = AT, $1 = any_ident, $0 = LPAREN
+## expected: a string literal
+the value of the annotation `@$1` must be a string literal, as in `@$1("...")`; found $found
+
+# Entity type declarations.
+
+> ENTITY NAMESPACE COMMA EOF
+## sample: `entity` `namespace` `,` end of input
+## state 57
+## item: idents ::= ident COMMA . idents
+## stack: $3 = annotation_list, $2 = ENTITY, $1 = ident, $0 = COMMA
+## expected: an identifier
+expected the name of an entity type after `,`; found $found
+
+> ENTITY NAMESPACE IN EOF
+## sample: `entity` `namespace` `in` end of input
+## state 56
+## item: opt_member_of ::= IN . ent_types
+## stack: $3 = annotation_list, $2 = ENTITY, $1 = idents, $0 = IN
+## expected: an identifier or `[`
+expected a parent entity type, or a list `[ ... ]` of them, after `in`; found $found
+
+> ENTITY NAMESPACE IN LBRACKET EOF
+## sample: `entity` `namespace` `in` `[` end of input
+## state 73
+## item: ent_types ::= LBRACKET . path_comma_list RBRACKET
+## stack: $4 = annotation_list, $3 = ENTITY, $2 = idents, $1 = IN, $0 = LBRACKET
+## expected: an identifier or `]`
+> ENTITY NAMESPACE IN LBRACKET NAMESPACE COMMA EOF
+## sample: `entity` `namespace` `in` `[` `namespace` `,` end of input
+## state 118
+## item: path_comma_tail ::= COMMA .
+## item: path_comma_tail ::= COMMA . path path_comma_tail
+## stack: $6 = annotation_list, $5 = ENTITY, $4 = idents, $3 = IN, $2 = LBRACKET, $1 = path, $0 = COMMA
+## expected: an identifier or `]`
+expected a parent entity type or `]` after `$0`; found $found
+
+> ENTITY NAMESPACE EQUALS EOF
+## sample: `entity` `namespace` `=` end of input
+## state 69
+## item: opt_eq ::= EQUALS .
+## stack: $4 = annotation_list, $3 = ENTITY, $2 = idents, $1 = opt_member_of, $0 = EQUALS
+## expected: `{`
+expected the attributes `{ ... }` of the entity type after `=`; found $found
+
+> ENTITY NAMESPACE LBRACE EOF
+## sample: `entity` `namespace` `{` end of input
+## state 93
+## item: opt_entity_body ::= opt_eq LBRACE . opt_attr_decls RBRACE
+## stack: $5 = annotation_list, $4 = ENTITY, $3 = idents, $2 = opt_member_of, $1 = opt_eq, $0 = LBRACE
+## expected: an attribute declaration or `}`
+> ENTITY NAMESPACE TAGS LBRACE EOF
+## sample: `entity` `namespace` `tags` `{` end of input
+## state 86
+## item: type ::= LBRACE . opt_attr_decls RBRACE
+## stack: $6 = annotation_list, $5 = ENTITY, $4 = idents, $3 = opt_member_of, $2 = opt_entity_body, $1 = TAGS, $0 = LBRACE
+## expected: an attribute declaration or `}`
+> ACTION NAMESPACE APPLIESTO LBRACE CONTEXT COLON LBRACE EOF
+## sample: `action` `namespace` `appliesTo` `{` `context` `:` `{` end of input
+## state 149
+## item: app_decls ::= CONTEXT COLON LBRACE . opt_attr_decls RBRACE app_decls_tail
+## stack: $8 = annotation_list, $7 = ACTION, $6 = names, $5 = opt_parents, $4 = APPLIESTO, $3 = LBRACE, $2 = CONTEXT, $1 = COLON, $0 = LBRACE
+## expected: an attribute declaration or `}`
+> ENTITY NAMESPACE LBRACE NAMESPACE COLON NAMESPACE COMMA EOF
+## sample: `entity` `namespace` `{` `namespace` `:` `namespace` `,` end of input
+## state 159
+## item: attr_decls_tail ::= COMMA .
+## item: attr_decls_tail ::= COMMA . attr_decls
+## stack: $11 = annotation_list, $10 = ENTITY, $9 = idents, $8 = opt_member_of, $7 = opt_eq, $6 = LBRACE, $5 = annotation_list, $4 = name, $3 = opt_question, $2 = COLON, $1 = type, $0 = COMMA
+## expected: an attribute declaration or `}`
+expected an attribute declaration or `}` after `$0`; found $found
+
+> ENTITY NAMESPACE LBRACE NAMESPACE QUESTION EOF
+## sample: `entity` `namespace` `{` `namespace` `?` end of input
+## state 145
+## item: opt_question ::= QUESTION .
+## stack: $8 = annotation_list, $7 = ENTITY, $6 = idents, $5 = opt_member_of, $4 = opt_eq, $3 = LBRACE, $2 = annotation_list, $1 = name, $0 = QUESTION
+## expected: `:`
+expected `:` after `?`, as in `$1?: TYPE`; found $found
+
+> ENTITY NAMESPACE LBRACE NAMESPACE COLON EOF
+## sample: `entity` `namespace` `{` `namespace` `:` end of input
+## state 150
+## item: attr_decls ::= annotation_list name opt_question COLON . type attr_decls_tail
+## stack: $9 = annotation_list, $8 = ENTITY, $7 = idents, $6 = opt_member_of, $5 = opt_eq, $4 = LBRACE, $3 = annotation_list, $2 = name, $1 = opt_question, $0 = COLON
+## expected: a type
+expected the type of the attribute `$2` after `:`; found $found
+
+> ENTITY NAMESPACE TAGS EOF
+## sample: `entity` `namespace` `tags` end of input
+## state 92
+## item: opt_tags ::= TAGS . type
+## stack: $5 = annotation_list, $4 = ENTITY, $3 = idents, $2 = opt_member_of, $1 = opt_entity_body, $0 = TAGS
+## expected: a type
+expected the type of the tags after `tags`; found $found
+
+> ENTITY NAMESPACE ENUM EOF
+## sample: `entity` `namespace` `enum` end of input
+## state 55
+## item: entity ::= ENTITY idents ENUM . LBRACKET eids RBRACKET SEMICOLON
+## stack: $3 = annotation_list, $2 = ENTITY, $1 = idents, $0 = ENUM
+## expected: `[`
+expected `[` after `enum`, as in `enum ["a", "b"]`; found $found
+
+> ENTITY NAMESPACE ENUM LBRACKET EOF
+## sample: `entity` `namespace` `enum` `[` end of input
+## state 70
+## item: entity ::= ENTITY idents ENUM LBRACKET . eids RBRACKET SEMICOLON
+## stack: $4 = annotation_list, $3 = ENTITY, $2 = idents, $1 = ENUM, $0 = LBRACKET
+## expected: a string literal
+> ENTITY NAMESPACE ENUM LBRACKET STRINGLIT COMMA EOF
+## sample: `entity` `namespace` `enum` `[` string literal `,` end of input
+## state 115
+## item: eids ::= eid COMMA . eids
+## stack: $6 = annotation_list, $5 = ENTITY, $4 = idents, $3 = ENUM, $2 = LBRACKET, $1 = eid, $0 = COMMA
+## expected: a string literal
+the values of an enumerated entity type are string literals, as in `enum ["a", "b"]`; found $found
+
+# Types.
+
+> TYPE NAMESPACE EQUALS EOF
+## sample: `type` `namespace` `=` end of input
+## state 61
+## item: type_decl ::= TYPE ident EQUALS . type SEMICOLON
+## stack: $3 = annotation_list, $2 = TYPE, $1 = ident, $0 = EQUALS
+## expected: a type
+expected a type after `=`; found $found
+
+> ENTITY NAMESPACE TAGS SET LANGLE EOF
+## sample: `entity` `namespace` `tags` `Set` `<` end of input
+## state 107
+## item: type ::= SET LANGLE . type RANGLE
+## stack: $7 = annotation_list, $6 = ENTITY, $5 = idents, $4 = opt_member_of, $3 = opt_entity_body, $2 = TAGS, $1 = SET, $0 = LANGLE
+## expected: a type
+expected the element type of the set after `Set<`; found $found
+
+# Action declarations.
+
+> ACTION NAMESPACE COMMA EOF
+## sample: `action` `namespace` `,` end of input
+## state 60
+## item: names ::= name COMMA . names
+## stack: $3 = annotation_list, $2 = ACTION, $1 = name, $0 = COMMA
+## expected: an identifier or a string literal
+expected the name of an action after `,`; found $found
+
+> ACTION NAMESPACE IN EOF
+## sample: `action` `namespace` `in` end of input
+## state 59
+## item: opt_parents ::= IN . qual_name_or_qual_names
+## stack: $3 = annotation_list, $2 = ACTION, $1 = names, $0 = IN
+## expected: an identifier, a string literal or `[`
+expected a parent action, or a list `[ ... ]` of them, after `in`; found $found
+
+> ACTION NAMESPACE IN LBRACKET EOF
+## sample: `action` `namespace` `in` `[` end of input
+## state 81
+## item: qual_name_or_qual_names ::= LBRACKET . qual_names RBRACKET
+## stack: $4 = annotation_list, $3 = ACTION, $2 = names, $1 = IN, $0 = LBRACKET
+## expected: an identifier or a string literal
+> ACTION NAMESPACE IN LBRACKET NAMESPACE COMMA EOF
+## sample: `action` `namespace` `in` `[` `namespace` `,` end of input
+## state 128
+## item: qual_names ::= qual_name COMMA . qual_names
+## stack: $6 = annotation_list, $5 = ACTION, $4 = names, $3 = IN, $2 = LBRACKET, $1 = qual_name, $0 = COMMA
+## expected: an identifier or a string literal
+expected a parent action after `$0`; found $found
+
+> ACTION NAMESPACE IN NAMESPACE COLONCOLON EOF
+## sample: `action` `namespace` `in` `namespace` `::` end of input
+## state 103
+## item: qual_tail ::= COLONCOLON . str
+## item: qual_tail ::= COLONCOLON . ident qual_tail
+## stack: $5 = annotation_list, $4 = ACTION, $3 = names, $2 = IN, $1 = ident, $0 = COLONCOLON
+## expected: an identifier or a string literal
+expected the action id (a string literal) or a name after `::`; found $found
+
+> ACTION NAMESPACE APPLIESTO EOF
+## sample: `action` `namespace` `appliesTo` end of input
+## state 76
+## item: opt_applies_to ::= APPLIESTO . LBRACE app_decls RBRACE
+## stack: $4 = annotation_list, $3 = ACTION, $2 = names, $1 = opt_parents, $0 = APPLIESTO
+## expected: `{`
+expected `{` after `appliesTo`, as in `appliesTo { principal: User, resource: Photo }`; found $found
+
+> ACTION NAMESPACE APPLIESTO LBRACE EOF
+## sample: `action` `namespace` `appliesTo` `{` end of input
+## state 101
+## item: opt_applies_to ::= APPLIESTO LBRACE . app_decls RBRACE
+## stack: $5 = annotation_list, $4 = ACTION, $3 = names, $2 = opt_parents, $1 = APPLIESTO, $0 = LBRACE
+## expected: `principal`, `resource` or `context`
+> ACTION NAMESPACE APPLIESTO LBRACE PRINCIPAL COLON NAMESPACE COMMA EOF
+## sample: `action` `namespace` `appliesTo` `{` `principal` `:` `namespace` `,` end of input
+## state 152
+## item: app_decls_tail ::= COMMA .
+## item: app_decls_tail ::= COMMA . app_decls
+## stack: $9 = annotation_list, $8 = ACTION, $7 = names, $6 = opt_parents, $5 = APPLIESTO, $4 = LBRACE, $3 = principal_or_resource, $2 = COLON, $1 = ent_types, $0 = COMMA
+## expected: `principal`, `resource`, `context` or `}`
+expected $expected in `appliesTo { ... }`; found $found
+
+> ACTION NAMESPACE APPLIESTO LBRACE PRINCIPAL EOF
+## sample: `action` `namespace` `appliesTo` `{` `principal` end of input
+## state 124
+## item: principal_or_resource ::= PRINCIPAL .
+## stack: $6 = annotation_list, $5 = ACTION, $4 = names, $3 = opt_parents, $2 = APPLIESTO, $1 = LBRACE, $0 = PRINCIPAL
+## expected: `:`
+> ACTION NAMESPACE APPLIESTO LBRACE RESOURCE EOF
+## sample: `action` `namespace` `appliesTo` `{` `resource` end of input
+## state 125
+## item: principal_or_resource ::= RESOURCE .
+## stack: $6 = annotation_list, $5 = ACTION, $4 = names, $3 = opt_parents, $2 = APPLIESTO, $1 = LBRACE, $0 = RESOURCE
+## expected: `:`
+> ACTION NAMESPACE APPLIESTO LBRACE CONTEXT EOF
+## sample: `action` `namespace` `appliesTo` `{` `context` end of input
+## state 123
+## item: app_decls ::= CONTEXT . COLON path app_decls_tail
+## item: app_decls ::= CONTEXT . COLON LBRACE opt_attr_decls RBRACE app_decls_tail
+## stack: $6 = annotation_list, $5 = ACTION, $4 = names, $3 = opt_parents, $2 = APPLIESTO, $1 = LBRACE, $0 = CONTEXT
+## expected: `:`
+expected `:` after `$0`; found $found
+
+> ACTION NAMESPACE APPLIESTO LBRACE PRINCIPAL COLON EOF
+## sample: `action` `namespace` `appliesTo` `{` `principal` `:` end of input
+## state 139
+## item: app_decls ::= principal_or_resource COLON . ent_types app_decls_tail
+## stack: $7 = annotation_list, $6 = ACTION, $5 = names, $4 = opt_parents, $3 = APPLIESTO, $2 = LBRACE, $1 = principal_or_resource, $0 = COLON
+## expected: an identifier or `[`
+expected an entity type, or a list `[ ... ]` of them, after `$1:`; found $found
+
+> ACTION NAMESPACE APPLIESTO LBRACE CONTEXT COLON EOF
+## sample: `action` `namespace` `appliesTo` `{` `context` `:` end of input
+## state 140
+## item: app_decls ::= CONTEXT COLON . path app_decls_tail
+## item: app_decls ::= CONTEXT COLON . LBRACE opt_attr_decls RBRACE app_decls_tail
+## stack: $7 = annotation_list, $6 = ACTION, $5 = names, $4 = opt_parents, $3 = APPLIESTO, $2 = LBRACE, $1 = CONTEXT, $0 = COLON
+## expected: a type
+expected the type of the context after `context:`, a record type `{ ... }` or the name of one; found $found
+
+> ACTION NAMESPACE ATTRIBUTES EOF
+## sample: `action` `namespace` `attributes` end of input
+## state 100
+## item: opt_action_attrs ::= ATTRIBUTES . LBRACE RBRACE
+## stack: $5 = annotation_list, $4 = ACTION, $3 = names, $2 = opt_parents, $1 = opt_applies_to, $0 = ATTRIBUTES
+## expected: `{`
+expected `{` after `attributes`; found $found
+
+> ACTION NAMESPACE ATTRIBUTES LBRACE EOF
+## sample: `action` `namespace` `attributes` `{` end of input
+## state 120
+## item: opt_action_attrs ::= ATTRIBUTES LBRACE . RBRACE
+## stack: $6 = annotation_list, $5 = ACTION, $4 = names, $3 = opt_parents, $2 = opt_applies_to, $1 = ATTRIBUTES, $0 = LBRACE
+## expected: `}`
+expected `}` after `attributes {`; found $found
+
+# Lex errors. The key of a lex error is the character where the lexer stops, which is the
+# first character of the token that it cannot read.
+
+>> "view
+## lex error at the character '"'
+unterminated string literal
+hint: a string literal ends at the next `"` that is not escaped by `\`
+
+>> 'view'
+## lex error at the character '\''
+unexpected character '\''
+hint: a string literal is written between double quotes, as in `"view"`
+
+>> / comment
+## lex error at the character '/'
+unexpected character '/'
+hint: a comment starts with `//` and ends at the end of the line
+
+>> # comment
+## lex error at the character '#'
+unexpected character '#'
+hint: a comment starts with `//` and ends at the end of the line

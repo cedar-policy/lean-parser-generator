@@ -1,0 +1,4 @@
+instance User::"alice" {
+  age: 25
+  name: "alice"
+};
