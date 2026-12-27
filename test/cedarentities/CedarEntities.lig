@@ -5,6 +5,7 @@ open Entities
 %option module_prefix cedarentities
 %option roundtrip_lexer
 %option parseStr
+%option messages CedarEntities.messages
 %lexerheader {
 /-- Classify an identifier: reserved words map to their keyword token, everything
 else to `IDENTIFIER` carrying the proof it is not a keyword. -/
@@ -30,8 +31,7 @@ def stripStringQuotes (value : String) : String :=
 }
 %tokentype Tok
 %token NAMESPACE INSTANCE IN TAGS TRUE FALSE
-%token LBRACE RBRACE SEMICOLON COLON LBRACKET RBRACKET LPAREN RPAREN COLONCOLON
-%token COMMA EQUALS MINUS
+%token LBRACE RBRACE SEMICOLON COLON LBRACKET RBRACKET LPAREN RPAREN COLONCOLON COMMA EQUALS MINUS
 %token <{s : String // s ∉ keywords}> IDENTIFIER
 %token <Nat> NUMBER
 %token <String> STRINGLIT

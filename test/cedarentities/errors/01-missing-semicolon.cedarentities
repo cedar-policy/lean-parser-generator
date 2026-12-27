@@ -1,0 +1,2 @@
+instance User::"alice" in UserGroup::"admins"
+instance User::"bob";

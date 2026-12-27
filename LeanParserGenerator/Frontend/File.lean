@@ -234,6 +234,11 @@ structure Options where
       default) the modules are top-level: the parser imports the bare `FooLexer` and
       the emitted module names carry no prefix. -/
   modulePrefix : String := ""
+  /-- The messages file, relative to the directory of the `.lig`. Set by
+      `%option messages cedar.messages`. The generator compiles its syntax-error messages,
+      display names and expected-list groups into the generated parsers
+      (docs/ERROR_MESSAGES.md). -/
+  messages : Option String := none
   deriving Repr, Inhabited, BEq
 
 /-- What follows `%option <name>` in a `.lig`. -/
@@ -284,7 +289,11 @@ def optionSpecs : List OptionSpec := [
   { name := "gen_rust", value := .path,
     valueDescription := "a file path",
     example_ := "gen_rust rust/src/generated.rs",
-    set := fun o v => { o with genRust := some v } }
+    set := fun o v => { o with genRust := some v } },
+  { name := "messages", value := .path,
+    valueDescription := "a file path",
+    example_ := "messages cedar.messages",
+    set := fun o v => { o with messages := some v } }
 ]
 
 /-- The `%option` names the frontend accepts. -/

@@ -1747,7 +1747,90 @@ theorem parseStr_total (input : String) (k : Nat) :
     · left; rw [h]
     · right; rw [h]
 
-/-- The readable name of a terminal index (EOF is "end of input"). -/
+/-- The data that renders the syntax and lex errors of this grammar: the display name
+    of each terminal, the message templates keyed by the state after the last shift,
+    the groups of the expected list, and the messages of lex errors keyed by the
+    offending character. -/
+def errorFormat : Runtime.Exec.ErrorFormat where
+  display := #[
+    "`namespace`",
+    "`instance`",
+    "`in`",
+    "`tags`",
+    "`true`",
+    "`false`",
+    "`{`",
+    "`}`",
+    "`;`",
+    "`:`",
+    "`[`",
+    "`]`",
+    "`(`",
+    "`)`",
+    "`::`",
+    "`,`",
+    "`=`",
+    "`-`",
+    "identifier",
+    "integer",
+    "string literal",
+    "end of input",
+    "end of input"]
+  messages := #[
+    (0, "$if 22 expected a declaration, which starts with `instance` or `namespace`, or the end of input; found $found\n$if 7 expected `instance` or `}` in the body of the namespace; found $found"),
+    (39, "$if 22 expected a declaration, which starts with `instance` or `namespace`, or the end of input; found $found\n$if 7 expected `instance` or `}` in the body of the namespace; found $found"),
+    (30, "$if 22 expected a declaration, which starts with `instance` or `namespace`, or the end of input; found $found\n$if 7 expected `instance` or `}` in the body of the namespace; found $found"),
+    (5, "expected the name of the namespace after `namespace`; found $found"),
+    (10, "unexpected $found after the namespace name; expected $expected"),
+    (21, "unexpected $found after the namespace name; expected $expected"),
+    (15, "expected a name after `::` in the namespace name; found $found"),
+    (13, "expected `instance` or `}` in the body of the namespace; found $found"),
+    (6, "expected an entity reference after `instance`, as in `instance User::\"alice\"`; found $found"),
+    (28, "unexpected $found; expected $expected\n$if 8 hint: an instance ends with `;`\n$if 11 hint: the list of parents ends with `]`"),
+    (45, "unexpected $found; expected $expected\n$if 8 hint: an instance ends with `;`\n$if 11 hint: the list of parents ends with `]`"),
+    (49, "unexpected $found; expected $expected\n$if 8 hint: an instance ends with `;`\n$if 11 hint: the list of parents ends with `]`"),
+    (52, "unexpected $found; expected $expected\n$if 8 hint: an instance ends with `;`\n$if 11 hint: the list of parents ends with `]`"),
+    (17, "expected a parent entity reference, or a list `[ ... ]` of them, after `in`; found $found"),
+    (27, "expected a parent entity reference or `]` after `[`; found $found"),
+    (47, "expected another parent entity reference or `]` after `,`; found $found"),
+    (24, "expected a record `{ ... }` after `=`; found $found"),
+    (34, "expected a record `{ ... }` of tags after `tags`; found $found"),
+    (12, "expected `::` and the entity id after the entity type `$0`, as in `$0::\"id\"`; found $found"),
+    (29, "expected `::` after `$0`; found $found\nhint: an entity id is a string literal: if `$0` is the id, write it `\"$0\"`"),
+    (19, "expected the entity id (a string literal) or a name after `::`; found $found"),
+    (70, "expected the entity id (a string literal) or a name after `::`; found $found"),
+    (35, "expected an attribute name or `}` after `{`; found $found"),
+    (40, "expected an attribute name or `}` after `{`; found $found"),
+    (60, "expected an attribute name or `}` after `{`; found $found"),
+    (64, "expected another attribute or `}` after `,`; found $found"),
+    (43, "expected `:` after the attribute name `$0`; found $found"),
+    (44, "expected `:` after the attribute name `$0`; found $found"),
+    (50, "expected the value of the attribute `$1` after `:`; found $found"),
+    (80, "expected the value of the attribute `$1` after `:`; found $found"),
+    (54, "unexpected $found after a value; expected $expected"),
+    (55, "unexpected $found after a value; expected $expected"),
+    (57, "unexpected $found after a value; expected $expected"),
+    (58, "unexpected $found after a value; expected $expected"),
+    (65, "unexpected $found after a value; expected $expected"),
+    (73, "unexpected $found after a value; expected $expected"),
+    (76, "unexpected $found after a value; expected $expected"),
+    (77, "unexpected $found after a value; expected $expected"),
+    (83, "unexpected $found after a value; expected $expected"),
+    (56, "expected an integer after `-`; found $found"),
+    (59, "expected $expected after `[`; found $found"),
+    (75, "expected $expected after `,`; found $found"),
+    (71, "expected $expected after `(`; found $found"),
+    (61, "unexpected $found after `$0`; expected $expected\nhint: a value that starts with a name is an entity reference, as in `User::\"alice\"`, or a call of an extension function, as in `ip(\"10.0.0.1\")`"),
+    (78, "unexpected $found after `$0`; expected $expected\nhint: a value that starts with a name is an entity reference, as in `User::\"alice\"`, or a call of an extension function, as in `ip(\"10.0.0.1\")`")]
+  groups := #[
+    ("a value", #[4, 5, 6, 10, 17, 18, 19, 20])]
+  lexMessages := #[
+    (some (Char.ofNat 34), "unterminated string literal\nhint: a string literal ends at the next `\"` that is not escaped by `\\`"),
+    (some (Char.ofNat 39), "unexpected character '\\''\nhint: a string literal is written between double quotes, as in `\"alice\"`"),
+    (some (Char.ofNat 47), "unexpected character '/'\nhint: a comment starts with `//` and ends at the end of the line"),
+    (some (Char.ofNat 35), "unexpected character '#'\nhint: a comment starts with `//` and ends at the end of the line")]
+
+/-- The declared name of a terminal index (EOF is "end of input"). -/
 def terminalName : Nat → String
   | 0 => "NAMESPACE"
   | 1 => "INSTANCE"
@@ -1775,23 +1858,26 @@ def terminalName : Nat → String
   | n => s!"terminal {n}"
 
 /-- Diagnose a parse: the start symbol's value, or on rejection the offending token
-    index and the expected terminals. -/
+    index and span, the expected terminals and the stack after the last shift. -/
 def diagnose (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) :
     Runtime.Exec.Diagnostic Entities :=
-  (Runtime.Exec.diagnose table 23 (input.map decode) logNSteps).mapOk (fun | (_, .v0 r) => some r | _ => none)
+  (Runtime.Exec.diagnose table 23 (input.map decode) logNSteps
+    (fun ((sp, _), _) => some sp)).mapOk (fun | (_, .v0 r) => some r | _ => none)
 
-/-- Diagnose, also recovering the offending token's source span for line:col. -/
+/-- Diagnose, also returning the offending token's source span for line:col. -/
 def diagnoseSpanned (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) :
     Runtime.Exec.Diagnostic Entities × Option Runtime.Span :=
   let (d, sp) := Runtime.Exec.diagnoseSpanned table 23 (fun ((sp, _), _) => some sp) (input.map decode) logNSteps
   (d.mapOk (fun | (_, .v0 r) => some r | _ => none), sp)
 
 /-- A human-readable syntax-error message, or `none` when the input parses.
-    Pass `source` to render `line:col`; `messages` overrides per-state text. -/
+    Pass `source` to render `line:col`; `messages` gives the template for the state
+    after the last shift. -/
 def errorMessage (input : List (Runtime.Positioned Tok)) (source : String := "")
-    (messages : Nat → Option String := fun _ => none) (logNSteps : Nat := 20) : Option String :=
-  match diagnoseSpanned input logNSteps with
-  | (.error e, span) => some (e.formatWithSource span source terminalName messages)
+    (messages : Nat → Option String := errorFormat.message) (logNSteps : Nat := 20) :
+    Option String :=
+  match diagnose input logNSteps with
+  | .error e => some (e.render errorFormat source messages)
   | _ => none
 
 /-- Lex `input` with the generated lexer, then diagnose the tokens. A lex error is the
@@ -1799,6 +1885,17 @@ def errorMessage (input : List (Runtime.Positioned Tok)) (source : String := "")
 def diagnoseStr (input : String) (logNSteps : Nat := 20) :
     Except Lexer.LexError (Runtime.Exec.Diagnostic Entities) :=
   (CedarEntitiesLexer.tokenize input).map (diagnose · logNSteps)
+
+/-- Returns the error message of `input`, or `none` when it parses: the lex error
+    rendered by `LexError.format`, or the syntax error rendered by `errorMessage` with
+    the source. A run out of fuel and an internal error give a fixed text. -/
+def errorMessageStr (input : String) (logNSteps : Nat := 20) : Option String :=
+  match diagnoseStr input logNSteps with
+  | .error le => some (le.format input errorFormat.lexMessage)
+  | .ok (.ok _) => none
+  | .ok (.error e) => some (e.render errorFormat input)
+  | .ok .timeout => some "syntax error: the parser ran out of fuel"
+  | .ok (.internal m) => some s!"internal parser error: {m}"
 
 end CedarEntitiesParser
 

@@ -4,6 +4,46 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 1.0, minor
 versions may change the CLI, the `.lig` syntax, and the generated module API.
 
+## [Unreleased]
+
+### Added
+
+- Messages files for syntax and lex errors (`docs/ERROR_MESSAGES.md`). `%option messages
+  <path>` names the file. An entry is example sentences, written in terminal names, and a
+  message; the generator computes the key of each sentence (the state right after the last
+  shift), so a grammar edit cannot attach a message to the wrong state. The file also sets
+  display names (`%name`) and groups of expected terminals (`%group N label`,
+  `%group { S1 S2 … } label`). Messages may use `$0`, `$1`, … (the text of the stack cells),
+  `$found`, `$expected` and conditional lines `$if TERMINAL text`. Lex entries (`>> TEXT`)
+  give messages for lex errors, keyed by the character at the error. The generator reports
+  errors and warnings on the file.
+- `leanparsergenerator --update-errors <input.lig>`, which prints the messages file with its
+  generated comments recomputed and template entries for the states without a message.
+- In generated Lean parsers: `errorFormat` and, with a `%lexer` block, `errorMessageStr`,
+  which renders the lex or syntax error of a string. In the runtime: `ErrorFormat`,
+  `ParseError.render`, and the `ParseError` fields `shiftState`, `span` and `stack`.
+- In generated Rust files: `diagnose_from`, `diagnose`, `render_error`, `error_message`,
+  `terminal_display`, `message_template` and, with a `%lexer` block, `format_lex_error` and
+  `error_message_str`, with the texts of the Lean parser. `ParseError` and the parse
+  functions are unchanged; `diagnose_from` reads a fresh token source, so a streaming caller
+  keeps no tokens.
+- Messages files and bad inputs with their messages for the Cedar policy, schema and
+  entities examples (`test/*/errors`), checked by `lake exe cedar-error-demo`,
+  `cedarschema-error-demo` and `cedarentities-error-demo`.
+
+### Changed
+
+- The default text of a syntax error is `LOC: syntax error: unexpected FOUND; expected
+  LIST`, with display names derived from the lexer's string literals (`` `+` `` for
+  `PLUS`), the source text of the offending token, and no `(in parser state N)`.
+- Custom messages are keyed by the state right after the last shift, not by the rejecting
+  state, and are templates; the `messages` argument of `errorMessage` defaults to the
+  compiled messages file.
+- `--list-errors` prints a messages file with one checked example sentence per key.
+- `diagnose_run_agrees` is stated for every `spanOf`; the previous statement is its
+  instance at the default.
+- A lex error escapes its character as in a character literal: `unexpected character '\''`.
+
 ## [0.1.1] - 2026-12-23
 
 ### Fixed

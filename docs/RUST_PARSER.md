@@ -58,6 +58,19 @@ about. With Rust actions in the `.lig` (next section) the generated file also ha
 `parse_values`, which is the same LR loop (a separate copy generated from its own template,
 checked against `parse` by a test) and computes the user's values.
 
+Syntax-error messages. The parse loop records nothing for error messages, so a successful
+parse runs the same code with or without a messages file. After a `ParseError`,
+`diagnose_from` (over a fresh token source) or `diagnose` (over a token slice) replays a
+states-only parse of the consumed tokens to the stack right after the last shift,
+the counterpart of the Lean `Runtime.Exec.stackAfterShifts`, and computes the expected
+terminals from that stack as `Runtime.Exec.canShiftAfter` does: a terminal is expected when
+the parser, simulated on states only, shifts or accepts it after the reductions it
+triggers. The reduced cells get the spans of `Runtime.Span.fold`. `render_error` and the
+template expander are ports of `ParseError.render` and `ParseError.expandTemplate`; the
+tables `DISPLAY`, `MESSAGES` and `GROUPS`, and `LEX_MESSAGES` when the messages file has
+lex entries, hold the same data as the Lean `errorFormat`.
+[`ERROR_MESSAGES.md`](ERROR_MESSAGES.md) describes the messages and the API.
+
 ## Rust actions
 
 The semantic actions of a `.lig` are Lean terms. The Rust backend does not translate them.
@@ -176,6 +189,10 @@ Differences from the Lean lexer that remain:
   strings.
 - `src/main.rs`: benchmark, same corpus and unit as `CedarBench.lean` (one file per
   "policy").
+- `src/bin/error_demo.rs` and `render_error_demo` in `src/lib.rs`: the syntax-error
+  messages for the policies of `test/cedar/errors`, in the format of the Lean
+  `cedar-error-demo`; `tests/error_messages.rs` compares them with
+  `test/cedar/errors/messages.expected`.
 
 ## Measurements
 

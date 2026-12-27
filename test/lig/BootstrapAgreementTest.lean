@@ -93,6 +93,9 @@ def edgeCases : List (String × String) := [
   ("parseStr option with a lexer",
     "%header {\n}\n%tokentype Tok\n%token A\n%token EOF\n%eof EOF\n%option parseStr\n" ++
     "%lexer {\n  | \"a\" => { Tok.A }\n  | ' '+ => skip\n  eof => { Tok.EOF }\n}\n" ++
+    "%start s\n%%\ns :: Nat\n  | A { 0 }\n"),
+  ("messages option with a path",
+    "%header {\n}\n%tokentype Tok\n%token A\n%token EOF\n%eof EOF\n%option messages errors/g.messages\n" ++
     "%start s\n%%\ns :: Nat\n  | A { 0 }\n") ]
 
 def main : IO UInt32 := do

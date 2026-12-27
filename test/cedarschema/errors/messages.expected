@@ -1,0 +1,48 @@
+== 01-missing-semicolon.cedarschema ==
+2:1: syntax error: unexpected `entity`; expected `tags`, `;`, `{` or `=`
+hint: a declaration ends with `;`
+== 02-missing-semicolon-after-attributes.cedarschema ==
+4:1: syntax error: unexpected `entity`; expected `tags` or `;`
+hint: a declaration ends with `;`
+== 03-missing-comma-between-attributes.cedarschema ==
+3:3: syntax error: unexpected identifier `age`; expected `,`, `::` or `}`
+== 04-missing-closing-brace.cedarschema ==
+4:1: syntax error: expected an attribute declaration or `}` after `,`; found `;`
+== 05-set-missing-closing-angle.cedarschema ==
+2:21: syntax error: unexpected `,`; expected `::` or `>`
+hint: a set type is written `Set<TYPE>`
+== 06-missing-attribute-type.cedarschema ==
+2:9: syntax error: expected the type of the attribute `name` after `:`; found `,`
+== 07-equals-instead-of-colon.cedarschema ==
+2:8: syntax error: unexpected `=`; expected `:` or `?`
+hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional
+== 08-namespace-without-name.cedarschema ==
+1:11: syntax error: expected the name of the namespace after `namespace`; found `{`
+== 09-namespace-missing-brace.cedarschema ==
+2:1: syntax error: unexpected `entity`; expected `::` or `{`
+== 10-declaration-keyword-misspelled.cedarschema ==
+1:1: syntax error: unexpected identifier `entities`; expected a declaration, `namespace` or end of input
+hint: a declaration starts with `entity`, `action` or `type`, possibly after annotations such as `@doc("...")`
+== 11-enum-of-identifiers.cedarschema ==
+1:20: syntax error: the values of an enumerated entity type are string literals, as in `enum ["a", "b"]`; found identifier `Red`
+== 12-applies-to-wrong-key.cedarschema ==
+2:3: syntax error: expected `principal`, `resource` or `context` in `appliesTo { ... }`; found identifier `user`
+== 13-applies-to-missing-colon.cedarschema ==
+2:13: syntax error: expected `:` after `principal`; found `[`
+== 14-action-missing-semicolon.cedarschema ==
+2:1: syntax error: unexpected `action`; expected `attributes` or `;`
+hint: a declaration ends with `;`
+== 15-type-missing-equals.cedarschema ==
+1:11: syntax error: unexpected `String`; expected `=`
+== 16-annotation-value-not-a-string.cedarschema ==
+1:6: syntax error: the value of the annotation `@doc` must be a string literal, as in `@doc("...")`; found integer `42`
+== 17-trailing-comma-in-entity-names.cedarschema ==
+1:14: syntax error: expected the name of an entity type after `,`; found `;`
+== 18-unterminated-string.cedarschema ==
+1:8: lex error: unterminated string literal
+hint: a string literal ends at the next `"` that is not escaped by `\`
+== 19-hash-comment.cedarschema ==
+1:1: lex error: unexpected character '#'
+hint: a comment starts with `//` and ends at the end of the line
+== 20-context-entity-list.cedarschema ==
+3:12: syntax error: expected the type of the context after `context:`, a record type `{ ... }` or the name of one; found `[`

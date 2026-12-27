@@ -6,6 +6,7 @@ open CedarSchema
 %option roundtrip_lexer
 %option roundtrip_parser unparseSchema
 %option roundtrip_format renderTok
+%option messages CedarSchema.messages
 %lexerheader {
 /-- Classify an identifier exactly as `grammar.lalrpop`'s `match {}` block. -/
 def keywordOrIdentifier (value : String) : Tok :=
@@ -33,8 +34,7 @@ def stripStringQuotes (value : String) : String :=
   ((value.drop 1).dropEnd 1).toString
 }
 %tokentype Tok
-%token NAMESPACE ENTITY IN TYPE SET APPLIESTO
-%token PRINCIPAL ACTION RESOURCE CONTEXT
+%token NAMESPACE ENTITY IN TYPE SET APPLIESTO PRINCIPAL ACTION RESOURCE CONTEXT
 %token ATTRIBUTES TAGS LONG STRING BOOL ENUM
 %token <String> IDENTIFIER
 %token <Nat> NUMBER

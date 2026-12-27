@@ -9,6 +9,7 @@ open Cedar
 %option roundtrip_parser unparsePolicies
 %option roundtrip_format renderTok
 %option parseStr
+%option messages cedar.messages
 %lexerheader {
 /-- Classify an identifier exactly as `grammar.lalrpop`'s lexical match block. -/
 def keywordOrIdentifier (value : String) : Tok :=
@@ -43,8 +44,7 @@ def stripStringQuotes (value : String) : String :=
   ((value.drop 1).dropEnd 1).toString
 }
 %tokentype Tok
-%token TRUE FALSE IF
-%token PERMIT FORBID WHEN UNLESS IN HAS LIKE IS THEN ELSE
+%token TRUE FALSE IF PERMIT FORBID WHEN UNLESS IN HAS LIKE IS THEN ELSE
 %token PRINCIPAL ACTION RESOURCE CONTEXT
 %token PRINCIPAL_SLOT RESOURCE_SLOT
 %token <String> OTHER_SLOT

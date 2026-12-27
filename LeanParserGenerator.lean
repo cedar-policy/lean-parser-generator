@@ -34,6 +34,7 @@ public import LeanParserGenerator.Emit.CodegenRust
 public import LeanParserGenerator.Emit.CodegenLexerRoundtrip
 public import LeanParserGenerator.Emit.CodegenParserRoundtrip
 public import LeanParserGenerator.Emit.ErrorList
+public import LeanParserGenerator.Emit.MessagesFile
 public import LeanParserGenerator.Frontend.File
 public import LeanParserGenerator.Frontend.Diagnostics
 public import LeanParserGenerator.Frontend.LigLexer

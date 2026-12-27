@@ -51,6 +51,13 @@ jobs:
         run: lake exe cli-test
       - name: Cedar entities corpus test
         run: lake exe cedarentities-corpus-test
+      # The syntax-error messages of the Cedar policy, schema and entities examples must be
+      # those recorded in their messages.expected files.
+      - name: Cedar error messages
+        run: |
+          lake exe cedar-error-demo --check test/cedar/errors/messages.expected test/cedar/errors
+          lake exe cedarschema-error-demo --check test/cedarschema/errors/messages.expected test/cedarschema/errors
+          lake exe cedarentities-error-demo --check test/cedarentities/errors/messages.expected test/cedarentities/errors
       # The Rust backend: the Cedar crate (lexer, trace parser, and the Rust actions of
       # cedar.lig) and the rustactions fixture must compile, and the fixture must parse its samples.
       - name: Build the Cedar Rust crate

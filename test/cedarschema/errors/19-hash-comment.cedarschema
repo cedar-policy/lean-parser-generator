@@ -1,0 +1,2 @@
+# the users of the application
+entity User;

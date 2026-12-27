@@ -106,6 +106,20 @@ From the parser:
 - With a `%lexer` block: `fn parse_str<N: NodeSink>(src: &str, stack: &mut Vec<Entry>, nodes:
   &mut N) -> Result<(), StreamError<LexError>>`.
 
+For syntax-error messages (see "Syntax-error messages" below):
+
+- `fn terminal_display(t: u16) -> &'static str` and `fn message_template(state: usize) ->
+  Option<&'static str>`, over the static arrays `DISPLAY`, `MESSAGES` and `GROUPS`.
+- `struct Cell { state: u16, start: u32, end: u32 }` and `struct Diagnosis { token, state,
+  shift_state, term, start, end, expected: Vec<u16>, stack: Vec<Cell> }`.
+- `fn diagnose_from<T: Terminal, S: TokenSource<T>>(source: &mut S, err: &ParseError) ->
+  Result<Diagnosis, S::Error>` and
+  `fn diagnose<T: Terminal>(tokens: &[Spanned<T>], err: &ParseError) -> Diagnosis`,
+  `fn render_error(src: &str, d: &Diagnosis) -> String` and `fn error_message<T: Terminal>(src:
+  &str, tokens: &[Spanned<T>], err: &ParseError) -> String`.
+- With a `%lexer` block: `fn format_lex_error(src: &str, e: &LexError) -> String` and
+  `fn error_message_str(src: &str) -> Option<String>`.
+
 `tokenize`, `parse` and `parse_values` are wrappers over `Lexer`, `parse_from` and
 `parse_values_from`, and return what they returned before those were added.
 
@@ -302,8 +316,32 @@ are the expansions of `list(policy)`.
   a reduction with no goto that is not the augmented production). The tables come from
   a Pager construction that the Lean side validates, so this is not expected.
 
-`term_name(term)` gives the lookahead's name. The set of terminals the state would have
-accepted is not exposed; the Lean parser's `diagnose` computes it.
+`term_name(term)` gives the lookahead's declared name.
+
+### Syntax-error messages
+
+`error_message_str(src)` returns `None` when `src` lexes and parses, and otherwise the
+message of the Lean `errorMessageStr` for the same string. After a parse error, `diagnose`
+(over a token slice) and `diagnose_from` (over a fresh `TokenSource`) run the parser again,
+keeping only states and spans, up to the offending token, and return a `Diagnosis` that
+`render_error` renders; a successful parse does no extra work. A caller of `parse_str`
+keeps no tokens:
+
+```rust
+match parse_str(src, &mut stack, &mut nodes) {
+    Ok(()) => {}
+    Err(StreamError::Lex(e)) => eprintln!("{}", format_lex_error(src, &e)),
+    Err(StreamError::Parse(err)) => {
+        // A new lexer over `src` delivers the same tokens up to the offending one.
+        let d = diagnose_from(&mut Lexer::new(src), &err).expect("src lexes up to the error");
+        eprintln!("{}", render_error(src, &d));
+    }
+}
+```
+
+A token source that cannot be read twice has to be recorded by the caller. The messages
+file, the texts and the two differences from Lean are described in
+[`ERROR_MESSAGES.md`](ERROR_MESSAGES.md).
 
 ## Rust actions
 

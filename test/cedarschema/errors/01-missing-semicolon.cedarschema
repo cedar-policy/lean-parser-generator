@@ -1,0 +1,2 @@
+entity User in [Group]
+entity Group;

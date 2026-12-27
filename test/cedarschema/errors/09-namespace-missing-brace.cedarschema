@@ -1,0 +1,2 @@
+namespace PhotoApp
+entity User;

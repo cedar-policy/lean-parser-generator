@@ -163,7 +163,8 @@ def main : IO UInt32 := do
   usageErr "a flag without its value" ["a.lig", "--out-dir"] "`--out-dir` needs a value"
   usageErr "-v without --rust-report" ["-v", "a.lig"] "`-v` is only meaningful with `--rust-report`"
   usageErr "--print-grammar with --rust-report" ["--print-grammar", "bnf", "--rust-report", "a.lig"] "`--print-grammar` and `--rust-report` cannot be combined"
-  usageErr "--list-errors with --print-grammar" ["--list-errors", "--print-grammar", "bnf", "a.lig"] "only one of `--print-grammar`, `--list-errors` and `--rust-report` can be given"
+  usageErr "--list-errors with --print-grammar" ["--list-errors", "--print-grammar", "bnf", "a.lig"] "only one of `--print-grammar`, `--list-errors`, `--update-errors` and `--rust-report` can be given"
+  usageErr "--list-errors with --update-errors" ["--list-errors", "--update-errors", "a.lig"] "only one of `--print-grammar`, `--list-errors`, `--update-errors` and `--rust-report` can be given"
 
   -- Input errors: exit 1 and no uncaught exception.
   let d ← fresh [("sub/x", "")]
@@ -278,10 +279,52 @@ def main : IO UInt32 := do
   let r ← run d ["--print-grammar", "markdown", "expr.lig"]
   check "--print-grammar markdown" (r.code == 0 && r.out.length > 0 && !(← has d "ExprParser.lean")) r.err
   let r ← run d ["--list-errors", "expr.lig"]
-  check "--list-errors prints the error states and writes nothing"
-    (r.code == 0 && contains r.out "## State " && contains r.out "## expected one of:" &&
-      contains r.out "can be shorter" &&
+  check "--list-errors prints a messages file with sentences and writes nothing"
+    (r.code == 0 && contains r.out "\n> NUM PLUS EOF\n" && contains r.out "\n## state " &&
+      contains r.out "## expected: NUM" &&
       contains r.out "<YOUR SYNTAX ERROR MESSAGE HERE>" && !(← has d "ExprParser.lean")) r.err
+
+  -- The messages file of `%option messages`, relative to the .lig.
+  let withMessages (path : String) : String := s!"%option messages {path}\n" ++ lexerGrammar
+  let messagesFile := "%name NUM number\n\n> NUM PLUS EOF\na number must follow `+`\n"
+  let d ← fresh [("sub/expr.lig", withMessages "missing.messages")]
+  let r ← run d ["sub/expr.lig"]
+  check "%option messages naming a missing file fails"
+    (r.code == 1 && contains r.err "error: cannot read `sub/missing.messages`" && !(← has d "sub/ExprParser.lean")) r.err
+  let d ← fresh [("sub/expr.lig", withMessages "m.messages"), ("sub/m.messages", "> NUM\naccepted\n")]
+  let r ← run d ["sub/expr.lig"]
+  check "a sentence that the parser accepts fails with file:line"
+    (r.code == 1 && contains r.err "error: sub/m.messages:1: the parser accepts this sentence" &&
+      !(← has d "sub/ExprParser.lean")) r.err
+  let d ← fresh [("sub/expr.lig", withMessages "m.messages"), ("sub/m.messages", "> NUM PLUS\n")]
+  let r ← run d ["sub/expr.lig"]
+  check "a line of the messages file that does not parse fails with file:line"
+    (r.code == 1 && contains r.err "error: sub/m.messages:1: the entry has no message") r.err
+  let d ← fresh [("sub/expr.lig", withMessages "m.messages"), ("sub/m.messages", messagesFile)]
+  let r ← run d ["sub/expr.lig"]
+  check "a valid messages file generates" (r.code == 0 && r.err.isEmpty) r.err
+  let p ← IO.FS.readFile (d / "sub/ExprParser.lean")
+  check "the message and the display name are in the generated parser"
+    (contains p "\"a number must follow `+`\"" && contains p "\"number\"") p
+  let d ← fresh [("expr.lig", withMessages "m.messages"), ("m.messages", "> NUM PLUS EOF\n## state 42\nm\n")]
+  let r ← run d ["expr.lig"]
+  check "a stale `## state` comment is a warning"
+    (r.code == 0 && contains r.err "warning: m.messages:2: the comment `## state 42` is out of date") r.err
+  let d ← fresh [("expr.lig", withMessages "m.messages"), ("m.messages", messagesFile)]
+  let r ← run d ["--list-errors", "expr.lig"]
+  check "--list-errors uses the %name of the messages file" (r.code == 0 && contains r.out "## sample: number `+` end of input") r.err
+  let r ← run d ["--update-errors", "expr.lig"]
+  check "--update-errors keeps the messages and appends template entries"
+    (r.code == 0 && contains r.out "%name NUM number\n" &&
+      contains r.out "> NUM PLUS EOF\n## sample: number `+` end of input\n" &&
+      contains r.out "a number must follow `+`\n" &&
+      contains r.out "<YOUR SYNTAX ERROR MESSAGE HERE>" &&
+      contains r.err "1 entry(ies) kept" && !contains r.err "0 template entry(ies) appended") r.err
+  check "--update-errors writes no file" ((← IO.FS.readFile (d / "m.messages")) == messagesFile && !(← has d "ExprParser.lean"))
+  let d ← fresh [("expr.lig", lexerGrammar)]
+  let r ← run d ["--update-errors", "expr.lig"]
+  check "--update-errors without %option messages fails"
+    (r.code == 1 && contains r.err "`--update-errors` needs a messages file") r.err
 
   -- A `.lig` file name has to give valid module names.
   for bad in ["my-grammar.lig", "two words.lig", "1calc.lig", "calc.v2.lig", ".lig", "ünï.lig"] do
@@ -514,10 +557,12 @@ def main : IO UInt32 := do
   let r ← run d ["--print-grammar", "bnf", "expr.lig"]
   check "a comment after a rule type is dropped"
     (r.code == 0 && contains r.out "expr : Nat\n" && !contains r.out "the sum") r.out
-  -- `--list-errors` does not list the `%eof` token next to "end of input".
+  -- The expected lists of `--list-errors` do not list the `%eof` token next to "end of input".
   let d ← fresh [("expr.lig", lexerGrammar)]
   let r ← run d ["--list-errors", "expr.lig"]
-  check "--list-errors does not list the %eof token" (r.code == 0 && !contains r.out "EOF") r.out
+  check "--list-errors does not list the %eof token as expected"
+    (r.code == 0 && contains r.out "## expected: `+` or end of input\n" &&
+      !(r.out.splitOn "\n").any (fun l => l.startsWith "## expected" && contains l "EOF")) r.out
 
   -- A `}` or `{` inside a string, a character literal or a comment does not end an action.
   let braceSrc := (withProductions

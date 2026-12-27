@@ -3421,7 +3421,136 @@ def parse (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) : Opti
   | .ok (_, .v0 r) => some r
   | _ => none
 
-/-- The readable name of a terminal index (EOF is "end of input"). -/
+/-- The data that renders the syntax and lex errors of this grammar: the display name
+    of each terminal, the message templates keyed by the state after the last shift,
+    the groups of the expected list, and the messages of lex errors keyed by the
+    offending character. -/
+def errorFormat : Runtime.Exec.ErrorFormat where
+  display := #[
+    "`namespace`",
+    "`entity`",
+    "`in`",
+    "`type`",
+    "`Set`",
+    "`appliesTo`",
+    "`principal`",
+    "`action`",
+    "`resource`",
+    "`context`",
+    "`attributes`",
+    "`tags`",
+    "`Long`",
+    "`String`",
+    "`Bool`",
+    "`enum`",
+    "identifier",
+    "integer",
+    "string literal",
+    "`,`",
+    "`;`",
+    "`:`",
+    "`::`",
+    "`{`",
+    "`}`",
+    "`[`",
+    "`]`",
+    "`<`",
+    "`>`",
+    "`=`",
+    "`?`",
+    "`@`",
+    "`(`",
+    "`)`",
+    "end of input",
+    "end of input"]
+  messages := #[
+    (0, "unexpected $found; expected $expected\nhint: a declaration starts with `entity`, `action` or `type`, possibly after annotations such as `@doc(\"...\")`"),
+    (87, "unexpected $found; expected $expected\nhint: a declaration starts with `entity`, `action` or `type`, possibly after annotations such as `@doc(\"...\")`"),
+    (106, "unexpected $found; expected $expected\nhint: a declaration starts with `entity`, `action` or `type`, possibly after annotations such as `@doc(\"...\")`"),
+    (111, "unexpected $found; expected $expected\nhint: a declaration starts with `entity`, `action` or `type`, possibly after annotations such as `@doc(\"...\")`"),
+    (119, "unexpected $found; expected $expected\nhint: a declaration starts with `entity`, `action` or `type`, possibly after annotations such as `@doc(\"...\")`"),
+    (134, "unexpected $found; expected $expected\nhint: a declaration starts with `entity`, `action` or `type`, possibly after annotations such as `@doc(\"...\")`"),
+    (51, "unexpected $found; expected $expected\nhint: a declaration starts with `entity`, `action` or `type`, possibly after annotations such as `@doc(\"...\")`"),
+    (62, "unexpected $found; expected $expected\nhint: a declaration starts with `entity`, `action` or `type`, possibly after annotations such as `@doc(\"...\")`"),
+    (9, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (10, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (11, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (12, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (13, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (14, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (15, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (16, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (17, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (18, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (19, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (20, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (21, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (22, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (23, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (24, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (25, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (45, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (85, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`\n$if 28 hint: a set type is written `Set<TYPE>`\n$if 30 hint: an attribute is declared as `NAME: TYPE`, or `NAME?: TYPE` when it is optional"),
+    (116, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`"),
+    (133, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`"),
+    (131, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`"),
+    (143, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`"),
+    (114, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`"),
+    (129, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`"),
+    (138, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`"),
+    (137, "unexpected $found; expected $expected\n$if 20 hint: a declaration ends with `;`"),
+    (28, "expected the name of the namespace after `namespace`; found $found"),
+    (53, "expected a name after `::`; found $found"),
+    (34, "expected the name of an entity type after `entity`; found $found"),
+    (35, "expected the name of an action after `action`, an identifier or a string literal; found $found"),
+    (36, "expected the name of the type after `type`; found $found"),
+    (3, "expected the name of an annotation after `@`; found $found"),
+    (38, "the value of the annotation `@$1` must be a string literal, as in `@$1(\"...\")`; found $found"),
+    (57, "expected the name of an entity type after `,`; found $found"),
+    (56, "expected a parent entity type, or a list `[ ... ]` of them, after `in`; found $found"),
+    (73, "expected a parent entity type or `]` after `$0`; found $found"),
+    (118, "expected a parent entity type or `]` after `$0`; found $found"),
+    (69, "expected the attributes `{ ... }` of the entity type after `=`; found $found"),
+    (93, "expected an attribute declaration or `}` after `$0`; found $found"),
+    (86, "expected an attribute declaration or `}` after `$0`; found $found"),
+    (149, "expected an attribute declaration or `}` after `$0`; found $found"),
+    (159, "expected an attribute declaration or `}` after `$0`; found $found"),
+    (145, "expected `:` after `?`, as in `$1?: TYPE`; found $found"),
+    (150, "expected the type of the attribute `$2` after `:`; found $found"),
+    (92, "expected the type of the tags after `tags`; found $found"),
+    (55, "expected `[` after `enum`, as in `enum [\"a\", \"b\"]`; found $found"),
+    (70, "the values of an enumerated entity type are string literals, as in `enum [\"a\", \"b\"]`; found $found"),
+    (115, "the values of an enumerated entity type are string literals, as in `enum [\"a\", \"b\"]`; found $found"),
+    (61, "expected a type after `=`; found $found"),
+    (107, "expected the element type of the set after `Set<`; found $found"),
+    (60, "expected the name of an action after `,`; found $found"),
+    (59, "expected a parent action, or a list `[ ... ]` of them, after `in`; found $found"),
+    (81, "expected a parent action after `$0`; found $found"),
+    (128, "expected a parent action after `$0`; found $found"),
+    (103, "expected the action id (a string literal) or a name after `::`; found $found"),
+    (76, "expected `{` after `appliesTo`, as in `appliesTo { principal: User, resource: Photo }`; found $found"),
+    (101, "expected $expected in `appliesTo { ... }`; found $found"),
+    (152, "expected $expected in `appliesTo { ... }`; found $found"),
+    (124, "expected `:` after `$0`; found $found"),
+    (125, "expected `:` after `$0`; found $found"),
+    (123, "expected `:` after `$0`; found $found"),
+    (139, "expected an entity type, or a list `[ ... ]` of them, after `$1:`; found $found"),
+    (140, "expected the type of the context after `context:`, a record type `{ ... }` or the name of one; found $found"),
+    (100, "expected `{` after `attributes`; found $found"),
+    (120, "expected `}` after `attributes {`; found $found")]
+  groups := #[
+    ("an attribute declaration", #[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 31]),
+    ("a type", #[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 23]),
+    ("a declaration", #[1, 3, 7, 31]),
+    ("an identifier", #[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]),
+    ("a string literal", #[18])]
+  lexMessages := #[
+    (some (Char.ofNat 34), "unterminated string literal\nhint: a string literal ends at the next `\"` that is not escaped by `\\`"),
+    (some (Char.ofNat 39), "unexpected character '\\''\nhint: a string literal is written between double quotes, as in `\"view\"`"),
+    (some (Char.ofNat 47), "unexpected character '/'\nhint: a comment starts with `//` and ends at the end of the line"),
+    (some (Char.ofNat 35), "unexpected character '#'\nhint: a comment starts with `//` and ends at the end of the line")]
+
+/-- The declared name of a terminal index (EOF is "end of input"). -/
 def terminalName : Nat → String
   | 0 => "NAMESPACE"
   | 1 => "ENTITY"
@@ -3462,23 +3591,26 @@ def terminalName : Nat → String
   | n => s!"terminal {n}"
 
 /-- Diagnose a parse: the start symbol's value, or on rejection the offending token
-    index and the expected terminals. -/
+    index and span, the expected terminals and the stack after the last shift. -/
 def diagnose (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) :
     Runtime.Exec.Diagnostic Schema :=
-  (Runtime.Exec.diagnose table 36 (input.map decode) logNSteps).mapOk (fun | (_, .v0 r) => some r | _ => none)
+  (Runtime.Exec.diagnose table 36 (input.map decode) logNSteps
+    (fun ((sp, _), _) => some sp)).mapOk (fun | (_, .v0 r) => some r | _ => none)
 
-/-- Diagnose, also recovering the offending token's source span for line:col. -/
+/-- Diagnose, also returning the offending token's source span for line:col. -/
 def diagnoseSpanned (input : List (Runtime.Positioned Tok)) (logNSteps : Nat := 20) :
     Runtime.Exec.Diagnostic Schema × Option Runtime.Span :=
   let (d, sp) := Runtime.Exec.diagnoseSpanned table 36 (fun ((sp, _), _) => some sp) (input.map decode) logNSteps
   (d.mapOk (fun | (_, .v0 r) => some r | _ => none), sp)
 
 /-- A human-readable syntax-error message, or `none` when the input parses.
-    Pass `source` to render `line:col`; `messages` overrides per-state text. -/
+    Pass `source` to render `line:col`; `messages` gives the template for the state
+    after the last shift. -/
 def errorMessage (input : List (Runtime.Positioned Tok)) (source : String := "")
-    (messages : Nat → Option String := fun _ => none) (logNSteps : Nat := 20) : Option String :=
-  match diagnoseSpanned input logNSteps with
-  | (.error e, span) => some (e.formatWithSource span source terminalName messages)
+    (messages : Nat → Option String := errorFormat.message) (logNSteps : Nat := 20) :
+    Option String :=
+  match diagnose input logNSteps with
+  | .error e => some (e.render errorFormat source messages)
   | _ => none
 
 /-- Lex `input` with the generated lexer, then diagnose the tokens. A lex error is the
@@ -3486,6 +3618,17 @@ def errorMessage (input : List (Runtime.Positioned Tok)) (source : String := "")
 def diagnoseStr (input : String) (logNSteps : Nat := 20) :
     Except Lexer.LexError (Runtime.Exec.Diagnostic Schema) :=
   (CedarSchemaLexer.tokenize input).map (diagnose · logNSteps)
+
+/-- Returns the error message of `input`, or `none` when it parses: the lex error
+    rendered by `LexError.format`, or the syntax error rendered by `errorMessage` with
+    the source. A run out of fuel and an internal error give a fixed text. -/
+def errorMessageStr (input : String) (logNSteps : Nat := 20) : Option String :=
+  match diagnoseStr input logNSteps with
+  | .error le => some (le.format input errorFormat.lexMessage)
+  | .ok (.ok _) => none
+  | .ok (.error e) => some (e.render errorFormat input)
+  | .ok .timeout => some "syntax error: the parser ran out of fuel"
+  | .ok (.internal m) => some s!"internal parser error: {m}"
 
 end CedarSchemaParser
 

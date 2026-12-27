@@ -25,7 +25,8 @@ leanparsergenerator [options] <input.lig>
 One invocation generates every module for the grammar from one parse and one Pager
 construction. Output names come from the `.lig` stem, and the `.lig`'s `%option`s
 decide which optional modules are written. The flags below adjust the defaults.
-`--print-grammar`, `--list-errors` and `--rust-report` inspect a grammar without writing files.
+`--print-grammar`, `--list-errors`, `--update-errors` and `--rust-report` inspect a grammar
+without writing files.
 
 Exit codes: 0 on success, 1 on any error (bad arguments, unreadable input, `.lig`
 parse or generation error), 2 when Pager reports LR(1) conflicts. With exit code 2
@@ -207,6 +208,61 @@ private def prepareFile (ligPath : String) : IO (Except String (String × Surfac
       | .error error => return .error s!"{ligPath}: {error}"
       | .ok prepared => return .ok (input, surface, prepared)
 
+/-- Reads and parses the messages file named by `%option messages` of the `.lig` at
+    `ligPath`, relative to the directory of the `.lig`. Returns its path and its contents,
+    or `none` when the `.lig` names no messages file. The error is a missing file or a
+    line that does not parse, as `path:line: reason`. -/
+private def readMessagesFile (ligPath : String) (surface : Surface) :
+    IO (Except String (Option (String × MessagesFile))) := do
+  match surface.options.messages with
+  | none => return .ok none
+  | some p =>
+    let path := dirOfPath ligPath ++ p
+    unless ← System.FilePath.pathExists path do
+      return .error s!"cannot read `{path}`: no such file"
+    if ← System.FilePath.isDir path then
+      return .error s!"cannot read `{path}`: it is a directory"
+    match parseMessagesFile (← IO.FS.readFile path) with
+    | .error (line, msg) => return .error s!"{path}:{line}: {msg}"
+    | .ok f => return .ok (some (path, f))
+
+/-- Prints the warnings of `diags` on stderr as `warning: path:line: text` and returns the
+    errors as one message, `none` when there is no error. -/
+private def reportMessageDiags (path : String) (diags : Array MessageDiag) : IO (Option String) := do
+  for d in diags do
+    if d.severity == .warning then IO.eprintln s!"warning: {path}:{d.line}: {d.text}"
+  let errors := diags.filter (·.severity == .error)
+  if errors.isEmpty then return none
+  return some ("\nerror: ".intercalate (errors.toList.map fun d => s!"{path}:{d.line}: {d.text}"))
+
+/-- Reads and compiles the messages file of the `.lig` (`compileMessages`), printing its
+    warnings. `none` when the `.lig` names no messages file. -/
+private def loadMessages (ligPath : String) (surface : Surface) (prepared : PreparedGrammar) :
+    IO (Except String (Option Runtime.Exec.ErrorFormat)) := do
+  match ← readMessagesFile ligPath surface with
+  | .error e => return .error e
+  | .ok none => return .ok none
+  | .ok (some (path, file)) =>
+    match compileMessages surface prepared file with
+    | .error diags => return .error ((← reportMessageDiags path diags).getD "")
+    | .ok (msgs, warnings) =>
+      let _ ← reportMessageDiags path warnings
+      return .ok (some msgs)
+
+/-- Reads the messages file of the `.lig` and compiles only its `%name` and `%group`
+    directives (`compileDirectives`). Without a messages file, the display names are those
+    derived from the `.lig`. -/
+private def loadDirectives (ligPath : String) (surface : Surface) (prepared : PreparedGrammar) :
+    IO (Except String (Runtime.Exec.ErrorFormat × Option (String × MessagesFile))) := do
+  match ← readMessagesFile ligPath surface with
+  | .error e => return .error e
+  | .ok none => return .ok (derivedErrorFormat surface prepared.source.numTerminals, none)
+  | .ok (some (path, file)) =>
+    let (msgs, diags) := compileDirectives surface prepared file
+    match ← reportMessageDiags path diags with
+    | some e => return .error e
+    | none => return .ok (msgs, some (path, file))
+
 /-- Write a generated file, creating its directory, and report it. -/
 private def writeOutput (path : String) (contents : String) (what : String) : IO Unit := do
   if let some parent := (System.FilePath.mk path).parent then
@@ -255,6 +311,9 @@ def generate (cfg : GenConfig) : IO UInt32 := do
   match ← prepareFile ligPath with
   | .error error => fail error
   | .ok (input, surface, prepared) =>
+    let messages ← match ← loadMessages ligPath surface prepared with
+      | .error e => return ← fail e
+      | .ok m => pure m
     -- Lean modules whose path does not end in their module name, as (path, module).
     let misplaced ← IO.mkRef (#[] : Array (String × String))
     let total ← IO.mkRef (0 : Nat)
@@ -293,7 +352,7 @@ def generate (cfg : GenConfig) : IO UInt32 := do
     if wants .verified || wants .parser then
       let lexImportPath : Option String := if genLexer then some lexerImport else none
       match ← generateBothFrom surface prepared verifiedModule executableModule
-              (some executableImport) lexImportPath with
+              (some executableImport) lexImportPath messages with
       | .error error => return ← fail s!"{ligPath}: generation failed: {error}"
       | .ok (verifiedSource, executableSource) =>
           -- Lexer first: it owns the token type the parser modules import.
@@ -314,7 +373,7 @@ def generate (cfg : GenConfig) : IO UInt32 := do
     -- Rust.
     if wants .rust then
       if let some rp := rustPath then
-        match Emit.Rust.generateRustFrom surface prepared ligPath with
+        match Emit.Rust.generateRustFrom surface prepared ligPath messages with
         | .error e => return ← fail s!"{ligPath}: Rust generation failed: {e}"
         | .ok rustSource => writeOutput rp rustSource "Rust"
     -- Roundtrip modules (experimental) are opt-in through `%option`s and are written
@@ -356,13 +415,35 @@ def printGrammarView (format : GrammarViewFormat) (ligPath : String) : IO UInt32
       IO.println rendered
       conflictExitCode ligPath input surface prepared
 
-/-- Print the parser states that can reject a token, as a Menhir `.messages`-style template
-    to fill with per-state messages for `errorMessage` (docs/ERROR_MESSAGES.md). -/
+/-- Prints a messages file with one entry per error state of the grammar
+    (`renderErrorList`), using the `%name` and `%group` directives of the grammar's
+    messages file when it names one (docs/ERROR_MESSAGES.md). -/
 def listErrors (ligPath : String) : IO UInt32 := do
   match ← prepareFile ligPath with
   | .error error => fail error
   | .ok (input, surface, prepared) =>
-      IO.println (Emit.renderErrorList surface prepared)
+    match ← loadDirectives ligPath surface prepared with
+    | .error e => fail e
+    | .ok (msgs, _) =>
+      IO.print (Emit.renderErrorList surface prepared msgs)
+      conflictExitCode ligPath input surface prepared
+
+/-- Prints the grammar's messages file with its generated comments recomputed and a
+    template entry appended for every error state that no entry covers
+    (`renderUpdatedMessages`), and reports the counts on stderr. Fails when the `.lig`
+    names no messages file. -/
+def updateErrors (ligPath : String) : IO UInt32 := do
+  match ← prepareFile ligPath with
+  | .error error => fail error
+  | .ok (input, surface, prepared) =>
+    match ← loadDirectives ligPath surface prepared with
+    | .error e => fail e
+    | .ok (_, none) =>
+      fail s!"{ligPath}: `--update-errors` needs a messages file; name it with `%option messages <path>` in the grammar"
+    | .ok (msgs, some (path, file)) =>
+      let (text, st) := Emit.renderUpdatedMessages surface prepared msgs file
+      IO.print text
+      IO.eprintln s!"{path}: {st.entries} entry(ies) kept, {st.appended} template entry(ies) appended for the error states without an entry, {st.failing} sentence(s) with an error (see the `## error:` lines), {st.missing} error state(s) without a sentence"
       conflictExitCode ligPath input surface prepared
 
 /-- Report which semantic actions the Rust backend could emit (docs/RUST_PARSER.md). The
@@ -383,6 +464,7 @@ private def usageText : String :=
 "usage: leanparsergenerator [options] <input.lig>
        leanparsergenerator --print-grammar bnf|markdown <input.lig>
        leanparsergenerator --list-errors <input.lig>
+       leanparsergenerator --update-errors <input.lig>
        leanparsergenerator --rust-report [-v] <input.lig>
        leanparsergenerator --help | --version
 
@@ -399,8 +481,11 @@ options:
   --only <output>          write only this output; repeat to select several.
                            <output> is verified, parser, lexer, or rust.
   --print-grammar <fmt>    print the checked grammar as bnf or markdown; writes no files
-  --list-errors            print the parser states that can reject a token, as a template
-                           for per-state error messages; writes no files
+  --list-errors            print a messages file with one example sentence per error
+                           state, to fill in with syntax-error messages; writes no files
+  --update-errors          print the messages file of `%option messages` with its `##`
+                           comments recomputed and an entry appended for each error
+                           state it does not cover; writes no files
   --rust-report [-v]       report which actions the Rust backend can emit; writes no files
   -h, --help               show this help
   --version                show the version
@@ -423,6 +508,7 @@ inductive Command where
   | generate (cfg : GenConfig)
   | printGrammar (format : GrammarViewFormat) (ligPath : String)
   | listErrors (ligPath : String)
+  | updateErrors (ligPath : String)
   | rustReport (verbose : Bool) (ligPath : String)
 
 /-- Split `--flag=value` into `(flag, some value)`. -/
@@ -442,6 +528,7 @@ private partial def parseArgs (args : List String) : Except String Command := do
   let mut view : Option GrammarViewFormat := none
   let mut report : Option Bool := none
   let mut errorList := false
+  let mut errorUpdate := false
   let mut verbose := false
   let mut help := false
   let mut version := false
@@ -463,6 +550,7 @@ private partial def parseArgs (args : List String) : Except String Command := do
     | "-v" | "--verbose" => verbose := true
     | "--rust-report" => report := some true
     | "--list-errors" => errorList := true
+    | "--update-errors" => errorUpdate := true
     | "--out-dir" =>
         cfg := { cfg with outDir := some (← value ()) }
         if consume then rest := rest.tail!
@@ -493,12 +581,13 @@ private partial def parseArgs (args : List String) : Except String Command := do
     throw s!"expected one input file, got {positional.size}: {" ".intercalate positional.toList}"
   let some lig := positional[0]? | throw "missing input file"
   if verbose && report.isNone then throw "`-v` is only meaningful with `--rust-report`"
-  let inspections := [view.isSome, errorList, report.isSome].filter id
+  let inspections := [view.isSome, errorList, errorUpdate, report.isSome].filter id
   if inspections.length > 1 then
-    if view.isSome && report.isSome && !errorList then
+    if view.isSome && report.isSome && !errorList && !errorUpdate then
       throw "`--print-grammar` and `--rust-report` cannot be combined"
-    throw "only one of `--print-grammar`, `--list-errors` and `--rust-report` can be given"
+    throw "only one of `--print-grammar`, `--list-errors`, `--update-errors` and `--rust-report` can be given"
   if errorList then return .listErrors lig
+  if errorUpdate then return .updateErrors lig
   match view, report with
   | some _, some _ => throw "`--print-grammar` and `--rust-report` cannot be combined"
   | some f, none => return .printGrammar f lig
@@ -513,6 +602,7 @@ def run (args : List String) : IO UInt32 := do
   | .ok (.generate cfg) => generate cfg
   | .ok (.printGrammar f lig) => printGrammarView f lig
   | .ok (.listErrors lig) => listErrors lig
+  | .ok (.updateErrors lig) => updateErrors lig
   | .ok (.rustReport v lig) => rustReport v lig
 
 def main (args : List String) : IO UInt32 := do

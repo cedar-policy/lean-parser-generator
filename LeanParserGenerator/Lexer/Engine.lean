@@ -97,13 +97,32 @@ def LexError.charAt? (e : LexError) (source : String) : Option Char :=
   | none =>
       if e.pos < source.utf8ByteSize then some (String.Pos.Raw.get source ⟨e.pos⟩) else none
 
-/-- A message of the form `line:col: lex error: unexpected character 'c'` (or
-    `unexpected end of input`) for an error produced by tokenizing `source`. -/
-def LexError.format (e : LexError) (source : String) : String :=
+/-- Returns the text of the character `c` between single quotes in a message: `\'`, `\\`,
+    `\n`, `\r` and `\t` for the single quote, the backslash, the line feed, the carriage
+    return and the tab; `\u{X}`, with `X` the code point in lowercase hexadecimal, for the
+    other characters below U+0020 and for U+007F to U+009F; and `c` itself otherwise. -/
+def escapeChar (c : Char) : String :=
+  if c == '\'' then "\\'"
+  else if c == '\\' then "\\\\"
+  else if c == '\n' then "\\n"
+  else if c == '\r' then "\\r"
+  else if c == '\t' then "\\t"
+  else if c.toNat < 0x20 || (0x7f ≤ c.toNat && c.toNat ≤ 0x9f) then
+    "\\u{" ++ String.ofList (Nat.toDigits 16 c.toNat) ++ "}"
+  else c.toString
+
+/-- Returns the message `line:col: lex error: MESSAGE` for an error produced by tokenizing
+    `source`. MESSAGE is `messages c`, where `c` is the offending character (`charAt?`),
+    when that is a message; otherwise it is `unexpected character 'c'`, with `c` written by
+    `escapeChar` (a single quote gives `'\''`), or `unexpected end of input`. -/
+def LexError.format (e : LexError) (source : String)
+    (messages : Option Char → Option String := fun _ => none) : String :=
   let (line, col) := e.lineCol source
-  let what := match e.charAt? source with
-    | some c => s!"unexpected character '{c}'"
-    | none => "unexpected end of input"
+  let c := e.charAt? source
+  let what := match messages c, c with
+    | some m, _ => m
+    | none, some c => s!"unexpected character '{escapeChar c}'"
+    | none, none => "unexpected end of input"
   s!"{line}:{col}: lex error: {what}"
 
 /-- A tokenizer: an array of modes (each an ordered rule list) and the start mode

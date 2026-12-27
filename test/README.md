@@ -22,7 +22,8 @@ lake build Generated       # compile executable artifacts
 lake build VerifiedSmoke   # compile verified smoke tests (calc, asm, spanuse; default)
 lake build VerifiedMid     # compile + CACHE non-heavy verified + roundtrip proofs
 lake build VerifiedHeavy   # compile + CACHE the heavy *Verified module (c99)
-lake build ParserTests     # calc/imp/cedar end-to-end, span/error-message/x_span, error-list tests
+lake build ParserTests     # calc/imp/cedar end-to-end, span/error-message/x_span and
+                           # messages-file tests
 lake build Asm             # asm fixture: AST, generated lexer and parser, dump (default)
 lake build asm-bench       # asm smoke test (--dump) and benchmark; see asm/README.md
 ```
@@ -41,6 +42,32 @@ it. `lake exe cli-test` does not build the generator, so run `lake build` (or
 `lake build leanparsergenerator`) first.
 To add an option, add it to `optionSpecs` in `LeanParserGenerator/Frontend/File.lean`,
 the VS Code grammar, and the README table; `lig-option-test` fails until all three agree.
+
+## Syntax-error messages
+
+```sh
+lake exe cedar-error-demo test/cedar/errors        # the Cedar messages for test/cedar/errors
+lake exe cedar-error-demo --check test/cedar/errors/messages.expected test/cedar/errors
+lake exe cedarschema-error-demo --check test/cedarschema/errors/messages.expected test/cedarschema/errors
+lake exe cedarentities-error-demo --check test/cedarentities/errors/messages.expected test/cedarentities/errors
+(cd test/cedar/rust && cargo test --release)       # the Rust messages, against the same file
+(cd test/rustactions/rust && cargo test --release) # the Rust error layer against Lean texts
+```
+
+`cedar/cedar.messages` is the messages file of the Cedar policy grammar, named by
+`%option messages` in `cedar/cedar.lig`. `cedar/errors` holds bad policies, the expected
+messages, and a table of the messages of release 0.1.1 and the current ones
+(`cedar/errors/README.md`). The Cedar schema and Cedar entities grammars have messages
+files too, `cedarschema/CedarSchema.messages` and `cedarentities/CedarEntities.messages`,
+with bad inputs, expected messages and a table in `cedarschema/errors` and
+`cedarentities/errors`; these two examples are Lean only. The three demonstrations share
+`cedar/ErrorDemo.lean`. The Lean tests of the error layer are
+`calc/ErrorMessageTest.lean` (diagnosis, templates, groups, default text),
+`calc/MessagesFileTest.lean` (the messages-file parser and compiler, `--list-errors` and
+`--update-errors`), and the key checks at the end of `calc/ErrorMessageTest.lean` and in
+`cedar/MessageKeyTest.lean` (the keys that the generator computes for messages-file
+sentences are the keys of the generated parser), all in `ParserTests`.
+[`docs/ERROR_MESSAGES.md`](../docs/ERROR_MESSAGES.md) describes the design.
 
 ## Roundtrip fixtures
 
