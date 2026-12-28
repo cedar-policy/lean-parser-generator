@@ -229,6 +229,22 @@ until the allocations went; with the allocations gone the loop is bound by the l
 the dependent table load (4.2 instructions per cycle, 0.3% branch misses on this corpus).
 Going further would need a different scanner, for example two bytes per step.
 
+### Parser loop
+
+Two changes to the loops of `parse_from` and `parse_values_from` were measured on the asm
+inputs (10 MB) and the Cedar corpus, 5 interleaved rounds, and dropped:
+
+- Keeping the lookahead's terminal and span in locals until the next `bump`, so that a
+  step without a default reduction does not call `peek` again. As an `Option` of a
+  triple it made every asm row slower (lex+parse 67.3 → 69.6 ns/token, trace 24.3 →
+  25.4); as three locals with a sentinel terminal it made Cedar `parse_values` 2.7%
+  faster but asm lex+parse 1.3% and `parse_values` 1.7% slower, ranges disjoint.
+- Writing the goto entry of a reduction in place (`truncate(base + 1)`, then an indexed
+  store) instead of `truncate(base)` and `push`: trace parsing 3.2% slower on asm and
+  4.3% slower on Cedar lex+parse. The likely cause, not checked in the assembly: `push`
+  with spare capacity is one length comparison and a store, and the in-place form adds a
+  branch on the length of the right-hand side and a bounds check.
+
 ## C99
 
 The C99 fixture has no lexer, so I tokenized three C programs with a throwaway Python

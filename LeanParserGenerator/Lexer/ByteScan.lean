@@ -155,6 +155,94 @@ theorem byteScan_eq_go (bd : ByteDFA) (bytes : ByteArray) (start : Nat) :
     byteScan bd bytes start = byteScanGo bd bytes (bytes.size + 1 - start) 0 start none :=
   byteScanGoU_eq bd bytes _ _ _ _ _ _ rfl
 
+/-! ### Byte scanning with a packed result
+
+`byteScan` returns an `Option (Nat × Nat)`, so every scan that matches allocates a `some` and
+a pair. `byteScanP` runs the same walk and returns the result packed into one `Nat`, which stays
+a scalar for every end index below 2^47 − 1: `0` for no match, `1` for a match whose rule index is
+not below `scanPackK`, and `2 + rule + scanPackK * end` otherwise. `byteScanP_eq` proves it equal
+to `encodeScan` of `byteScan`. -/
+
+/-- The radix of the rule index in a packed scan result. -/
+abbrev scanPackK : Nat := 65536
+
+/-- Packs a scan result into one `Nat`: `0` for `none`, `2 + rule + scanPackK * end` for
+    `some (rule, end)` with `rule < scanPackK`, and `1` for a larger rule index. -/
+def encodeScan : Option (Nat × Nat) → Nat
+  | none => 0
+  | some (r, e) => if r < scanPackK then 2 + r + scanPackK * e else 1
+
+/-- Packs the loose best match `r` (negative for none) and its end index `e` as `encodeScan`
+    does, without building the `Option`. -/
+@[inline] def packScan (r : Int) (e : Nat) : Nat :=
+  if r < 0 then 0
+  else if r.toNat < scanPackK then 2 + r.toNat + scanPackK * e else 1
+
+theorem packScan_eq (r : Int) (e : Nat) :
+    packScan r e = encodeScan (if r < 0 then none else some (r.toNat, e)) := by
+  unfold packScan
+  by_cases hr : r < 0
+  · simp only [hr, ite_true]; rfl
+  · simp only [hr, ite_false, encodeScan]
+
+/-- Runs the walk of `byteScanGoU` and returns its result packed with `packScan`. -/
+def byteScanGoP (bd : ByteDFA) (bytes : ByteArray) :
+    Nat → Nat → Nat → Int → Nat → Nat
+  | 0, _, _, r, e => packScan r e
+  | fuel + 1, sid, i, r, e =>
+      let a := bd.accept.getD sid (-1)
+      let r' := if a < 0 then r else a
+      let e' := if a < 0 then e else i
+      if h : i < bytes.size then
+        match bd.step sid bytes[i] with
+        | some next => byteScanGoP bd bytes fuel next (i + 1) r' e'
+        | none => packScan r' e'
+      else packScan r' e'
+
+theorem byteScanGoP_eq (bd : ByteDFA) (bytes : ByteArray) :
+    ∀ (fuel sid i : Nat) (r : Int) (e : Nat),
+      byteScanGoP bd bytes fuel sid i r e = encodeScan (byteScanGoU bd bytes fuel sid i r e) := by
+  intro fuel
+  induction fuel with
+  | zero => intro sid i r e; exact packScan_eq r e
+  | succ fuel ih =>
+    intro sid i r e
+    rw [byteScanGoP, byteScanGoU]
+    by_cases hi : i < bytes.size
+    · simp only [hi, dite_true]
+      cases ByteDFA.step bd sid bytes[i] with
+      | none => exact packScan_eq _ _
+      | some next => exact ih _ _ _ _
+    · simp only [hi, dite_false]
+      exact packScan_eq _ _
+
+/-- Scans the longest accepting prefix of `bytes` from byte index `start`, as `byteScan`
+    does, and returns the result packed into one `Nat` (see `encodeScan`). -/
+def byteScanP (bd : ByteDFA) (bytes : ByteArray) (start : Nat) : Nat :=
+  byteScanGoP bd bytes (bytes.size + 1 - start) 0 start (-1) 0
+
+theorem byteScanP_eq (bd : ByteDFA) (bytes : ByteArray) (start : Nat) :
+    byteScanP bd bytes start = encodeScan (byteScan bd bytes start) :=
+  byteScanGoP_eq bd bytes _ _ _ _ _
+
+theorem encodeScan_some_ne_zero (r e : Nat) : encodeScan (some (r, e)) ≠ 0 := by
+  show (if r < scanPackK then 2 + r + scanPackK * e else 1) ≠ 0
+  split
+  · exact Nat.ne_of_gt (Nat.lt_of_lt_of_le (by decide : 0 < 2)
+      (Nat.le_trans (Nat.le_add_right 2 r) (Nat.le_add_right _ _)))
+  · exact Nat.one_ne_zero
+
+theorem encodeScan_rule (r e : Nat) (h : r < scanPackK) :
+    (encodeScan (some (r, e)) - 2) % scanPackK = r := by
+  simp only [encodeScan, h, ite_true]
+  rw [Nat.add_assoc, Nat.add_sub_cancel_left, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt h]
+
+theorem encodeScan_end (r e : Nat) (h : r < scanPackK) :
+    (encodeScan (some (r, e)) - 2) / scanPackK = e := by
+  simp only [encodeScan, h, ite_true]
+  rw [Nat.add_assoc, Nat.add_sub_cancel_left, Nat.add_mul_div_left _ _ (Nat.zero_lt_of_lt h),
+    Nat.div_eq_of_lt h, Nat.zero_add]
+
 end DFA
 
 /-! ### Untrusted construction: byte-expand a `FlatDFA`

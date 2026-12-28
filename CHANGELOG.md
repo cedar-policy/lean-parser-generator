@@ -33,6 +33,14 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 
 ### Changed
 
+- `parseStr` and `runStream` of generated Lean parsers (`%option parseStr`) are 4.5–6.2%
+  faster on the asm inputs: 202.8 → 190.3 ns/token at 1 MB, 223.6 → 212.3 at 10 MB and
+  228.1 → 217.9 at 100 MB (`BENCH_STREAM=1`, median of 3 interleaved runs, ranges
+  disjoint; `test/asm/README.md`). Peak RSS is unchanged. The pull lexer step
+  `Lexer.pullAuxF` scans with the new `Lexer.DFA.byteScanP`, which returns the matched rule
+  and end offset packed into one `Nat` instead of an `Option (Nat × Nat)`, so the result of
+  a scan is not allocated; `byteScanP_eq` relates it to `byteScan`, and `pullAuxF_eq` keeps its
+  statement. `tokenize`, `run` and `parse` are unchanged.
 - The default text of a syntax error is `LOC: syntax error: unexpected FOUND; expected
   LIST`, with display names derived from the lexer's string literals (`` `+` `` for
   `PLUS`), the source text of the offending token, and no `(in parser state N)`.
