@@ -1104,6 +1104,19 @@ actions). Parser-side candidates are recorded separately in §13.
    table and pull step"). It makes lexing 12–13% faster on the asm inputs
    (`test/asm/README.md`) and about 11% on the Cedar corpus.
 
+5. **Packed scan result in the pull lexer — done, retained.** The pull step `pullAuxF`
+   of the stream path (`parseStr`, `runStream`) called `DFA.byteScan`, which returns
+   `Option (Nat × Nat)`, so every scan allocated a `some` and a pair, and the stream
+   scans about twice per token (the skipped whitespace and the token). `pullAuxF` now
+   calls `DFA.byteScanP`, which returns the rule and the end packed into one `Nat`
+   (§9.8, "Action table and pull step"); the value stays a scalar for inputs below 2^47 − 1
+   bytes. `byteScanP_eq` proves it equal to the encoding of `byteScan`, and
+   `pullAuxF_eq` keeps its statement. Measured on the asm inputs with `BENCH_STREAM`
+   against commit 5a8ae55, 3 interleaved rounds: 202.8 → 190.3 ns/token at 1 MB,
+   223.6 → 212.3 at 10 MB, 228.1 → 217.9 at 100 MB (−6.2%, −5.1%, −4.5%, ranges
+   disjoint), peak RSS unchanged (`test/asm/README.md`). The list path (`tokenize`,
+   `run`) does not call `pullAuxF` and is unchanged.
+
 ### 9.6.5 Where lex+parse stands
 
 Cedar, 28 files, this machine: lex+parse 223 → 88 µs/policy (lex 73 → 44, parse 153 →
@@ -1388,7 +1401,13 @@ code points — so no code-point budget gate is needed.
     result (for `.tok`, the token consed onto `lexPosAux` from the new state), and
     `pullAux_fuel_lt` that a `.tok` pull lowers the fuel. `pullAuxF cb fa input bytes` is
     the same step reading `fastActs`, slicing with `lexemeAt` only for emitting rules; `pullAuxF_eq (h : fa.Agrees cb.flat.base.acts)` gives
-    `pullAuxF cb fa input input.toUTF8 = pullAux cb input.toUTF8`.
+    `pullAuxF cb fa input input.toUTF8 = pullAux cb input.toUTF8`. `pullAuxF` scans with
+    `DFA.byteScanP` (`Lexer/ByteScan.lean`), which runs the walk of `byteScanGoU` but returns
+    the result packed into one `Nat` (`0` for no match, `2 + rule + 65536 * end` for a rule
+    index below 65536, `1` otherwise), so a scan allocates neither the `some` nor the pair of
+    `byteScan`; the value `1` falls back to `byteScan`. `byteScanP_eq` states
+    `byteScanP bd bytes i = encodeScan (byteScan bd bytes i)`. The measurements are in
+    §9.6.4, item 5.
   - `pullSource pull : Runtime.Exec.Source PullSt Tk` wraps a pull function as a source
     (§13), with state `PullSt` (EOF returned, fuel, position, mode stack) and lex errors
     rendered by `lexMsg` as `"lex error at byte N"`. For `pull := pullAux cb bytes`:
@@ -1844,10 +1863,28 @@ Abandoned in this round:
 - A `fuse` stored as an array of closures (`fuseArr.getD p`) and dispatched through
   `lean_apply_1`: slower than the tree, see above.
 
+Abandoned in a later round:
+- One packed `Array Nat` per grammar for each step, with the default reduction folded
+  into the action entry (`error` 0, `shift s` 4s+1, `reduce p` 4p+2, `accept` 3), read
+  once per step instead of `defRedData` and then `actionData`. It was implemented with
+  an equality lemma to `goFast` and to `goStream`, and it was slower: asm
+  `BENCH_PARSE_ONLY` at 10 MB 93.8 → 104.5 ns/token (+11%), Cedar parse-only 156.8 →
+  168.1 ns/token (+7%), 5 interleaved rounds, ranges disjoint. `goFast` reads
+  `defRedData` first and does not compute the terminal of the lookahead on a
+  default-reduction step; the packed loop computes the terminal on every step and then
+  decodes the entry, and the two reads it removes are of small arrays that stay in the
+  cache. Building the packed table with `Array.ofFn` also added `Classical.choice` to the
+  axioms of `parser_sound` and the other parser theorems (through `Array.getElem_ofFn`);
+  a `List.range`-based construction does not.
+- Building the decline marker of `fuse<p>` (the `.fail` returned when the goto entry is
+  missing) from the fields of the matched cells, so that `__stk` is dead in that branch
+  and a matched cell can be reused for the goto cell. The generated C is identical to
+  before: Lean's code generator replaces a constructor applied to the fields of the
+  matched value by that value. The reuse already happens where the layouts agree: 68 of
+  the 104 `fuse<p>` of asm and 76 of the 143 of Cedar contain `lean_is_exclusive`, since
+  the reset/reuse pass treats the branch where the goto entry exists separately.
+
 Candidates not tried:
-- Pack `actionData` into an `Array Nat` of tagged scalars. The table read is one
-  pointer chase to an `Act` object. I did not measure the gain; the samples in
-  `goFast` are mostly at the token-kind switch and the reference-count tests.
 - A parser that pulls tokens from the lexer instead of reading a list. It removes the
   `Positioned`, `Span` and cons cell per token (three allocations plus the reverse of
   the accumulator). This is now implemented behind `%option parseStr`; see the next

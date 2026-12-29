@@ -228,6 +228,27 @@ did not find the reason for the change of sign. It uses less memory at every siz
 the slope of peak RSS between 10 and 100 MB, 57 B per token against 111 B for the list
 pipeline.
 
+### Lean: packed scan result in the pull lexer
+
+The pull lexer step of `parseStr` (`Lexer.pullAuxF`) scans with `Lexer.DFA.byteScanP`,
+which returns the matched rule and the end offset packed into one `Nat`, instead of
+`DFA.byteScan`, which returns an `Option (Nat × Nat)` and so allocates a `some` and a pair
+per scan. "Before" is commit 5a8ae55 built in its own worktree, "after" the working tree
+with the change. Same host and inputs, `BENCH_STREAM=1`, `BENCH_ITERS` = 10 at 1 MB and 3
+at 10 and 100 MB, all processes on core 12, 3 rounds run interleaved; each cell is the
+median of 3 processes with the min–max range of ns/token.
+
+| input | before ns/token | after ns/token | change | MB/s before → after | peak RSS (MiB) |
+|---|---|---|---|---|---|
+| 1 MB | 202.8 [201.6–203.0] | 190.3 [190.2–190.6] | −6.2% | 17.9 → 19.1 | 31 |
+| 10 MB | 223.6 [223.3–224.9] | 212.3 [211.7–213.3] | −5.1% | 16.3 → 17.2 | 195 |
+| 100 MB | 228.1 [227.7–228.3] | 217.9 [217.3–217.9] | −4.5% | 16.0 → 16.8 | 1593 |
+
+Peak RSS did not change. The list pipeline (`tokenize`, `parse`) does not call `pullAuxF`;
+in the `asm-bench` binary, the machine code of its functions is the same before and after,
+and its rows moved by −2.9% to +1.7% in the same runs. These shifts come from noise or
+from the placement of the code in the binary, not from a change of the code.
+
 ### Left-recursive list macros
 
 The list macros now expand to left-recursive rules that build an `Array` (Lean) and a

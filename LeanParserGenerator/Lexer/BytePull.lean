@@ -25,8 +25,8 @@ The byte lexer one token at a time, as a pull source for `Runtime.Exec.goSrc`.
 `pullAux` is the body of `lexPosAux` cut at each emitted token: it scans, skipping the rules
 whose action emits nothing, until the next token, and returns it with the lexer state after it
 (the remaining fuel, the position and the mode stack). `pullAux_spec` states what it returns in
-terms of `lexPosAux` from the same state. `pullAuxF` is the same step over `FastActs` and
-`lexemeAt`; `pullAuxF_eq` proves it equal to `pullAux`.
+terms of `lexPosAux` from the same state. `pullAuxF` is the same step over `FastActs`,
+`lexemeAt` and the packed scan `DFA.byteScanP`; `pullAuxF_eq` proves it equal to `pullAux`.
 
 `pullSource pull` is the `Source` over `PullSt` built from a pull function. For
 `pull = pullAux cb bytes`: `pullSource_denotes` (if `lexPosAux` returns `ts`, the source denotes
@@ -84,7 +84,8 @@ def pullAux (cb : CompiledByte Tk) (bytes : ByteArray) :
               | none => pullAux cb bytes fuel endi stack'
         | none => .err { pos := i, char := none }
 
-/-- `pullAux` over `FastActs`, slicing the lexeme of `input` with `lexemeAt`, only on emit. -/
+/-- `pullAux` over `FastActs`, slicing the lexeme of `input` with `lexemeAt`, only on emit.
+    The scan uses `DFA.byteScanP`, whose result is one `Nat` instead of an `Option` of a pair. -/
 def pullAuxF [Inhabited Tk] (cb : CompiledByte Tk) (fa : FastActs Tk) (input : String)
     (bytes : ByteArray) : Nat → Nat → List Nat → Pull Tk
   | 0, i, _ => .err { pos := i, char := none }
@@ -99,19 +100,26 @@ def pullAuxF [Inhabited Tk] (cb : CompiledByte Tk) (fa : FastActs Tk) (input : S
       else
         let mode := stack.headD cb.flat.base.start
         let bdfa := cb.bytes.getD mode default
-        match DFA.byteScan bdfa bytes i with
-        | some (rule, endi) =>
-            if endi ≤ i then .err { pos := i, char := none }
-            else
-              let f := fa.get mode rule
-              let stack' := match f.trans with
-                | .stay => stack | .push m => m :: stack | .pop => stack.tail
-              if f.emit then
-                let matched :=
-                  bif cb.flat.needsText mode rule then lexemeAt input i endi else ""
-                .tok (f.tok matched) i endi fuel stack'
-              else pullAuxF cb fa input bytes fuel endi stack'
-        | none => .err { pos := i, char := none }
+        let hit := fun (rule endi : Nat) =>
+          if endi ≤ i then Pull.err { pos := i, char := none }
+          else
+            let f := fa.get mode rule
+            let stack' := match f.trans with
+              | .stay => stack | .push m => m :: stack | .pop => stack.tail
+            if f.emit then
+              let matched :=
+                bif cb.flat.needsText mode rule then lexemeAt input i endi else ""
+              .tok (f.tok matched) i endi fuel stack'
+            else pullAuxF cb fa input bytes fuel endi stack'
+        -- The packed scan result avoids the `some` and the pair of `byteScan`; the value 1
+        -- (a rule index of at least `scanPackK`) falls back to `byteScan`.
+        let w := DFA.byteScanP bdfa bytes i
+        if w = 0 then .err { pos := i, char := none }
+        else if w = 1 then
+          match DFA.byteScan bdfa bytes i with
+          | some (rule, endi) => hit rule endi
+          | none => .err { pos := i, char := none }
+        else hit ((w - 2) % DFA.scanPackK) ((w - 2) / DFA.scanPackK)
 
 /-- Lex errors travel in `Result.err`, which the verified parser never returns. -/
 def lexMsg (e : LexError) : String := s!"lex error at byte {e.pos}"
@@ -206,16 +214,32 @@ theorem pullAuxF_eq [Inhabited Tk] (cb : CompiledByte Tk) (fa : FastActs Tk)
     by_cases hi : i ≥ input.toUTF8.size
     · simp only [hi, ite_true]
     · simp only [hi, ite_false]
+      rw [DFA.byteScanP_eq]
       cases DFA.byteScan (cb.bytes.getD (stack.headD cb.flat.base.start) default) input.toUTF8 i with
       | none => rfl
       | some r =>
         obtain ⟨rule, endi⟩ := r
-        by_cases he : endi ≤ i
-        · simp only [he, ite_true]
-        · simp only [he, ite_false]
-          rw [h]
-          simp only [FastAct.toAct, lexemeAt_eq, ih]
-          cases (fa.get (stack.headD cb.flat.base.start) rule).emit <;> rfl
+        simp only [DFA.encodeScan_some_ne_zero, ite_false]
+        by_cases hr : rule < DFA.scanPackK
+        · have h1 : DFA.encodeScan (some (rule, endi)) ≠ 1 := by
+            simp only [DFA.encodeScan, hr, ite_true]; omega
+          simp only [h1, ite_false, DFA.encodeScan_rule rule endi hr,
+            DFA.encodeScan_end rule endi hr]
+          by_cases he : endi ≤ i
+          · simp only [he, ite_true]
+          · simp only [he, ite_false]
+            rw [h]
+            simp only [FastAct.toAct, lexemeAt_eq, ih]
+            cases (fa.get (stack.headD cb.flat.base.start) rule).emit <;> rfl
+        · have h1 : DFA.encodeScan (some (rule, endi)) = 1 := by
+            simp only [DFA.encodeScan, hr, ite_false]
+          simp only [h1, ite_true]
+          by_cases he : endi ≤ i
+          · simp only [he, ite_true]
+          · simp only [he, ite_false]
+            rw [h]
+            simp only [FastAct.toAct, lexemeAt_eq, ih]
+            cases (fa.get (stack.headD cb.flat.base.start) rule).emit <;> rfl
 
 /-! ### Pull source -/
 
