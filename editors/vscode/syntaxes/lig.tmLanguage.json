@@ -43,8 +43,8 @@
     "directives": {
       "patterns": [
         {
-          "comment": "%token with an optional <Type>, then the token names it declares",
-          "begin": "(%token)\\b",
+          "comment": "%token with an optional <Type>, then the token names it declares; %unused_token with token names",
+          "begin": "(%token|%unused_token)\\b",
           "beginCaptures": {
             "1": { "name": "keyword.control.directive.lig" }
           },

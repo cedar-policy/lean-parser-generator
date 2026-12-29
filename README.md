@@ -175,7 +175,8 @@ Errors:
 - a token declared twice, or a nonterminal given two result types;
 - a name that is both a token and a rule head;
 - a rule without a result type after `::`, or a `%token <>` without a payload type;
-- text after the argument of `%tokentype`, `%token`, `%eof`, `%start` or `%option` on its line, other than a comment (for example `%token A, B`, `%start expr atom` or a value after a flag option);
+- text after the argument of `%tokentype`, `%token`, `%unused_token`, `%eof`, `%start` or `%option` on its line, other than a comment (for example `%token A, B`, `%start expr atom` or a value after a flag option);
+- a name in `%unused_token` that is not a declared token;
 - `%header`, `%lexerheader`, `%tokentype`, `%eof`, `%start` or `%lexer` given more than once, or the same `%option` name twice;
 - a start symbol that is not a rule head;
 - the `%eof` token used inside a production;
@@ -189,7 +190,8 @@ Errors:
 - in a `%lexer` block, a character range whose lower bound is greater than its upper bound (`['9'-'0']`), and a backslash escape that does not exist (`'\d'`). There are no shorthand classes, so write `['0'-'9']`. A backslash before punctuation stands for that character.
 
 Warnings:
-- a token or a nonterminal that no production uses (the `%eof` token and the start symbol aside). The parser rejects every input that contains such a token, and never reaches such a nonterminal;
+- a token or a nonterminal that no production uses (the `%eof` token and the start symbol aside). The parser rejects every input that contains such a token, and never reaches such a nonterminal. A token can be declared unused on purpose with `%unused_token NAME …`, for example a token that the lexer emits for an integer literal that is too large, so that the parser rejects the input; such a token gets no warning;
+- a token named by `%unused_token` that a production uses;
 - two alternatives of one rule with the same symbols (the parser would get a reduce/reduce conflict for each lookahead);
 - `%option parseStr` or `%option roundtrip_lexer` without a `%lexer` block;
 - a lexer rule that matches only the empty string, such as `""`; it never has an effect;
