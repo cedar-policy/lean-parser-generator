@@ -1,8 +1,19 @@
 
+# A change to Markdown files only does not run this workflow. README.md is the exception,
+# because `lig-option-test` reads its `%option` table. If a ruleset later requires these
+# checks, a skipped run never reports them, so this filter would have to move to the jobs.
 on:
   pull_request:
+    paths:
+      - '**'
+      - '!**.md'
+      - 'README.md'
   push:
     branches: [main]
+    paths:
+      - '**'
+      - '!**.md'
+      - 'README.md'
 
 permissions:
   contents: read
