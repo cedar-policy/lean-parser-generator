@@ -7,9 +7,9 @@ versions may change the CLI, the `.lig` syntax, and the generated module API.
 ## [0.2.0] - 2026-12-29
 
 Messages files for syntax and lex errors, and new default error texts. Changes since
-`0.1.1`. The breaking changes are the four entries marked "Breaking" under Changed; code
-that only calls `parse`, `parseStr`, `tokenize` or `diagnose` and does not construct a
-`ParseError` or read the text of an error is not affected.
+`0.1.1`. The breaking changes are the four entries marked "Breaking" under Changed. If you
+only call `parse`, `parseStr`, `tokenize` or `diagnose`, and you neither build a
+`ParseError` nor read the text of errors, nothing changes for you.
 
 ### Added
 
@@ -30,17 +30,21 @@ that only calls `parse`, `parseStr`, `tokenize` or `diagnose` and does not const
 ### Changed
 
 - Breaking: `Runtime.Exec.ParseError` has three new fields, `shiftState`, `span` and
-  `stack`. Code that builds a `ParseError` with `{ … }` or `⟨…⟩` must give them.
+  `stack`. If you build a `ParseError` with `{ … }` or `⟨…⟩`, you now have to give values
+  for them.
 - Breaking: the `messages` argument of `errorMessage` is looked up by
   `ParseError.shiftState`, the state right after the shift of the last consumed token,
-  instead of the state that rejects, and its result is a template in which `$` starts a
-  placeholder (`$$` gives `$`). A `messages` function written for 0.1.1 must be rekeyed; a messages file
-  (`--list-errors` writes a template) does this from example sentences. The argument now
-  defaults to the compiled messages file instead of `fun _ => none`.
+  instead of the state in which the parser rejects, and its result is a template in which
+  `$` starts a placeholder (`$$` stands for `$`). A `messages` function written for 0.1.1
+  has to be rekeyed. The simplest way is to write a messages file (`--list-errors` prints
+  a template), in which each message is keyed by example sentences and the generator
+  computes the states. The argument now defaults to the compiled messages file instead of
+  `fun _ => none`.
 - Breaking: the default text of a syntax error is ``LOC: syntax error: unexpected `+`;
   expected NUM``: display names from the lexer's string literals, the source text of the
-  offending token, and no `(in parser state N)`. A lex error escapes its character as in a
-  character literal (`'\''`). Code that matches the text of an error must be updated.
+  offending token, and no `(in parser state N)`. In a lex error, the character is escaped
+  as in a character literal (`'\''`). If you match on the text of error messages, you will
+  need to update the patterns.
 - Breaking: `--list-errors` prints a messages file, with one checked example sentence per
   state, instead of a template keyed by state numbers.
 - `diagnose_run_agrees` is stated for every `spanOf`; the 0.1.1 statement is its instance
