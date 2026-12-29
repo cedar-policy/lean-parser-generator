@@ -4,53 +4,49 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 1.0, minor
 versions may change the CLI, the `.lig` syntax, and the generated module API.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-29
+
+Messages files for syntax and lex errors, and new default error texts. Changes since
+`0.1.1`. The breaking changes are the four entries marked "Breaking" under Changed; code
+that only calls `parse`, `parseStr`, `tokenize` or `diagnose` and does not construct a
+`ParseError` or read the text of an error is not affected.
 
 ### Added
 
-- Messages files for syntax and lex errors (`docs/ERROR_MESSAGES.md`). `%option messages
-  <path>` names the file. An entry is example sentences, written in terminal names, and a
-  message; the generator computes the key of each sentence (the state right after the last
-  shift), so a grammar edit cannot attach a message to the wrong state. The file also sets
-  display names (`%name`) and groups of expected terminals (`%group N label`,
-  `%group { S1 S2 … } label`). Messages may use `$0`, `$1`, … (the text of the stack cells),
-  `$found`, `$expected` and conditional lines `$if TERMINAL text`. Lex entries (`>> TEXT`)
-  give messages for lex errors, keyed by the character at the error. The generator reports
-  errors and warnings on the file.
-- `leanparsergenerator --update-errors <input.lig>`, which prints the messages file with its
-  generated comments recomputed and template entries for the states without a message.
-- In generated Lean parsers: `errorFormat` and, with a `%lexer` block, `errorMessageStr`,
-  which renders the lex or syntax error of a string. In the runtime: `ErrorFormat`,
-  `ParseError.render`, and the `ParseError` fields `shiftState`, `span` and `stack`.
-- In generated Rust files: `diagnose_from`, `diagnose`, `render_error`, `error_message`,
-  `terminal_display`, `message_template` and, with a `%lexer` block, `format_lex_error` and
-  `error_message_str`, with the texts of the Lean parser. `ParseError` and the parse
-  functions are unchanged; `diagnose_from` reads a fresh token source, so a streaming caller
-  keeps no tokens.
-- Messages files and bad inputs with their messages for the Cedar policy, schema and
-  entities examples (`test/*/errors`), checked by `lake exe cedar-error-demo`,
-  `cedarschema-error-demo` and `cedarentities-error-demo`.
+- Messages files (`%option messages <path>`, `docs/ERROR_MESSAGES.md`): display names
+  (`%name`), groups of expected terminals (`%group`), and messages for syntax and lex
+  errors. A message is keyed by example sentences, from which the generator computes the
+  state, and may use the text of the tokens before the error (`$0`, `$1`, …), `$found`,
+  `$expected` and conditional lines (`$if TERMINAL text`).
+- `leanparsergenerator --update-errors <input.lig>`, which refreshes a messages file after
+  a grammar change.
+- Generated Lean parsers: `errorFormat`, and `errorMessageStr` with a `%lexer` block.
+  Runtime: `ErrorFormat` and `ParseError.render`.
+- Generated Rust files: `diagnose_from`, `diagnose`, `render_error`, `error_message` and,
+  with a `%lexer` block, `error_message_str`, with the same texts as the Lean parser.
+- Messages files and bad inputs for the Cedar policy, schema and entities examples
+  (`test/*/errors`).
 
 ### Changed
 
-- `parseStr` and `runStream` of generated Lean parsers (`%option parseStr`) are 4.5–6.2%
-  faster on the asm inputs: 202.8 → 190.3 ns/token at 1 MB, 223.6 → 212.3 at 10 MB and
-  228.1 → 217.9 at 100 MB (`BENCH_STREAM=1`, median of 3 interleaved runs, ranges
-  disjoint; `test/asm/README.md`). Peak RSS is unchanged. The pull lexer step
-  `Lexer.pullAuxF` scans with the new `Lexer.DFA.byteScanP`, which returns the matched rule
-  and end offset packed into one `Nat` instead of an `Option (Nat × Nat)`, so the result of
-  a scan is not allocated; `byteScanP_eq` relates it to `byteScan`, and `pullAuxF_eq` keeps its
-  statement. `tokenize`, `run` and `parse` are unchanged.
-- The default text of a syntax error is `LOC: syntax error: unexpected FOUND; expected
-  LIST`, with display names derived from the lexer's string literals (`` `+` `` for
-  `PLUS`), the source text of the offending token, and no `(in parser state N)`.
-- Custom messages are keyed by the state right after the last shift, not by the rejecting
-  state, and are templates; the `messages` argument of `errorMessage` defaults to the
-  compiled messages file.
-- `--list-errors` prints a messages file with one checked example sentence per key.
-- `diagnose_run_agrees` is stated for every `spanOf`; the previous statement is its
-  instance at the default.
-- A lex error escapes its character as in a character literal: `unexpected character '\''`.
+- Breaking: `Runtime.Exec.ParseError` has three new fields, `shiftState`, `span` and
+  `stack`. Code that builds a `ParseError` with `{ … }` or `⟨…⟩` must give them.
+- Breaking: the `messages` argument of `errorMessage` is looked up by
+  `ParseError.shiftState`, the state right after the shift of the last consumed token,
+  instead of the state that rejects, and its result is a template in which `$` starts a
+  placeholder (`$$` gives `$`). A `messages` function written for 0.1.1 must be rekeyed; a messages file
+  (`--list-errors` writes a template) does this from example sentences. The argument now
+  defaults to the compiled messages file instead of `fun _ => none`.
+- Breaking: the default text of a syntax error is ``LOC: syntax error: unexpected `+`;
+  expected NUM``: display names from the lexer's string literals, the source text of the
+  offending token, and no `(in parser state N)`. A lex error escapes its character as in a
+  character literal (`'\''`). Code that matches the text of an error must be updated.
+- Breaking: `--list-errors` prints a messages file, with one checked example sentence per
+  state, instead of a template keyed by state numbers.
+- `diagnose_run_agrees` is stated for every `spanOf`; the 0.1.1 statement is its instance
+  at the default.
+- `parseStr` and `runStream` (`%option parseStr`) are about 5% faster on the asm inputs:
+  the pull lexer no longer allocates the result of each scan (`Lexer.DFA.byteScanP`).
 
 ## [0.1.1] - 2026-12-23
 
