@@ -334,12 +334,26 @@ def semanticDiagnostics (s : Surface) : Array LigDiagnostic := Id.run do
           s!"nonterminal `{r.lhs}` is never used: no production refers to it and it is not the start symbol, so the parser never reaches it")
   -- Without a `%lexer` block the lexer is hand-written, so the generator cannot know
   -- which tokens it emits and the unused-token warning is skipped.
+  -- A token named by `%unused_token` is unused on purpose: the lexer emits it so that the
+  -- parser rejects the input. It gets no warning.
+  let markedUnused := s.unusedTokens.map (·.1)
   let mut reportedTok : Array String := #[]
   for t in s.tokens do
-    if s.lexer.isSome && !hasError && t.name != s.eof && !used.contains t.name && !reportedTok.contains t.name then
+    if s.lexer.isSome && !hasError && t.name != s.eof && !used.contains t.name
+        && !reportedTok.contains t.name && !markedUnused.contains t.name then
       reportedTok := reportedTok.push t.name
       ds := ds.push (LigDiagnostic.ofSpan t.span .warning
         s!"token `{t.name}` is never used: no production refers to it, so the parser rejects every input that contains it")
+  -- `%unused_token` must name declared tokens, and a production that uses one of them makes
+  -- the marker wrong.
+  for (name, span) in s.unusedTokens do
+    if !(s.tokens.any (·.name == name)) then
+      let known := (s.tokens.map (·.name)).toList
+      ds := ds.push (LigDiagnostic.ofSpan span .error
+        s!"`%unused_token {name}` names a token that is not declared with `%token`.{didYouMean name known id}")
+    else if !hasError && used.contains name then
+      ds := ds.push (LigDiagnostic.ofSpan span .warning
+        s!"token `{name}` is declared by `%unused_token`, but a production uses it; remove it from `%unused_token`")
   -- With a `%lexer` block: a token that a production uses and that no lexer action
   -- mentions. The check is textual, so the warning can be wrong when a helper function
   -- builds the token.

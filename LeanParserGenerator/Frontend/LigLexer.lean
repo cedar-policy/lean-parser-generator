@@ -56,6 +56,8 @@ inductive LigTok where
   | KW_TOKENTYPE
   /-- `%token` keyword. -/
   | KW_TOKEN
+  /-- `%unused_token` keyword. -/
+  | KW_UNUSED_TOKEN
   /-- `%eof` keyword. -/
   | KW_EOF
   /-- `%start` keyword. -/
@@ -207,6 +209,7 @@ partial def tokenize (input : String) : Except String (List LigTok) := do
           | .ok (interior, c2) => toks := toks.push (.LEXER interior); cur := c2
         | "tokentype" => toks := toks.push .KW_TOKENTYPE; cur := c1
         | "token" => toks := toks.push .KW_TOKEN; cur := c1
+        | "unused_token" => toks := toks.push .KW_UNUSED_TOKEN; cur := c1
         | "eof" => toks := toks.push .KW_EOF; cur := c1
         | "start" => toks := toks.push .KW_START; cur := c1
         | "option" => toks := toks.push .KW_OPTION; cur := c1
@@ -280,6 +283,7 @@ inductive Directive where
   | lexerHeader : String → Directive
   | tokenType : String → Directive
   | tokens : Array TokenDecl → Directive
+  | unusedTokens : Array String → Directive
   | eof : String → Directive
   | start : String → Directive
   | option : String → Option String → Directive
@@ -304,6 +308,7 @@ def assembleSurface (directives : Array Directive) (rules : Array Rule) :
   let mut tokenType := "Tok"
   let mut lexer : Option LexerSpec := none
   let mut options : Options := {}
+  let mut unusedTokens : Array (String × Span) := #[]
   let mut seenOnce : Array String := #[]
   for d in directives do
     let kw? : Option String := match d with
@@ -318,6 +323,7 @@ def assembleSurface (directives : Array Directive) (rules : Array Rule) :
     | .lexerHeader h => lexerHeader := h
     | .tokenType nm => tokenType := nm
     | .tokens ds => tokens := tokens ++ ds
+    | .unusedTokens ns => unusedTokens := unusedTokens ++ ns.map (·, Span.dummy)
     | .eof nm => eof := some nm
     | .start nm => start := some nm
     | .option nm val =>
@@ -341,7 +347,7 @@ def assembleSurface (directives : Array Directive) (rules : Array Rule) :
     throw s!"rule `{r.lhs}` needs a result type after `::`, as in `{r.lhs} :: Nat` (`Unit` for a rule without a value)"
   return { header := header, lexerHeader := lexerHeader, tokenType := tokenType,
            tokens := tokens, eof := eofName, start := startName, rules := rules,
-           lexer := lexer, options := options }
+           lexer := lexer, options := options, unusedTokens := unusedTokens }
 
 /-- Result of parsing a `.lig` file: the assembled `Surface`, or an assembly
     error. A single-token alias so it drops into the generated `Option _` result
