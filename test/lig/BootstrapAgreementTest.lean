@@ -55,7 +55,8 @@ def stripSpans (s : Surface) : Surface :=
     tokens := s.tokens.map stripTok,
     rules := s.rules.map stripRule,
     lexer := s.lexer.map stripLexer,
-    startSpan := Span.dummy, eofSpan := Span.dummy, optionSpans := #[] }
+    startSpan := Span.dummy, eofSpan := Span.dummy, optionSpans := #[],
+    unusedTokens := s.unusedTokens.map (·.1, Span.dummy) }
 
 private def norm : Except String Surface → String
   | .ok s => toString (repr (stripSpans s))
@@ -94,6 +95,9 @@ def edgeCases : List (String × String) := [
     "%header {\n}\n%tokentype Tok\n%token A\n%token EOF\n%eof EOF\n%option parseStr\n" ++
     "%lexer {\n  | \"a\" => { Tok.A }\n  | ' '+ => skip\n  eof => { Tok.EOF }\n}\n" ++
     "%start s\n%%\ns :: Nat\n  | A { 0 }\n"),
+  ("unused tokens on two lines",
+    "%header {\n}\n%tokentype Tok\n%token A BIG HUGE\n%token EOF\n%eof EOF\n" ++
+    "%unused_token BIG\n%unused_token HUGE BIG\n%start s\n%%\ns :: Nat\n  | A { 0 }\n"),
   ("messages option with a path",
     "%header {\n}\n%tokentype Tok\n%token A\n%token EOF\n%eof EOF\n%option messages errors/g.messages\n" ++
     "%start s\n%%\ns :: Nat\n  | A { 0 }\n") ]

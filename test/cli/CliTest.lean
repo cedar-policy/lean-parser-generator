@@ -476,6 +476,20 @@ def main : IO UInt32 := do
   -- Unused declarations and options without effect are warnings.
   checkWarning "an unused token" (withLexerRules numRule |>.replace "%token KW\n" "%token KW\n%token PLUS\n")
     "token `PLUS` is never used" "5:8"
+  let d ← fresh [("g.lig", withLexerRules numRule |>.replace "%token KW\n" "%token KW\n%token PLUS\n%unused_token PLUS\n")]
+  let r ← run d ["g.lig"]
+  check "a token named by %unused_token is not warned about"
+    (r.code == 0 && !contains r.err "never used") r.err
+  checkError "%unused_token with an undeclared name"
+    (withLexerRules numRule |>.replace "%token KW\n" "%token KW\n%token PLUS\n%unused_token PLUZ\n")
+    "`%unused_token PLUZ` names a token that is not declared with `%token`. Did you mean `PLUS`?" "6:15"
+  checkWarning "%unused_token with a token that a production uses"
+    (withLexerRules numRule |>.replace "%token KW\n" "%token KW\n%unused_token NUM\n")
+    "token `NUM` is declared by `%unused_token`, but a production uses it" "5:15"
+  checkError "%unused_token without a name" (withLexerRules numRule |>.replace "%token KW\n" "%token KW\n%unused_token\n")
+    "`%unused_token` needs at least one token name" "5:"
+  checkError "%unused_token with commas" (withLexerRules numRule |>.replace "%token KW\n" "%token KW\n%unused_token ID, KW\n")
+    "`%unused_token` names are separated by spaces, not commas" "5:"
   let d ← fresh [("g.lig", withProductions "e :: Nat\n  | v=NUM { v }\n")]
   let r ← run d ["g.lig"]
   check "an unused token without a %lexer block is not warned about"

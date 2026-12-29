@@ -189,6 +189,14 @@ expr :: Nat
 
 #guard hasWarning (collectDiagnostics unusedTokenLexerGrammar) "token `MINUS` is never used"
 
+-- `%unused_token MINUS` declares that no production uses `MINUS`, so it gets no warning.
+#guard !hasWarning (collectDiagnostics (unusedTokenLexerGrammar.replace "%eof EOF\n" "%eof EOF\n%unused_token MINUS\n")) "never used"
+#guard countErrors (collectDiagnostics (unusedTokenLexerGrammar.replace "%eof EOF\n" "%eof EOF\n%unused_token MINUS\n")) == 0
+-- A name that is not a declared token is an error.
+#guard countErrors (collectDiagnostics (unusedTokenLexerGrammar.replace "%eof EOF\n" "%eof EOF\n%unused_token MINSU\n")) == 1
+-- A token that a production uses gets a warning.
+#guard hasWarning (collectDiagnostics (unusedTokenLexerGrammar.replace "%eof EOF\n" "%eof EOF\n%unused_token MINUS PLUS\n")) "but a production uses it"
+
 /-- The same grammar without `%lexer`: the lexer is hand-written, so no warning. -/
 def unusedTokenNoLexerGrammar : String :=
 "%tokentype Tok
