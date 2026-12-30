@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 1.0, minor
 versions may change the CLI, the `.lig` syntax, and the generated module API.
 
+## [Unreleased]
+
+### Added
+
+- `%unused_token NAME …` declares tokens that no production uses on purpose, such as a
+  token that the lexer emits only so that the parser rejects the input. These tokens get
+  no "token is never used" warning. A name that is not a declared token is an error, and
+  a production that uses one of the tokens gets a warning.
+
 ## [0.2.0] - 2026-12-29
 
 Messages files for syntax and lex errors, and new default error texts. Changes since

@@ -29,12 +29,14 @@ function of the document text. It reports:
 | error | a binder name used twice in one alternative |
 | error | a lexer rule whose pattern matches no string |
 | error | a `%token` declared more than once |
+| error | a name in `%unused_token` that is not a declared token |
 | error | a nonterminal given two different result types |
 | error | a macro with the wrong number of arguments, an unknown macro, or an undeclared macro argument |
 | warning | a lexer rule that matches the empty string, or only the empty string |
 | warning | a lexer rule that can never win (shadowed by an earlier rule) |
 | warning | LR(1) (Pager) conflicts in the constructed automaton, at the production the tables do not use |
-| warning | a token or nonterminal that no production uses |
+| warning | a token or nonterminal that no production uses, except the tokens named by `%unused_token` |
+| warning | a token named by `%unused_token` that a production uses |
 | warning | `%option parseStr` or `roundtrip_lexer` without a `%lexer` block |
 
 The checks of the messages file named by `%option messages` read that file and run the

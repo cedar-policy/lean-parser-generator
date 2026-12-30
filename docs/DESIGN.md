@@ -578,6 +578,9 @@ factor :: Int
 - `%tokentype` names the user's token inductive.
 - `%token` declaration order fixes terminal indices; `%token <T>` carries a
   semantic value of type `T`.
+- `%unused_token` names declared tokens that no production uses on purpose, such as a
+  token that the lexer emits only so that the parser rejects the input. They get no
+  "token is never used" warning, and a production that uses one of them gets a warning.
 - `%eof` names the token mapped to generated `$`.
 - `%start` names the entry nonterminal.
 - `%option <name>` sets a code-generation option. The accepted names and their
@@ -590,7 +593,8 @@ factor :: Int
 - `name=symbol` binds an RHS value for the Lean semantic action.
 - `--` starts a line comment and `/- … -/` is a block comment, outside actions and
   `%header`/`%lexerheader` blocks. `%header`, `%lexerheader`, `%tokentype`, `%eof`,
-  `%start` and `%lexer` may appear once each; `%token` and `%option` may repeat.
+  `%start` and `%lexer` may appear once each; `%token`, `%unused_token` and `%option` may
+  repeat.
 - Rule and token constructors must agree with the declarations.
 - An optional `%lexer { … }` block defines a tokenizer, so one CLI invocation
   generates the parser and the lexer together (LALRPOP-style). It carries

@@ -336,7 +336,7 @@ def unknownOptionMessage (name : String) : String :=
 
 /-- The `.lig` directives, without the `%`. -/
 def knownDirectives : List String :=
-  ["header", "lexerheader", "tokentype", "token", "eof", "start", "option", "lexer"]
+  ["header", "lexerheader", "tokentype", "token", "unused_token", "eof", "start", "option", "lexer"]
 
 /-- The message for `%<name>` when `name` is not a directive. -/
 def unknownDirectiveMessage (name : String) : String :=
@@ -411,6 +411,9 @@ structure Surface where
   eofSpan : Span := Span.dummy
   /-- The span of each `%option` name, in source order. -/
   optionSpans : Array (String × Span) := #[]
+  /-- The tokens named by `%unused_token`, with the span of each name. No production is
+      expected to use them, so they get no "token is never used" warning. -/
+  unusedTokens : Array (String × Span) := #[]
   /-- The `.lig` path and text, when known. The emitters use them to name the source
       and its lines in comments of the generated modules. -/
   origin : Option LigOrigin := none
@@ -754,6 +757,29 @@ def scanTokenDecls : ScanM (Except String (Array TokenDecl)) := do
       return .error s!"`%token` names are separated by spaces, not commas at byte {pos}"
     return .error s!"unexpected `{text}` in `%token`. A `%token` line has an optional `<Type>` and then token names at byte {pos}"
   return .ok decls
+
+/-- Scans the body of `%unused_token`: one or more token names, on one line. The cursor
+    is just after `%unused_token`. -/
+def scanUnusedTokens : ScanM (Except String (Array (String × Span))) := do
+  let kwEnd := (← get).pos.byteIdx
+  let mut names : Array (String × Span) := #[]
+  let mut go := true
+  while go do
+    skipBlanks
+    let cc ← get
+    if cc.atEnd || !Cursor.isIdentStart cc.peek then
+      go := false
+    else
+      match ← scanIdent with
+      | .error e => return .error e
+      | .ok n => names := names.push n
+  if names.isEmpty then
+    return .error s!"`%unused_token` needs at least one token name, as in `%unused_token TOO_LARGE` at byte {kwEnd}"
+  if let some (text, pos) := trailingText (← get) then
+    if text.startsWith "," then
+      return .error s!"`%unused_token` names are separated by spaces, not commas at byte {pos}"
+    return .error s!"unexpected `{text}` in `%unused_token`. A `%unused_token` line has only token names at byte {pos}"
+  return .ok names
 
 /-- Read a symbol name, optionally followed by a parenthesized macro-argument list,
     e.g. `list(brace)` or `separated_list(COMMA, expr)`. The whole application is
@@ -1365,6 +1391,7 @@ partial def parseLig (input : String) (_fileName : String := "<lig>") :
   let mut startSpan := Span.dummy
   let mut eofSpan := Span.dummy
   let mut optionSpans : Array (String × Span) := #[]
+  let mut unusedTokens : Array (String × Span) := #[]
   -- The directives that may appear once, with the byte offset of the first occurrence.
   let mut seenOnce : Array (String × Nat) := #[]
   let mut sawSep := false
@@ -1409,6 +1436,9 @@ partial def parseLig (input : String) (_fileName : String := "<lig>") :
     | "token" =>
       let (ds, c3) ← run scanTokenDecls cur; cur := c3
       tokens := tokens ++ ds
+    | "unused_token" =>
+      let (ns, c3) ← run scanUnusedTokens cur; cur := c3
+      unusedTokens := unusedTokens ++ ns
     | "eof" =>
       let (nm, c3) ← run scanIdent cur; cur := c3
       if let some (t, pos) := trailingText cur then
@@ -1487,6 +1517,6 @@ partial def parseLig (input : String) (_fileName : String := "<lig>") :
     rules := rules.push r
   if rules.isEmpty then throw "no grammar rules found after `%%`"
   return { header := header, lexerHeader := lexerHeader, tokenType := tokenType, tokens := tokens, eof := eofName, start := startName, rules := rules, lexer := lexer, options := options,
-           startSpan, eofSpan, optionSpans }
+           startSpan, eofSpan, optionSpans, unusedTokens }
 
 end Frontend
